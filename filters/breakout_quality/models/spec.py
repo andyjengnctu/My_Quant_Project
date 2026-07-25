@@ -25,6 +25,7 @@ MULTISCALE_CNN_REGIME_CONTEXT_V1 = "multiscale_cnn_regime_context_v1"
 MULTISCALE_CNN_SEQUENCE_ONLY_V1 = "multiscale_cnn_sequence_only_v1"
 MULTISCALE_CNN_SEQUENCE_ONLY_DUAL_PATH_V1 = "multiscale_cnn_sequence_only_dual_path_v1"
 INCEPTION_TIME_V1 = "inception_time_v1"
+INCEPTION_TIME_GROUP_NORM_V1 = "inception_time_group_norm_v1"
 RESIDUAL_TCN_V1 = "residual_tcn_v1"
 SUPPORTED_MODEL_ARCHITECTURES = (
     TINY_CNN_V1,
@@ -40,6 +41,7 @@ SUPPORTED_MODEL_ARCHITECTURES = (
     MULTISCALE_CNN_SEQUENCE_ONLY_V1,
     MULTISCALE_CNN_SEQUENCE_ONLY_DUAL_PATH_V1,
     INCEPTION_TIME_V1,
+    INCEPTION_TIME_GROUP_NORM_V1,
     RESIDUAL_TCN_V1,
 )
 ACTIVE_MODEL_ARCHITECTURES = (
@@ -299,11 +301,12 @@ def get_model_spec(architecture: str) -> BreakoutQualityModelSpec:
             window_normalization_epsilon=window_normalization_epsilon,
         )
 
-    if normalized == INCEPTION_TIME_V1:
+    if normalized in {INCEPTION_TIME_V1, INCEPTION_TIME_GROUP_NORM_V1}:
         depth = 6
         kernel_sizes = (39, 19, 9)
+        use_group_norm = normalized == INCEPTION_TIME_GROUP_NORM_V1
         return BreakoutQualityModelSpec(
-            architecture=INCEPTION_TIME_V1,
+            architecture=normalized,
             family="inception_time",
             channels=32,
             kernel_size=max(kernel_sizes),
@@ -312,7 +315,8 @@ def get_model_spec(architecture: str) -> BreakoutQualityModelSpec:
             pooling=("global_average",),
             dropout=0.0,
             receptive_field_bars=1 + depth * (max(kernel_sizes) - 1),
-            normalization="batch_norm",
+            normalization="group_norm" if use_group_norm else "batch_norm",
+            normalization_groups=8 if use_group_norm else None,
             use_dataset_context=False,
             sequence_input_paths=("raw_level",),
             inception_depth=depth,
@@ -359,6 +363,7 @@ def model_spec_from_manifest(payload: Mapping[str, object]) -> BreakoutQualityMo
 __all__ = [
     "ACTIVE_MODEL_ARCHITECTURES",
     "BreakoutQualityModelSpec",
+    "INCEPTION_TIME_GROUP_NORM_V1",
     "INCEPTION_TIME_V1",
     "LEGACY_MODEL_ARCHITECTURES",
     "MULTISCALE_CNN_V1",
