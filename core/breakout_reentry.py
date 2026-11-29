@@ -11,6 +11,10 @@ from core.extended_signals import (
     resolve_signal_tracking_params,
 )
 from core.price_utils import adjust_long_buy_limit
+from core.portfolio_origin_context import (
+    get_portfolio_origin_context,
+    resolve_portfolio_origin_market_data,
+)
 
 
 BREAKOUT_REENTRY_SOURCE = "reentry"
@@ -129,6 +133,7 @@ def create_breakout_reentry_watch_state(
     exit_atr=None,
     exit_qty=None,
     quality_rank=None,
+    origin_context=None,
 ):
     if position is None or not is_breakout_reentry_enabled(params):
         return None
@@ -178,6 +183,12 @@ def create_breakout_reentry_watch_state(
         "parent_shadow_position": parent_shadow_position,
         "_params_obj": params,
     }
+    if origin_context is None:
+        position_origin = get_portfolio_origin_context(position)
+        if position_origin is not None and position_origin.params is params:
+            origin_context = position_origin
+    if origin_context is not None:
+        watch_state['_origin_context'] = origin_context
 
     inherited_rank = quality_rank
     if inherited_rank is None:
@@ -222,6 +233,9 @@ def _watch_state_is_triggered(state, *, close_price):
 
 
 def _copy_reentry_watch_metadata(signal_state, state):
+    origin_context = get_portfolio_origin_context(state)
+    if origin_context is not None:
+        signal_state['_origin_context'] = origin_context
     for field_name in (
         "parent_entry_trade_date",
         "parent_exit_date",
@@ -323,7 +337,8 @@ def activate_breakout_reentry_signals_for_day(
         if ticker in sold_today:
             continue
 
-        fast_df = all_dfs_fast.get(ticker)
+        state_all_dfs_fast = resolve_portfolio_origin_market_data(state, all_dfs_fast)
+        fast_df = state_all_dfs_fast.get(ticker)
         if fast_df is None:
             continue
 

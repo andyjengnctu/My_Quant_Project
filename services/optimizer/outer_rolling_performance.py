@@ -9,6 +9,7 @@ the scientific outer-rolling orchestration.  Config defaults remain owned by
 from __future__ import annotations
 
 import os
+import logging
 import time
 from threading import Event, Thread
 
@@ -41,9 +42,9 @@ from core.training_performance import (
 
 
 def _mark_resource_probe_fallback(exc: BaseException) -> None:
-    # Resource sampling is best-effort only; keep the fallback silent while still
-    # binding the exception so broad probe failures remain traceable by contract.
-    _ = f"{type(exc).__name__}: {exc}"
+    # Optional sampling keeps normal progress quiet, while a configured debug
+    # logger receives the actual exception and traceback for diagnosis.
+    logging.getLogger(__name__).debug("Optional resource probe unavailable: %s", exc, exc_info=True)
 
 
 def _resolve_rolling_shared_prep_cache_max_items(environ) -> int:

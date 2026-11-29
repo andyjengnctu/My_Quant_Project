@@ -63,6 +63,12 @@ _NATIVE_EXTENDED_CANDIDATE_BATCH_SIZED_ENABLED = bool(
     and is_optimizer_native_hotpath_kernels_enabled()
 )
 from core.portfolio_fast_access import get_fast_value
+from core.portfolio_origin_context import (
+    PortfolioOriginContext,
+    get_portfolio_origin_context,
+    resolve_portfolio_origin_market_data,
+    resolve_portfolio_origin_pit_stats,
+)
 from core.portfolio_entry_policy import (
     resolve_portfolio_execution_contract,
     daily_execution_uses_common_filters, daily_execution_uses_atr_limit,
@@ -225,6 +231,7 @@ def _make_candidate_row(
     precomputed_proj_cost_milli=None,
     precomputed_sort_value=None,
     compact_training_row=False,
+    origin_context=None,
 ):
     if precomputed_proj_cost_milli is not None:
         est_cost_milli = int(precomputed_proj_cost_milli)
@@ -389,6 +396,12 @@ def _make_candidate_row(
         }
     if signal_state is not None:
         row['signal_state'] = signal_state
+    origin_context = get_portfolio_origin_context(signal_state) or origin_context
+    if origin_context is not None:
+        row['_origin_context'] = origin_context
+        row['params_obj'] = origin_context.params
+        if not compact_training_row:
+            row['params_signature'] = origin_context.params_signature
     resolved_shadow_position = shadow_position_state
     resolved_shadow_is_snapshot = bool(
         shadow_position_state is not None and shadow_position_state_is_snapshot
@@ -473,6 +486,7 @@ def _resolve_qualified_normal_setup(
 def _record_normal_setup_tracking_state(
     *, ticker, y_buy_limit, y_atr, signal_date, security_profile,
     params, active_extended_signals, profile_stats, entry_policy="breakout",
+    origin_context=None,
 ):
     """Share the exact PIT ranking and continuation-state transition.
 
@@ -499,6 +513,8 @@ def _record_normal_setup_tracking_state(
         security_profile=security_profile, signal_date=signal_date,
     )
     if signal_state is not None:
+        if origin_context is not None:
+            signal_state['_origin_context'] = origin_context
         attach_breakout_quality_rank(signal_state, quality_rank)
         active_extended_signals[ticker] = signal_state
     return quality_rank
@@ -525,6 +541,7 @@ def _collect_normal_candidates(
     profile_stats=None,
     entry_policy="breakout",
     execution_contract=None,
+    origin_context=None,
 ):
     profile_enabled = profile_stats is not None
     total_started = time.perf_counter() if profile_enabled else None
@@ -605,6 +622,7 @@ def _collect_normal_candidates(
             signal_date=signal_date, security_profile=security_profile,
             params=params, active_extended_signals=active_extended_signals,
             profile_stats=profile_stats, entry_policy=entry_policy,
+            origin_context=origin_context,
         )
 
         if (not collect_all_candidates) and (not is_orderable):
@@ -622,6 +640,7 @@ def _collect_normal_candidates(
             prev_close=y_close, quality_rank=quality_rank, ranking_context=ranking_context,
             est_limit_px_milli=limit_price_milli,
             compact_training_row=bool(compact_training_rows),
+            origin_context=origin_context,
         )
         if profile_enabled:
             _candidate_profile_add(profile_stats, "portfolio_candidate_row_sec", row_started)
@@ -653,6 +672,7 @@ def track_normal_setup_signals_for_day(
 ):
     profile_enabled = profile_stats is not None
     total_started = time.perf_counter() if profile_enabled else None
+    origin_context = PortfolioOriginContext(params, all_dfs_fast, pit_stats_index)
     normal_setup_tickers_today = set()
     for ticker, y_pos, _t_pos in normal_setup_entries:
         normal_setup_tickers_today.add(ticker)
@@ -677,6 +697,7 @@ def track_normal_setup_signals_for_day(
             signal_date=signal_date, security_profile=security_profile,
             params=params, active_extended_signals=active_extended_signals,
             profile_stats=profile_stats, entry_policy=entry_policy,
+            origin_context=origin_context,
         )
     if profile_enabled:
         _candidate_profile_add(profile_stats, "portfolio_candidate_normal_sec", total_started)
@@ -728,12 +749,15 @@ def _collect_extended_candidates(
         _candidate_profile_add(profile_stats, "portfolio_candidate_sort_sec", sort_started)
     for ticker in sorted_extended_tickers:
         signal_state = active_extended_signals[ticker]
-        candidate_params = signal_state.get("_params_obj") or params
+        signal_origin = get_portfolio_origin_context(signal_state)
+        candidate_params = signal_origin.params if signal_origin is not None else (signal_state.get("_params_obj") or params)
 
         if ticker in portfolio or ticker in sold_today or ticker in normal_setup_tickers_today:
             continue
 
-        fast_df = all_dfs_fast.get(ticker)
+        candidate_all_dfs_fast = resolve_portfolio_origin_market_data(signal_state, all_dfs_fast)
+        candidate_pit_stats_index = resolve_portfolio_origin_pit_stats(signal_state, pit_stats_index)
+        fast_df = candidate_all_dfs_fast.get(ticker)
         if fast_df is None:
             continue
 
@@ -745,6 +769,8 @@ def _collect_extended_candidates(
             cached_day_market = get_fast_extended_day_market_values(fast_df, today)
             if extended_day_market_cache is not None:
                 extended_day_market_cache[ticker] = cached_day_market
+        if extended_day_market_cache is not None and candidate_all_dfs_fast is not all_dfs_fast:
+            extended_day_market_cache[("__meta__", "has_origin_market_override")] = True
         t_pos = int(cached_day_market[0])
         if t_pos <= 0:
             continue
@@ -752,7 +778,7 @@ def _collect_extended_candidates(
 
         pit_started = time.perf_counter() if profile_enabled else None
         is_candidate, ev, win_rate, trade_count, asset_growth_pct = get_pit_stats_from_index(
-            pit_stats_index[ticker], today, candidate_params, cursor_state=pit_stats_cursor, ticker=ticker
+            candidate_pit_stats_index[ticker], today, candidate_params, cursor_state=pit_stats_cursor, ticker=ticker
         )
         if profile_enabled:
             _candidate_profile_add(profile_stats, "portfolio_candidate_pit_stats_sec", pit_started)
@@ -1202,6 +1228,7 @@ def build_daily_candidates(
     profile_stats=None,
     execution_contract=None,
 ):
+    origin_context = PortfolioOriginContext(params, all_dfs_fast, pit_stats_index)
     buy_sort_method = get_buy_sort_method()
     ranking_enabled = bool(getattr(params, "use_breakout_quality_ranking", False))
     ranking_context = (
@@ -1243,6 +1270,7 @@ def build_daily_candidates(
         profile_stats=profile_stats,
         entry_policy=entry_policy,
         execution_contract=execution_contract,
+        origin_context=origin_context,
     )
     extended_candidates, extended_orderable = _collect_extended_candidates(
         active_extended_signals=active_extended_signals,

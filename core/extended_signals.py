@@ -9,6 +9,7 @@ from core.entry_plans import (
     resize_candidate_plan_to_capital,
 )
 from core.position_management import rollforward_position_management_from_completed_bar
+from core.portfolio_origin_context import get_portfolio_origin_context
 from core.price_utils import (
     adjust_long_stop_price,
     build_position_sizing_capital_context,
@@ -72,6 +73,9 @@ def resolve_extended_signal_effective_limit(signal_state):
 
 def resolve_signal_tracking_params(signal_state, fallback_params):
     if isinstance(signal_state, dict):
+        origin = get_portfolio_origin_context(signal_state)
+        if origin is not None:
+            return origin.params
         return signal_state.get("_params_obj") or fallback_params
     return fallback_params
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from core.display import C_CYAN, C_RESET
 from services.optimizer.outer_rolling_formatting import _display_month_period
 from services.optimizer.outer_rolling_parallel_progress import _build_parallel_fold_failure_message
@@ -41,7 +43,7 @@ def _cancel_parallel_fold_executor_after_failure(executor, pending: set) -> None
         try:
             future.cancel()
         except Exception as exc:
-            _format_exception_summary(exc)
+            logging.getLogger(__name__).warning("Parallel fold cleanup failed: %s", _format_exception_summary(exc), exc_info=True)
     processes = getattr(executor, "_processes", None)
     live_processes = []
     if isinstance(processes, dict):
@@ -51,12 +53,12 @@ def _cancel_parallel_fold_executor_after_failure(executor, pending: set) -> None
                     live_processes.append(process)
                     process.terminate()
             except Exception as exc:
-                _format_exception_summary(exc)
+                logging.getLogger(__name__).warning("Parallel fold cleanup failed: %s", _format_exception_summary(exc), exc_info=True)
         for process in list(live_processes):
             try:
                 process.join(timeout=5.0)
             except Exception as exc:
-                _format_exception_summary(exc)
+                logging.getLogger(__name__).warning("Parallel fold cleanup failed: %s", _format_exception_summary(exc), exc_info=True)
     shutdown = getattr(executor, "shutdown", None)
     if callable(shutdown):
         try:
@@ -65,6 +67,6 @@ def _cancel_parallel_fold_executor_after_failure(executor, pending: set) -> None
             try:
                 shutdown(wait=False)
             except Exception as exc:
-                _format_exception_summary(exc)
+                logging.getLogger(__name__).warning("Parallel fold cleanup failed: %s", _format_exception_summary(exc), exc_info=True)
         except Exception as exc:
-            _format_exception_summary(exc)
+            logging.getLogger(__name__).warning("Parallel fold cleanup failed: %s", _format_exception_summary(exc), exc_info=True)

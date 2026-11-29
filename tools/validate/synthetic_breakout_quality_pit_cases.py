@@ -239,9 +239,11 @@ def validate_breakout_quality_point_in_time_score_builder_contract_case(_base_pa
     from .check_result_utils import run_unittest_capability_cases
     from .synthetic_positive_netpnl_contract_cases import ScoreOutputCompletenessCases
     from .test_categorical_decision import PayoffDecisionCases, PerfectDecisionReplayParityCases
+    from .test_phase_supervision import PhaseSupervisionCases, HistoricalPrefixCases
     output_checks, _details = run_unittest_capability_cases(
         case_id, "synthetic_breakout_quality",
-        (ScoreOutputCompletenessCases, PayoffDecisionCases, PerfectDecisionReplayParityCases),
+        (ScoreOutputCompletenessCases, PayoffDecisionCases, PerfectDecisionReplayParityCases,
+         PhaseSupervisionCases, HistoricalPrefixCases),
     )
     results.extend(output_checks)
 
@@ -2520,6 +2522,7 @@ def validate_breakout_quality_pit_training_performance_semantics_case(_base_para
     from core.breakout_quality_policy import (
         get_breakout_quality_workflow_settings,
     )
+    from filters.breakout_quality.contract import DEFAULT_LABEL_POLICY
     from filters.breakout_quality.features import (
         normalize_ohlcv_array_window,
         normalize_ohlcv_array_windows,
@@ -2647,8 +2650,16 @@ def validate_breakout_quality_pit_training_performance_semantics_case(_base_para
     model_rng = np.random.default_rng(20260829)
     features = model_rng.normal(size=(model_count, 300, 10)).astype(np.float32)
     context = np.empty((model_count, 0), dtype=np.float32)
+    # AI: Complete target horizons must mature before their phase cutoffs.
+    model_day_dates = pd.bdate_range("2025-02-03", periods=model_days - 1).append(
+        pd.DatetimeIndex(["2025-05-01"])
+    )
     model_dates = np.repeat(
-        pd.date_range("2025-02-01", periods=model_days, freq="D").to_numpy(),
+        model_day_dates.to_numpy(),
+        model_per_day,
+    )
+    model_label_end_dates = np.repeat(
+        (model_day_dates + pd.offsets.BDay(DEFAULT_LABEL_POLICY.label_horizon_bars)).to_numpy(),
         model_per_day,
     )
     favorable = model_rng.normal(2.0, 1.0, size=model_count).astype(np.float32)
@@ -2656,35 +2667,30 @@ def validate_breakout_quality_pit_training_performance_semantics_case(_base_para
     model_table = pd.DataFrame(
         {
             "date": model_dates,
+            "label_eval_end_date": model_label_end_dates,
             "target_favorable_r": favorable,
             "target_adverse_r": adverse,
             "label": model_rng.integers(0, 2, size=model_count),
         }
     )
-    model_pct = np.empty(model_count, dtype=np.float32)
-    for day_index in range(model_days):
-        start = day_index * model_per_day
-        stop = start + model_per_day
-        model_pct[start:stop] = (
-            pd.Series(favorable[start:stop])
-            .rank(method="average", pct=True)
-            .to_numpy(dtype=np.float32)
-        )
     train_ids = np.arange(0, 3 * model_per_day, dtype=np.int64)
     validation_ids = np.arange(3 * model_per_day, model_count, dtype=np.int64)
+    inner_cutoff = str(model_day_dates[-1].date())
+    fit_cutoff = "2025-07-01"
     full_selection = select_ranker_epoch(
         torch,
         features,
         context,
         model_table,
         favorable,
-        model_pct,
         train_ids,
         validation_ids,
         args=args,
         plan=plan,
         evaluate_train_metrics=False,
         selection_metrics_only=False,
+        inner_cutoff=inner_cutoff,
+        fit_cutoff=fit_cutoff,
     )
     lightweight_selection = select_ranker_epoch(
         torch,
@@ -2692,13 +2698,14 @@ def validate_breakout_quality_pit_training_performance_semantics_case(_base_para
         context,
         model_table,
         favorable,
-        model_pct,
         train_ids,
         validation_ids,
         args=args,
         plan=plan,
         evaluate_train_metrics=False,
         selection_metrics_only=True,
+        inner_cutoff=inner_cutoff,
+        fit_cutoff=fit_cutoff,
     )
     check(
         "pit_lightweight_selection_preserves_optimizer_loss_epoch_and_gate_metric",

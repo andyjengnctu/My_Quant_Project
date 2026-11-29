@@ -144,10 +144,9 @@ class TrueDailyUniversalOracleCases(HistoricalMinReceiptFixture):
         for target in (exact, direct):
             record = next(r for r in definition.source["oracle_comparisons"] if r["target"] == target)
             self.assertEqual(record["positive_output"], "netpnl_positive_probability_v1")
-        # New producer must not revise any old Min outcome/effective-scoring calculation.
-        # Physical provenance may change across unrelated upstream releases;
-        # the numerical owner below is the stable calculation invariant.
-        self.assertEqual(source_implementation_sha256(
+        # Origin-context correctness changes the executable Min path. The old
+        # published calculation cannot keep its earlier source identity.
+        self.assertNotEqual(source_implementation_sha256(
             "daily_trade_path_net_pnl", PROFILE),
             "3693bbbf2d8822688febf60f39b00ddc93a5fed06626916f867788813c4947c6")
         self.assertNotEqual(new_fingerprint(), original_fingerprint("net_pnl"))

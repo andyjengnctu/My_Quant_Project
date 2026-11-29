@@ -671,15 +671,21 @@ def ensure_reduced_dataset() -> Dict[str, Any]:
     }
 
 
-def archive_bundle_history(bundle_path: Path, *, prefix: str = "to_chatgpt_bundle") -> Path:
+def archive_bundle_history(bundle_path: Path, *, prefix: str = "to_chatgpt_bundle", publish_work_lifecycle: bool = True) -> Path:
     archive_dir = ensure_dir(OUTPUT_ROOT)
     archive_name = f"{prefix}_{timestamp_text()}_{uuid.uuid4().hex[:8]}.zip"
     archive_path = archive_dir / archive_name
     shutil.move(str(bundle_path), str(archive_path))
+    if publish_work_lifecycle:
+        register_diagnostic_archive_lifecycle(bundle_path.parent, archive_path)
+    return archive_path
+
+
+def register_diagnostic_archive_lifecycle(workspace: Path, archive_path: Path) -> Path:
+    """Authorize work-file cleanup only after the caller's publication succeeds."""
     # AI: A completed diagnostic archive can replace its private work files.
     # The process pin prevents cleaner from removing files still read while
     # the producer assembles its return value. Scientific outputs are excluded.
-    workspace = bundle_path.parent
     if workspace.is_relative_to(OUTPUT_ROOT / "_staging") and is_local_regression_bundle(archive_path):
         from core.artifact_lifecycle import MANIFEST_NAME, publish_lifecycle, relative_path
         from core.compare_csv_storage import clean_path, plain

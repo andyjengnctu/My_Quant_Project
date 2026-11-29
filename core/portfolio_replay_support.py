@@ -175,8 +175,12 @@ def _candidate_execution_replay_snapshot(candidate, *, fallback_trade_date, all_
         shadow = signal_state.get("shadow_position")
     if shadow is not None:
         snapshot["shadow_position_state"] = clone_shadow_position(shadow)
+    from core.portfolio_origin_context import resolve_portfolio_origin_market_data
+
     context = row.get("_ensemble_context") if isinstance(row.get("_ensemble_context"), dict) else {}
-    candidate_all_dfs = context.get("all_dfs_fast") or all_dfs_fast or {}
+    candidate_all_dfs = resolve_portfolio_origin_market_data(
+        row, context.get("all_dfs_fast") or all_dfs_fast or {}
+    )
     ticker = str(row.get("ticker") or "")
     fast_df = candidate_all_dfs.get(ticker) if ticker else None
     if fast_df is not None:

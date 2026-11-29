@@ -25,7 +25,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CHECKLIST_PATH = PROJECT_ROOT / "doc" / "TEST_SUITE_CHECKLIST.md"
 SYNTHETIC_VALIDATE_DIR = PROJECT_ROOT / "tools" / "validate"
 
-from .source_index import read_source_ast, read_source_exception_handlers, read_source_text, read_source_top_level_function_names
+from .source_index import read_source_ast, read_source_text, read_source_top_level_function_names
+from .exception_traceability import scan_exception_handlers
 from .meta_contracts import (
     extract_markdown_table_rows,
     load_defined_validate_names_from_synthetic_case_modules,
@@ -779,56 +780,11 @@ def validate_checklist_physical_trading_principles_contract_case(_base_params):
 
 
 
-def _exception_type_names(node):
-    if isinstance(node, ast.Name):
-        return [node.id]
-    if isinstance(node, ast.Attribute):
-        return [node.attr]
-    if isinstance(node, ast.Tuple):
-        return [name for element in node.elts for name in _exception_type_names(element)]
-    return []
-
-
-def _scan_exception_handlers(paths, *, accepted_names=None, pass_only=False, exempt_synthetic=False):
-    syntax_errors, failures, scanned = [], [], []
-    for path in paths:
-        rel = path.relative_to(PROJECT_ROOT).as_posix()
-        if exempt_synthetic and rel.startswith("tools/validate/synthetic_"):
-            continue
-        scanned.append(rel)
-        try:
-            exception_handlers = read_source_exception_handlers(path)
-        except SyntaxError as exc:
-            syntax_errors.append(f"{rel}:{exc.lineno}: {exc.msg}")
-            continue
-        for node in exception_handlers:
-            if node.type is None:
-                continue
-            names = set(_exception_type_names(node.type))
-            if not names or (accepted_names is not None and not names.intersection(accepted_names)):
-                continue
-            if pass_only:
-                if len(node.body) != 1 or not isinstance(node.body[0], ast.Pass):
-                    continue
-                if names <= {"FileNotFoundError"} or names.intersection({"Exception", "BaseException", "ImportError", "ModuleNotFoundError", "TclError"}):
-                    continue
-                failures.append(f"{rel}:{node.lineno}: pass-only specific exception handler must trace, re-raise, or use an allowed control-flow exception")
-                continue
-            body = ast.Module(body=node.body, type_ignores=[])
-            if any(isinstance(child, ast.Raise) for child in ast.walk(body)):
-                continue
-            if not node.name:
-                failures.append(f"{rel}:{node.lineno}: exception fallback must bind exception name unless it re-raises")
-                continue
-            if not any(isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load) and child.id == node.name for child in ast.walk(body)):
-                failures.append(f"{rel}:{node.lineno}: exception fallback must use bound exception or re-raise")
-    return syntax_errors, failures, scanned
-
-
 def _exception_traceability_result(case_id, paths, accepted_names, parse_metric, failure_metric, *, pass_only=False, target_metric=None, exempt_synthetic=False):
     results, summary = _new_synthetic_case(case_id)
-    syntax_errors, failures, scanned = _scan_exception_handlers(
-        paths, accepted_names=None if accepted_names is None else set(accepted_names), pass_only=pass_only, exempt_synthetic=exempt_synthetic,
+    syntax_errors, failures, scanned = scan_exception_handlers(
+        project_root=PROJECT_ROOT, paths=paths,
+        accepted_names=None if accepted_names is None else set(accepted_names), pass_only=pass_only, exempt_synthetic=exempt_synthetic,
     )
     if target_metric:
         add_check(results, "meta_contract", case_id, target_metric, True, bool(scanned))
@@ -860,20 +816,16 @@ def validate_optional_dependency_fallback_traceability_contract_case(_base_param
 
 
 def validate_specific_pass_only_exception_traceability_contract_case(_base_params):
-    paths = [path for root_name in ("apps", "config", "core", "filters", "services", "strategies", "tools")
-             for path in sorted((PROJECT_ROOT / root_name).rglob("*.py"))]
     return _exception_traceability_result(
-        "META_SPECIFIC_PASS_ONLY_EXCEPTION_TRACEABILITY_CONTRACT", paths, None,
+        "META_SPECIFIC_PASS_ONLY_EXCEPTION_TRACEABILITY_CONTRACT", None, None,
         "specific_pass_only_exception_handler_files_parse", "specific_pass_only_exception_handlers_forbidden",
         pass_only=True, exempt_synthetic=True,
     )
 
 
 def validate_broad_exception_traceability_contract_case(_base_params):
-    paths = [path for root_name in ("apps", "config", "core", "strategies", "tools")
-             for path in sorted((PROJECT_ROOT / root_name).rglob("*.py"))]
     return _exception_traceability_result(
-        "META_BROAD_EXCEPTION_TRACEABILITY_CONTRACT", paths, {"Exception", "BaseException"},
+        "META_BROAD_EXCEPTION_TRACEABILITY_CONTRACT", None, {"Exception", "BaseException"},
         "broad_exception_handler_files_parse", "broad_exception_handlers_bind_and_trace_or_reraise",
     )
 

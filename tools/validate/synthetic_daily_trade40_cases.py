@@ -136,13 +136,15 @@ class FormalMinTrade40SyntheticCases(unittest.TestCase):
         self.assertTrue(pd.isna(sample.loc[3, "realized_net_r"]))
 
     def test_mr13cl_is_retired_and_historical_id_is_immutable(self):
-        self.assertNotEqual(BREAKOUT_QUALITY_MODEL_RESEARCH_MODEL_PROFILE[0], "MR-13CL")
-        spec = get_continuous_ranker_research_spec(OLD_PROFILE)
-        self.assertEqual(spec.model_research_id, "MR-13CL")
-        self.assertFalse(spec.selection_pit_authorized)
-        self.assertFalse(spec.current_time_validation_authorized)
+        # Retired identity evidence lives in the experiment Registry; it is no
+        # longer a callable runtime profile. Never recreate it to test retirement.
+        registry_text = (Path(__file__).resolve().parents[2] /
+                         "doc/BREAKOUT_QUALITY_EXPERIMENT_REGISTRY.md").read_text(encoding="utf-8")
+        self.assertIn("MR-13CL", registry_text)
+        with self.assertRaises(ValueError):
+            get_continuous_ranker_research_spec(OLD_PROFILE)
         with patch("filters.breakout_quality.daily_ranker_data.load_validated_dataset_bundle") as source:
-            with self.assertRaisesRegex(ValueError, "MR-13CL target retired"):
+            with self.assertRaises(ValueError):
                 load_daily_universal_ranker_data(
                     filter_id="breakout_quality_v1", model_architecture="inception_time_v1",
                     experiment_profile=OLD_PROFILE, preload_feature_bank=False,
@@ -678,15 +680,19 @@ class FormalMinRollingContextCases(unittest.TestCase):
                     self.assertTrue(np.isnan(actual.target_raw_r[0]))
                     self.assertEqual(actual.reasons, ("no_formal_min_signal_or_continuation",))
 
-    def test_pending_cleanup_consumes_current_indicator_without_replacing_origin_params(self):
+    def test_pending_cleanup_keeps_origin_indicator_definition_and_params(self):
         frame, params = self._fixture((105, 108, 104, 105, 100, 104))
         new_params = replace(params, atr_times_trail=0.5)
-        self.assertEqual(self._legacy(frame, params).fill_date, "2026-01-07")
+        baseline = self._legacy(frame, params)
+        self.assertEqual(baseline.fill_date, "2026-01-07")
         for kind in ("rolling_oos_param_schedule", "rolling_active_param_ensemble"):
             with self.subTest(kind=kind):
                 schedule = self._schedule(frame, params, new_params, kind)
                 original, _ = self._formal(frame, params, new_params, kind)
-                self.assertEqual(original, [])
+                self.assertEqual(len(original), 1)
+                self.assertEqual(original[0]["entry_trade_date"], baseline.fill_date)
+                self.assertEqual(original[0]["pnl"], baseline.realized_net_pnl)
+                self.assertEqual(original[0]["r_mult"], baseline.realized_net_r)
                 actual = compute_counterfactual_trade40_batch(
                     frame, np.asarray([50]), ticker="2330", schedule=schedule,
                     exchange_calendar=frame.index, horizon_sessions=None,
@@ -694,10 +700,11 @@ class FormalMinRollingContextCases(unittest.TestCase):
                 self.assertTrue(np.isnan(actual.target_raw_r[0]))
                 self.assertEqual(actual.reasons, ("no_formal_min_signal_or_continuation",))
 
-    def test_filled_position_uses_current_sell_context_and_origin_numeric_rules(self):
+    def test_filled_position_uses_origin_sell_context_and_numeric_rules(self):
         frame, params = self._fixture((100, 105, 100, 99, 101, 104))
         new_params = replace(params, atr_times_trail=0.5, fixed_risk=0.04)
-        self.assertGreater(self._legacy(frame, params).realized_net_r, 0.0)
+        baseline = self._legacy(frame, params)
+        self.assertGreater(baseline.realized_net_r, 0.0)
         for kind in ("rolling_oos_param_schedule", "rolling_active_param_ensemble"):
             with self.subTest(kind=kind):
                 schedule = self._schedule(frame, params, new_params, kind)
@@ -705,9 +712,10 @@ class FormalMinRollingContextCases(unittest.TestCase):
                 self.assertEqual(len(original), 1)
                 expected = original[0]
                 self.assertEqual(expected["entry_trade_date"], "2025-12-31")
-                self.assertEqual(expected["exit_date"], "2026-01-06")
-                self.assertEqual(expected["exit_price"], 99.0)
-                self.assertEqual(expected["pnl"], -1470.0)
+                self.assertEqual(expected["exit_date"], baseline.exit_date)
+                self.assertEqual(expected["exit_price"], baseline.exit_price)
+                self.assertEqual(expected["pnl"], baseline.realized_net_pnl)
+                self.assertEqual(expected["r_mult"], baseline.realized_net_r)
                 actual = compute_counterfactual_trade40_batch(
                     frame, np.asarray([50]), ticker="2330", schedule=schedule,
                     exchange_calendar=frame.index, horizon_sessions=None,
@@ -715,13 +723,16 @@ class FormalMinRollingContextCases(unittest.TestCase):
                 self.assertFalse(actual.valid_mask[0])
                 self.assertEqual(actual.reasons, ("no_formal_min_signal_or_continuation",))
 
-    def test_filled_position_trailing_stop_consumes_current_atr(self):
+    def test_filled_position_trailing_stop_updates_under_origin_atr_definition(self):
         frame, params = self._fixture((100, 105, 100, 99, 101, 104))
-        params = replace(params, atr_len=1, atr_times_trail=2.0)
-        new_params = replace(params, atr_len=3)
+        params = replace(params, atr_len=3, atr_times_trail=2.0)
+        new_params = replace(params, atr_len=30)
         for current_params in (params, new_params):
             self.assertFalse(build_signal_cache(frame, current_params, ticker="2330")[2][51:].any())
-        self.assertGreater(self._legacy(frame, params).realized_net_r, 0.0)
+        self.assertNotEqual(build_signal_cache(frame, params, ticker="2330")[0][52],
+                            build_signal_cache(frame, new_params, ticker="2330")[0][52])
+        baseline = self._legacy(frame, params)
+        self.assertLess(baseline.realized_net_r, 0.0)
         for kind in ("rolling_oos_param_schedule", "rolling_active_param_ensemble"):
             with self.subTest(kind=kind):
                 schedule = self._schedule(frame, params, new_params, kind)
@@ -730,6 +741,8 @@ class FormalMinRollingContextCases(unittest.TestCase):
                 expected = original[0]
                 self.assertEqual(expected["exit_date"], "2026-01-05")
                 self.assertEqual(expected["exit_price"], 99.3)
+                self.assertEqual(expected["pnl"], baseline.realized_net_pnl)
+                self.assertEqual(expected["r_mult"], baseline.realized_net_r)
                 actual = compute_counterfactual_trade40_batch(
                     frame, np.asarray([50]), ticker="2330", schedule=schedule,
                     exchange_calendar=frame.index, horizon_sessions=40,

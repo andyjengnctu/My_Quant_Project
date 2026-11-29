@@ -328,7 +328,6 @@ def build_percentile_target(
 def select_epoch(
     torch,
     bundle: ContinuousRankerDataBundle,
-    percentile_target: np.ndarray,
     train_ids: np.ndarray,
     validation_ids: np.ndarray,
     *,
@@ -337,7 +336,8 @@ def select_epoch(
     selection_metrics_only: bool = False,
     progress_callback=None,
     information_cutoff: str | None = None,
-    fit_cutoff: str | None = None,
+    inner_cutoff: str,
+    fit_cutoff: str,
 ) -> dict[str, Any]:
     evaluate_train_metrics = (
         bundle.profile.training_sample_scope
@@ -349,7 +349,6 @@ def select_epoch(
         bundle.group_context,
         bundle.group_table,
         bundle.raw_target,
-        percentile_target,
         np.asarray(train_ids, dtype=np.int64),
         np.asarray(validation_ids, dtype=np.int64),
         args=args,
@@ -358,14 +357,14 @@ def select_epoch(
         selection_metrics_only=bool(selection_metrics_only),
         progress_callback=progress_callback,
         information_cutoff=information_cutoff,
-        **({"fit_cutoff": fit_cutoff} if fit_cutoff is not None else {}),
+        inner_cutoff=inner_cutoff,
+        fit_cutoff=fit_cutoff,
     )
 
 
 def fit_final(
     torch,
     bundle: ContinuousRankerDataBundle,
-    percentile_target: np.ndarray,
     final_ids: np.ndarray,
     *,
     epochs: int,
@@ -373,14 +372,13 @@ def fit_final(
     plan,
     progress_callback=None,
     epoch_selection: dict | None = None,
-    fit_cutoff: str | None = None,
+    fit_cutoff: str,
 ):
     return ranker_api.fit_final(
         torch,
         bundle.feature_bank,
         bundle.group_context,
         bundle.raw_target,
-        percentile_target,
         bundle.group_table,
         np.asarray(final_ids, dtype=np.int64),
         epochs=int(epochs),
@@ -389,7 +387,7 @@ def fit_final(
         phase_label="Fold歷史資料重訓",
         progress_callback=progress_callback,
         epoch_selection=epoch_selection,
-        **({"fit_cutoff": fit_cutoff} if fit_cutoff is not None else {}),
+        fit_cutoff=fit_cutoff,
     )
 
 

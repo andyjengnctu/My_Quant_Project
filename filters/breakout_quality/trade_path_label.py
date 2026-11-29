@@ -464,10 +464,9 @@ def simulate_realized_trade_path_label(
 
     A formal single-member rolling Min caller may supply its date-effective
     signal context. Pending orders and held positions retain the originating
-    numeric rule parameters, while new-setup supersession, ATR and indicator
-    sells consume the current session's context, exactly as Portfolio's
-    single-member identity path does. Historical A2 callers keep their fixed
-    signal cache when this resolver is absent.
+    parameters and indicator definitions. Their ATR/sell arrays are indexed at
+    each current session; only new-setup supersession uses the date-effective
+    signal context. This is the same origin lifecycle as Portfolio replay.
     """
     if prepared_inputs is not None and prepared_inputs.source_frame is not stock_df:
         raise ValueError("Prepared trade-path inputs belong to another stock snapshot")
@@ -577,7 +576,7 @@ def simulate_realized_trade_path_label(
 
     for current_pos in range(first_exec_pos, last_evaluation_pos + 1):
         if active_signal_cache_resolver is not None:
-            atr, buy_condition, sell_condition, _ = active_signal_cache_resolver(
+            _, buy_condition, _, _ = active_signal_cache_resolver(
                 pd.Timestamp(dates[current_pos]).normalize()
             )
         if int(position.get("qty", 0) or 0) > 0:

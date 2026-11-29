@@ -1,4 +1,5 @@
 from concurrent.futures import ProcessPoolExecutor, as_completed
+import logging
 import os
 
 import pandas as pd
@@ -256,7 +257,7 @@ def _determine_real_scan_worker_count(total_tickers):
         try:
             index_payload = _load_pickle(index_path) if index_path.exists() else None
         except Exception as exc:
-            _ = exc
+            logging.getLogger(__name__).warning("Shared validation cache index unavailable: %s", exc, exc_info=True)
             index_payload = None
         if isinstance(index_payload, dict):
             ready_count = int(index_payload.get("validation_cache_ready_count", 0) or 0)

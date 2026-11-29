@@ -20,6 +20,7 @@ from core.seed_ensemble_policy import resolve_seed_ensemble_min_agree
 from core.file_integrity import canonical_json_sha256
 from core.params_io import build_params_from_mapping, params_to_json_dict
 from core.portfolio_param_runtime import build_portfolio_params_signature, load_portfolio_param_source_from_json
+from core.serialization_utils import json_native_value
 
 
 def _scheduled_effective_end_date(payload: Mapping[str, Any], *, effective_date: str) -> str:
@@ -194,6 +195,22 @@ def serialize_trading_candidate_member_params(candidate: Mapping[str, Any]) -> d
             raise RuntimeError(f"Trading candidate voter Params 無法穩定序列化: member={member_key}")
         serialized[member_key] = payload
     return serialized
+
+
+def serialize_trading_candidate_row(candidate: Mapping[str, Any]) -> dict[str, Any]:
+    """Project a runtime candidate onto the existing durable Trading contract.
+
+    Frozen voter Params, their signature and the execution seed reconstruct the
+    original policy. Shared market/history objects belong only to the running
+    replay and must be removed before any copying or generic JSON conversion.
+    """
+    runtime_fields = {
+        "params_obj", "_ensemble_context", "_origin_context",
+        "ensemble_member_origin_contexts_by_key",
+    }
+    payload = {key: value for key, value in candidate.items() if key not in runtime_fields}
+    payload["ensemble_member_params_by_key"] = serialize_trading_candidate_member_params(candidate)
+    return json_native_value(payload)
 
 
 def resolve_trading_candidate_frozen_params(candidate: Mapping[str, Any]):
@@ -539,6 +556,7 @@ def resolve_trading_candidate_params(param_runtime: Mapping[str, Any], candidate
 __all__ = [
     "load_trading_strategy_param_runtime",
     "serialize_trading_candidate_member_params",
+    "serialize_trading_candidate_row",
     "resolve_trading_candidate_frozen_params",
     "TRADING_POSITION_STRATEGY_LINEAGE_SCHEMA_VERSION",
     "build_trading_candidate_strategy_lineage",

@@ -262,5 +262,20 @@ def validate_portfolio_signal_lifecycle_owner_contract_case(_base_params):
     else:
         check("replay_phase_error_propagates", True, False)
 
+    from .check_result_utils import run_unittest_capability_cases
+    from .test_portfolio_origin_context import (
+        PortfolioOriginContextTests, PitHistoryPolicyCacheTests,
+        TradingMarketClockTimezoneTests,
+        TradePathOriginContextTests,
+    )
+    origin_checks, origin_details = run_unittest_capability_cases(
+        "META_PORTFOLIO_SIGNAL_LIFECYCLE", "portfolio_signal_lifecycle", (
+            PortfolioOriginContextTests, PitHistoryPolicyCacheTests,
+            TradingMarketClockTimezoneTests,
+            TradePathOriginContextTests,
+        ),
+    )
+    results.extend(origin_checks)
+    summary["origin_context_regression"] = origin_details
     summary["contract_assertions"] = len(results)
     return results, summary

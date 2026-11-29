@@ -11,7 +11,7 @@ import pickle
 import sys
 import tempfile
 import time
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -72,6 +72,124 @@ def _hang(_params):
 
 
 class SyntheticExecutionContractTests(unittest.TestCase):
+    def test_unittest_bridge_runs_standard_module_class_and_cleanup_lifecycle(self):
+        from tools.validate.check_result_utils import run_unittest_capability_cases
+        events = []
+        fixture_module = ModuleType("_stock_capability_fixture")
+        fixture_module.setUpModule = lambda: events.append("module setup")
+        fixture_module.tearDownModule = lambda: events.append("module teardown")
+        class Probe(unittest.TestCase):
+            @classmethod
+            def setUpClass(cls):
+                cls.ready = True
+                cls.addClassCleanup(lambda: events.append("class cleanup"))
+                events.append("class setup")
+            @classmethod
+            def tearDownClass(cls):
+                events.append("class teardown")
+            def setUp(self):
+                events.append("setup")
+                self.addCleanup(lambda: events.append("cleanup"))
+            def test_first(self):
+                self.assertTrue(self.ready)
+                events.append("first")
+            def test_second(self):
+                self.assertTrue(self.ready)
+                events.append("second")
+            def tearDown(self):
+                events.append("teardown")
+        Probe.__module__ = fixture_module.__name__
+        with patch.dict(sys.modules, {fixture_module.__name__: fixture_module}):
+            rows, summary = run_unittest_capability_cases("fixture", "fixture", [Probe])
+        self.assertEqual([row["status"] for row in rows], ["PASS", "PASS"])
+        self.assertEqual(summary["test_count"], 2)
+        self.assertEqual(events, ["module setup", "class setup", "setup", "first", "teardown", "cleanup",
+                                  "setup", "second", "teardown", "cleanup", "class teardown", "class cleanup", "module teardown"])
+
+    def test_unittest_bridge_failure_priority_fixture_errors_and_valid_skips(self):
+        from tools.validate.check_result_utils import run_unittest_capability_cases
+        class Mixed(unittest.TestCase):
+            def test_subtests(self):
+                with self.subTest(kind="skip"):
+                    self.skipTest("optional capability absent")
+                with self.subTest(kind="fail"):
+                    self.fail("subtest failed")
+            @unittest.expectedFailure
+            def test_unexpected_success(self):
+                pass
+            @unittest.skip("CUDA unavailable")
+            def test_cuda(self):
+                self.fail("must not run")
+        class SetupFailure(unittest.TestCase):
+            @classmethod
+            def setUpClass(cls):
+                raise RuntimeError("class setup failed")
+            def test_not_run(self):
+                self.fail("must not run")
+        class TeardownFailure(unittest.TestCase):
+            def test_body(self):
+                pass
+            @classmethod
+            def tearDownClass(cls):
+                raise RuntimeError("class teardown failed")
+        class SkipWithCleanupError(unittest.TestCase):
+            def test_skip(self):
+                self.addCleanup(lambda: (_ for _ in ()).throw(RuntimeError("cleanup failed")))
+                self.skipTest("optional")
+        rows, summary = run_unittest_capability_cases("fixture", "fixture",
+            [Mixed, SetupFailure, TeardownFailure, SkipWithCleanupError])
+        statuses = {row["metric"]: row["status"] for row in rows}
+        self.assertEqual(statuses["Mixed.test_subtests"], "FAIL")
+        self.assertEqual(statuses["Mixed.test_unexpected_success"], "FAIL")
+        self.assertEqual(statuses["Mixed.test_cuda"], "SKIP")
+        self.assertEqual(statuses["SkipWithCleanupError.test_skip"], "FAIL")
+        self.assertNotIn("SetupFailure.test_not_run", statuses)
+        self.assertEqual(len(summary["failures"]), 5)
+        self.assertTrue(any(name.startswith("setUpClass (") and state == "FAIL" for name, state in statuses.items()))
+        self.assertTrue(any(name.startswith("tearDownClass (") and state == "FAIL" for name, state in statuses.items()))
+        self.assertTrue(all(not row["passed"] for row in rows if row["status"] == "FAIL"))
+
+        fixture_module = ModuleType("_stock_capability_module_error")
+        def fail_setup():
+            raise RuntimeError("module setup failed")
+        fixture_module.setUpModule = fail_setup
+        Mixed.__module__ = fixture_module.__name__
+        with patch.dict(sys.modules, {fixture_module.__name__: fixture_module}):
+            rows, summary = run_unittest_capability_cases("fixture", "fixture", [Mixed])
+        self.assertEqual(summary["test_count"], 0)
+        self.assertEqual([row["status"] for row in rows], ["FAIL"])
+        self.assertIn("setUpModule", rows[0]["metric"])
+
+    def test_unittest_failure_survives_synthetic_execution_and_formal_summary(self):
+        import pandas as pd
+        from tools.validate.check_result_utils import run_unittest_capability_cases
+        from tools.validate.reporting import write_local_regression_summary
+        from tools.local_regression import run_all
+        from tools.local_regression.common import LOCAL_REGRESSION_RUN_DIR_ENV
+        class Mixed(unittest.TestCase):
+            def test_mixed(self):
+                with self.subTest(kind="skip"):
+                    self.skipTest("optional")
+                with self.subTest(kind="fail"):
+                    self.fail("must reach formal summary")
+        def validator(_params):
+            return run_unittest_capability_cases("fixture", "fixture", [Mixed])
+        rows, summaries = execution.run_entries(None, [_entry(validator)])
+        frame = pd.DataFrame(rows)
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {LOCAL_REGRESSION_RUN_DIR_ENV: temp}):
+            write_local_regression_summary(dataset_profile_key="fixture", dataset_source="fixture", data_dir=temp,
+                csv_path=None, xlsx_path=None, elapsed_time=0, selected_tickers=[], df_results=frame,
+                df_failed=frame[frame.status == "FAIL"], output_dir=temp, real_data_coverage_ok=True,
+                peak_process_memory_mb=0, synthetic_summaries=summaries)
+            payload = json.loads((Path(temp) / "validate_consistency_summary.json").read_text())
+            self.assertEqual(payload["status"], "FAIL")
+            self.assertEqual(payload["fail_count"], 1)
+            script_summary = run_all._build_script_summary(run_dir=Path(temp), name="consistency",
+                summary_name="validate_consistency_summary.json",
+                run_result={"returncode": 0, "duration_sec": 0, "timed_out": False})
+            self.assertEqual(script_summary["status"], "FAIL")
+            self.assertIn("fail_count=1", script_summary["failure_reasons"])
+
     def test_expression_guard_accepts_formatting_and_rejects_dependency_mutations(self):
         from tools.validate.source_index import contains_source_expression
         expression = "load_strategy_arm_planned_sidecars(project_root, source=source, arm_id=str(arm_id))"

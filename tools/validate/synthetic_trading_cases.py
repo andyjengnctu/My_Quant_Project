@@ -355,7 +355,7 @@ def _build_synthetic_candidate_snapshot_payload(root: Path, *, candidate_rows):
     """
     from core.portfolio_ensemble import annotate_ensemble_candidate
     from services.trading.scanner_state import TRADING_CANDIDATE_SNAPSHOT_SCHEMA_VERSION, load_trading_scanner_runtime
-    from services.trading.strategy_param_runtime import serialize_trading_candidate_member_params
+    from services.trading.strategy_param_runtime import serialize_trading_candidate_row
 
     runtime = load_trading_scanner_runtime(root, verify_dataset_content=True)
     members = list(runtime.get("param_members") or [])
@@ -388,10 +388,7 @@ def _build_synthetic_candidate_snapshot_payload(root: Path, *, candidate_rows):
             row["ensemble_member_params_by_key"] = {member_key: member["params_obj"]}
             row["param_lineage_source"] = "current_selected_artifact"
         row.setdefault("signal_date", row.get("trade_date"))
-        row["ensemble_member_params_by_key"] = serialize_trading_candidate_member_params(row)
-        row.pop("params_obj", None)
-        row.pop("_ensemble_context", None)
-        normalized_rows.append(row)
+        normalized_rows.append(serialize_trading_candidate_row(row))
 
     from core.portfolio_ensemble import build_ensemble_candidate_display_metrics
 
@@ -1412,6 +1409,19 @@ def validate_trading_daily_workflow_contract_case(base_params):
         )
         persisted_candidate = dict((candidate_snapshot_payload.get("candidate_rows") or [{}])[0])
         check("trading_scanner_persists_candidate_snapshot", True, (root / "outputs" / "trading" / "scanner" / "candidate_snapshot.json").is_file())
+        from services.trading.strategy_param_runtime import resolve_trading_candidate_frozen_params
+        runtime_candidate_fields = {"params_obj", "_ensemble_context", "_origin_context", "ensemble_member_origin_contexts_by_key"}
+        for persisted_scope, persisted_row in (
+            ("snapshot", persisted_candidate),
+            ("lineage", persisted_candidate["signal_lineage"]["origin_candidate"]),
+        ):
+            check(f"trading_{persisted_scope}_excludes_runtime_origin_objects", True,
+                  runtime_candidate_fields.isdisjoint(persisted_row))
+            restored_params, restored_member = resolve_trading_candidate_frozen_params(persisted_row)
+            check(f"trading_{persisted_scope}_reconstructs_original_params", params_to_json_dict(base_params),
+                  params_to_json_dict(restored_params))
+            check(f"trading_{persisted_scope}_preserves_original_params_signature", persisted_row["params_signature"],
+                  restored_member["params_signature"])
         persisted_shadow = dict(
             ((persisted_candidate.get("execution_plan_seed") or {}).get("shadow_position_state") or {})
         )
@@ -1693,6 +1703,13 @@ def validate_trading_daily_workflow_contract_case(base_params):
     audit_body = panel_source.split("def _run_operational_audit", 1)[1].split("def _refresh_all_trading_state", 1)[0]
     check("workbench_operational_audit_dialog_does_not_render_report_path", False, "markdown_path" in audit_body or "report_path" in audit_body)
 
+    from .check_result_utils import run_unittest_capability_cases
+    from .test_trading_candidate_persistence import TradingCandidatePersistenceTests
+    persistence_checks, persistence_details = run_unittest_capability_cases(
+        case_id, "trading_daily", (TradingCandidatePersistenceTests,),
+    )
+    results.extend(persistence_checks)
+    summary["candidate_persistence_regression"] = persistence_details
     summary["checks"] = len(results)
     return results, summary
 

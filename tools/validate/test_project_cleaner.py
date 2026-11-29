@@ -35,7 +35,11 @@ class CleanupTest(unittest.TestCase):
         self.payload = b"name,value\n" + b"test,123\n" * 1000
 
     def git(self, *args):
-        subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, check=True)
+        # Windows removes empty process variables when patch.dict restores
+        # os.environ. Pass the Python mapping explicitly so an inherited empty
+        # GIT_CONFIG_VALUE_n remains present for Git's indexed config contract.
+        subprocess.run(["git", "-C", str(self.root), *args], capture_output=True,
+                       check=True, env=os.environ.copy())
 
     def write(self, rel, data):
         path = self.root / rel

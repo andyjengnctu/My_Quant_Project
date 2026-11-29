@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import zipfile
 import shlex
 import subprocess
 import sys
@@ -45,6 +46,7 @@ from tools.local_regression.common import (
     MANIFEST_DEFAULTS,
     load_manifest,
     publish_root_bundle_copy,
+    register_diagnostic_archive_lifecycle,
     read_json_if_exists,
     resolve_git_commit,
     select_bundle_paths,
@@ -347,6 +349,29 @@ def _write_stable_artifacts_manifest(run_dir: Path) -> Path:
     return manifest_path
 
 
+def _publish_verified_bundle(run_dir: Path, bundle_name: str, bundle_paths: List[Path]) -> tuple[Path, Path]:
+    """Return a publication receipt only after both copies match the built ZIP."""
+    bundle_path = build_bundle_zip(run_dir, bundle_name, include_paths=bundle_paths)
+    with zipfile.ZipFile(bundle_path) as archive:
+        damaged = archive.testzip()
+        if damaged is not None:
+            raise zipfile.BadZipFile(f"diagnostic bundle contains corrupt member: {damaged}")
+    digest = compute_file_sha256(bundle_path)
+    archived_bundle = archive_bundle_history(bundle_path, publish_work_lifecycle=False)
+    if compute_file_sha256(archived_bundle) != digest:
+        raise OSError("diagnostic archive differs from the built bundle")
+    root_bundle_copy = publish_root_bundle_copy(archived_bundle)
+    if compute_file_sha256(root_bundle_copy) != digest:
+        raise OSError("published diagnostic bundle differs from the verified archive")
+    register_diagnostic_archive_lifecycle(run_dir, archived_bundle)
+    return archived_bundle, root_bundle_copy
+
+
+def _report_retained_staging(run_dir: Path) -> None:
+    relative = os.path.relpath(run_dir, PROJECT_ROOT).replace(os.sep, "/")
+    print(f"[run_all] 封包未完成驗證發布；原始測試證據保留於 {relative}", file=sys.stderr)
+
+
 def _finalize_early_failure(
     *,
     run_dir: Path,
@@ -416,9 +441,7 @@ def _finalize_early_failure(
     write_json(run_dir / "master_summary.json", master_summary)
     _write_stable_artifacts_manifest(run_dir)
 
-    bundle_path = build_bundle_zip(run_dir, str(manifest["bundle_name"]), include_paths=bundle_paths)
-    archived_bundle = archive_bundle_history(bundle_path)
-    root_bundle_copy = publish_root_bundle_copy(archived_bundle)
+    archived_bundle, root_bundle_copy = _publish_verified_bundle(run_dir, str(manifest["bundle_name"]), bundle_paths)
     retention = _apply_output_retention(manifest)
 
     result = {
@@ -494,9 +517,13 @@ def _build_retention_rules(manifest: Dict[str, Any]) -> List[RetentionRule]:
             keep_last_n=int(manifest["detail_tools_keep_last_n"]),
             max_age_days=int(manifest["detail_tools_max_age_days"]),
         ),
+        # Successful publication cleans its own staging directory. Anything
+        # left here may be the only copy of failed/interrupted diagnostics;
+        # age alone is not evidence that it is safe to discard. Only isolated
+        # synthetic scratch fixtures retain the existing age cleanup policy.
         RetentionRule(
             name="local_regression_staging",
-            target_dir=output_dir_path(PROJECT_ROOT, "local_regression") / "_staging",
+            target_dir=output_dir_path(PROJECT_ROOT, "local_regression") / "_staging" / "validate_runtime",
             patterns=["*"],
             keep_last_n=0,
             max_age_days=1,
@@ -647,9 +674,7 @@ def _write_manifest_failure_bundle(
     write_json(run_dir / "master_summary.json", master_summary)
     _write_stable_artifacts_manifest(run_dir)
 
-    bundle_path = build_bundle_zip(run_dir, str(fallback_manifest["bundle_name"]), include_paths=bundle_paths)
-    archived_bundle = archive_bundle_history(bundle_path)
-    root_bundle_copy = publish_root_bundle_copy(archived_bundle)
+    archived_bundle, root_bundle_copy = _publish_verified_bundle(run_dir, str(fallback_manifest["bundle_name"]), bundle_paths)
     retention = _apply_output_retention(fallback_manifest)
 
     result = {
@@ -892,13 +917,19 @@ def execute_all(
     try:
         manifest = load_manifest()
     except Exception as exc:
-        return _write_manifest_failure_bundle(
-            run_dir=run_dir,
-            selected_step_names=selected_step_names,
-            include_dataset=include_dataset,
-            manifest_error=exc,
-            progress_callback=progress_callback,
-        )
+        try:
+            result = _write_manifest_failure_bundle(
+                run_dir=run_dir,
+                selected_step_names=selected_step_names,
+                include_dataset=include_dataset,
+                manifest_error=exc,
+                progress_callback=progress_callback,
+            )
+        except BaseException:
+            _report_retained_staging(run_dir)
+            raise
+        cleanup_staging_dir(run_dir)
+        return result
     shared_prep_cache_dir = run_dir / "_shared_prep_cache"
     formal_primary_param_path = _write_isolated_formal_primary_param_source(run_dir)
     shared_env = build_python_env({
@@ -909,6 +940,7 @@ def execute_all(
     })
     major_total = _major_step_total(selected_steps=selected_step_names, include_dataset=include_dataset)
 
+    published_result = None
     try:
         _emit_progress(progress_callback, "step_start", {
             "name": "preflight",
@@ -966,7 +998,7 @@ def execute_all(
 
         if preflight_summary["status"] != "PASS":
             preflight_payload = read_json_if_exists(run_dir / "preflight_summary.json")
-            return _finalize_early_failure(
+            published_result = _finalize_early_failure(
                 run_dir=run_dir,
                 manifest=manifest,
                 selected_step_names=selected_step_names,
@@ -979,6 +1011,7 @@ def execute_all(
                 preflight_summary=preflight_summary,
                 progress_callback=progress_callback,
             )
+            return published_result
 
         dataset_info: Dict[str, Any] = {}
         next_major_index = 2
@@ -1060,7 +1093,7 @@ def execute_all(
                     "major_total": major_total,
                 })
                 preflight_payload = read_json_if_exists(run_dir / "preflight_summary.json")
-                return _finalize_early_failure(
+                published_result = _finalize_early_failure(
                     run_dir=run_dir,
                     manifest=manifest,
                     selected_step_names=selected_step_names,
@@ -1074,6 +1107,7 @@ def execute_all(
                     preflight_summary=preflight_summary,
                     progress_callback=progress_callback,
                 )
+                return published_result
 
             _emit_progress(progress_callback, "step_finish", {
                 "name": "dataset_prepare",
@@ -1323,9 +1357,7 @@ def execute_all(
         write_json(run_dir / "master_summary.json", master_summary)
         _write_stable_artifacts_manifest(run_dir)
 
-        bundle_path = build_bundle_zip(run_dir, str(manifest["bundle_name"]), include_paths=bundle_paths)
-        archived_bundle = archive_bundle_history(bundle_path)
-        root_bundle_copy = publish_root_bundle_copy(archived_bundle)
+        archived_bundle, root_bundle_copy = _publish_verified_bundle(run_dir, str(manifest["bundle_name"]), bundle_paths)
         retention = _apply_output_retention(manifest)
 
         result = {
@@ -1354,9 +1386,13 @@ def execute_all(
             "suggested_rerun_command": suggested_rerun_command,
         }
         _emit_progress(progress_callback, "done", result)
+        published_result = result
         return result
     finally:
-        cleanup_staging_dir(run_dir)
+        if published_result is not None:
+            cleanup_staging_dir(run_dir)
+        else:
+            _report_retained_staging(run_dir)
 
 
 def main(argv: Optional[List[str]] = None) -> int:

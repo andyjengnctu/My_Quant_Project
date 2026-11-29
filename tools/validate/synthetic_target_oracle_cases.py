@@ -270,6 +270,17 @@ class OracleResearchCutoff2026Cases(TestCase):
         self.assertFalse(bundle.target_valid[-1])
 
     def test_price_truth_clips_horizon_to_cutoff_and_ignores_later_bars(self):
+        # This primitive test covers all retained scalar formulas regardless of
+        # today's selectable research roster. Keep the extra recipe isolated.
+        definition = replace(_ACTIVE_ORACLE_DEFINITION, source={
+            **_ACTIVE_ORACLE_DEFINITION.source,
+            "oracle_comparisons": (*_ACTIVE_ORACLE_DEFINITION.source["oracle_comparisons"], {
+                "target": "SyntheticRetainedMfeGate",
+                "description": "Isolated retained MFE/MAE formula witness",
+                "score": "mfe_mae_gate", "provider": "pure_mfe40_provider",
+                "selector": "exact",
+            }),
+        })
         dates = pd.to_datetime(["2026-02-25", "2026-02-26", "2026-02-27",
                                 "2026-03-02", "2026-03-03", "2026-03-04"])
         prices = pd.DataFrame({
@@ -286,7 +297,7 @@ class OracleResearchCutoff2026Cases(TestCase):
                  patch.object(oracle, "load_dataset_frame", side_effect=lambda path, ticker, **kw: (
                      prices if ticker == "0050" else frame)):
                 return oracle._market_truth_for_oracle(
-                    _ACTIVE_ORACLE_DEFINITION, ROOT, cutoff="2026-03-02",
+                    definition, ROOT, cutoff="2026-03-02",
                     provider_fields=(provider,), eligible_truth=eligible)
         truth, _evidence = market_price(prices)
         by_day = truth[provider].set_index("date")

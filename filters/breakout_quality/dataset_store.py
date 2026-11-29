@@ -13,6 +13,16 @@ from core.file_integrity import compute_file_sha256, file_change_signature, is_s
 
 DATASET_STORAGE_SCHEMA_VERSION = 3
 DATASET_STORAGE_FORMAT = "indexed_feature_bank_npy_v2"
+# AI: Implementation eligibility, not feature/label or model FIT semantics.
+# v1 (implicit in old summaries) rejected entire short CSVs before per-row checks.
+DATASET_INGESTION_CONTRACT_VERSION = 2
+
+
+def dataset_ingestion_reasons(summary: dict) -> list[str]:
+    version = summary.get("dataset_ingestion_contract_version")
+    if type(version) is not int or version != DATASET_INGESTION_CONTRACT_VERSION:
+        return ["dataset row-eligibility ingestion contract is unverified; full build-dataset required"]
+    return []
 
 FEATURE_BANK_FILENAME = "feature_bank.npy"
 EVENT_CONTEXT_FILENAME = "event_context.npy"
@@ -257,6 +267,7 @@ def load_npy(path: str | Path, *, mmap_mode: str | None = "r") -> np.ndarray:
 __all__ = [
     "DATASET_STORAGE_FORMAT",
     "DATASET_STORAGE_SCHEMA_VERSION",
+    "DATASET_INGESTION_CONTRACT_VERSION",
     "BreakoutQualityDatasetPaths",
     "EVENTS_FILENAME",
     "FEATURE_BANK_FILENAME",
@@ -265,6 +276,7 @@ __all__ = [
     "SUMMARY_FILENAME",
     "dataset_artifact_metadata_reasons",
     "dataset_artifact_content_reasons",
+    "dataset_ingestion_reasons",
     "market_set_artifact_metadata_reasons",
     "load_npy",
     "resolve_dataset_paths",

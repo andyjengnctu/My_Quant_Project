@@ -78,7 +78,7 @@ class SourceInventoryProofTests(unittest.TestCase):
                     self.assertEqual(values, project_reviewed_source_inventory(
                         values, scope=scope, project_root=directory))
 
-    def test_price_source_equals_old_inventory_under_same_unchanged_sources(self):
+    def test_price_source_preserves_only_complete_historical_inventory(self):
         current = prices.oracle_daily_source_fingerprint()
         proof = _REVIEWED_SOURCE_INVENTORIES["oracle_daily_provider"]
         old_names = tuple(name for name in prices._DAILY_SCORE_SOURCE_MODULES
@@ -94,7 +94,17 @@ class SourceInventoryProofTests(unittest.TestCase):
              patch.object(prices, "compute_file_sha256", before_refactor), \
              patch.object(prices, "project_reviewed_source_inventory", lambda parts, **_kwargs: dict(parts)):
             previous = prices.oracle_daily_source_fingerprint()
-        self.assertEqual(previous, current)
+        # The live PIT/price repair is outside this historical certificate.
+        self.assertNotEqual(previous, current)
+
+        # Isolate the exact reviewed physical hashes to retain a positive
+        # reconstruction test without certifying today's changed price owner.
+        def reviewed_inventory(path):
+            name = Path(path).relative_to(ROOT).as_posix()
+            approved = proof["current"].get(name)
+            return approved[0] if approved is not None else read_sha(path)
+        with patch.object(prices, "compute_file_sha256", reviewed_inventory):
+            self.assertEqual(previous, prices.oracle_daily_source_fingerprint())
 
     def test_lf_crlf_and_mixed_encoding_proofs_keep_all_reviewed_owners(self):
         proof = _REVIEWED_SOURCE_INVENTORIES["oracle_daily_provider"]
@@ -131,13 +141,14 @@ class SourceInventoryProofTests(unittest.TestCase):
                 self.assertEqual(actual, executing)
                 self.assertNotIn(original, variants)
 
-    def test_candidate_scopes_preserve_reviewed_sources_but_invalidate_corrected_benchmark(self):
+    def test_candidate_scopes_reject_corrected_origin_and_history_sources(self):
+        from core.research_execution_equivalence import _reviewed_source_group
         previous = {
             "daily_atr_limit_v2": "48139e7e98220b53659fc42060761c063c3914942dacd8b038f3c5f591c4d302",
             "daily_atr_limit_common_filters_v2": "1d3791e5965caff6548b6eeada3d571ab0472bf49eedf4fc9c26ab3989ed7803",
         }
         replay.portfolio_candidate_execution_sha256.cache_clear()
-        proof = _REVIEWED_SOURCE_INVENTORIES["portfolio_candidates"]
+        proof = _reviewed_source_group("portfolio_candidates")
         benchmark = "core/portfolio_benchmark.py"
         self.assertNotIn(benchmark, proof["current"])
         self.assertNotIn(benchmark, proof["baseline"])
@@ -148,10 +159,22 @@ class SourceInventoryProofTests(unittest.TestCase):
                 optional = "core/daily_common_entry_filters.py"
                 parts[optional] = _REVIEWED_SOURCE_INVENTORIES["portfolio_full_filters"]["baseline"][optional]
             current = replay.portfolio_candidate_execution_sha256(daily_execution_contract=mode)
-            self.assertEqual(canonical_json_sha256(parts), current)
+            self.assertNotEqual(canonical_json_sha256(parts), current)
             self.assertNotEqual(old_digest, current)
 
-    def test_oracle_observation_reconstructs_prior_sources_without_certifying_benchmark_outputs(self):
+            # Positive projection uses a complete historical certificate,
+            # independently of the live correctness revision above.
+            reviewed = {"daily_execution_contract": mode, **{
+                name: value if isinstance(value, str) else value[0]
+                for name, value in proof["current"].items()},
+                benchmark: parts[benchmark]}
+            if mode == "daily_atr_limit_common_filters_v2":
+                optional_proof = _REVIEWED_SOURCE_INVENTORIES["portfolio_full_filters"]
+                reviewed.update(optional_proof["current"])
+                reviewed = project_reviewed_source_inventory(reviewed, scope="portfolio_full_filters")
+            self.assertEqual(parts, project_reviewed_source_inventory(reviewed, scope="portfolio_candidates"))
+
+    def test_oracle_observation_requires_complete_historical_producer_and_consumer_proof(self):
         from core.execution_source_dependencies import execution_source_inventory
         from core.research_execution_equivalence import (
             ORACLE_STRATEGY_OBSERVATION_SCOPE, _ORACLE_BENCHMARK_SOURCE,
@@ -178,9 +201,8 @@ class SourceInventoryProofTests(unittest.TestCase):
         }
         self.assertNotEqual(_ORACLE_OBSERVATION_CONSUMERS, current_consumer_records)
 
-        # Isolate the digest-only historical approval records to exercise the
-        # original mapping. This fixture does not certify today's consumers;
-        # their actual records above must continue to fail the old proof.
+        # Historical consumer records alone must not certify corrected live
+        # producers. The complete positive certificate is isolated below.
         original_attestation = replay._source_owner_attestation
         def approved_consumer_fixture(path, **kwargs):
             payload, digest = original_attestation(path, **kwargs)
@@ -193,13 +215,14 @@ class SourceInventoryProofTests(unittest.TestCase):
         try:
             replay.replay_implementation_sha256.cache_clear()
             replay.portfolio_candidate_execution_sha256.cache_clear()
-            # Isolate the historical observation certificate from the separately
-            # verified optimizer predecessor certificate; this fixture uses live ASTs.
+            # Keep the changed producer closure live while substituting only
+            # historical consumer records; the old proof must still fail.
             with (patch.object(replay, "_source_owner_attestation", approved_consumer_fixture),
                   patch.object(replay, "reviewed_replay_predecessor_sources", return_value={})):
                 historical = replay.replay_implementation_sha256(
                     observation_scope=ORACLE_STRATEGY_OBSERVATION_SCOPE)
-                self.assertEqual(legacy_digest, historical)
+                self.assertNotEqual(legacy_digest, historical)
+                self.assertFalse(replay.oracle_observation_equivalence_proven())
                 self.assertNotEqual(replay.replay_implementation_sha256(), historical)
                 for mode in ("daily_atr_limit_v2", "daily_atr_limit_common_filters_v2"):
                     parts = {"daily_execution_contract": mode, **proof["baseline"],
@@ -209,7 +232,8 @@ class SourceInventoryProofTests(unittest.TestCase):
                         parts[optional] = _REVIEWED_SOURCE_INVENTORIES["portfolio_full_filters"]["baseline"][optional]
                     historical = replay.portfolio_candidate_execution_sha256(
                         daily_execution_contract=mode, observation_scope=ORACLE_STRATEGY_OBSERVATION_SCOPE)
-                    self.assertEqual(canonical_json_sha256(parts), historical)
+                    self.assertNotEqual(canonical_json_sha256(parts), historical)
+                    self.assertFalse(replay.oracle_observation_equivalence_proven(daily_execution_contract=mode))
                     self.assertNotEqual(replay.portfolio_candidate_execution_sha256(daily_execution_contract=mode), historical)
         finally:
             replay.replay_implementation_sha256.cache_clear()

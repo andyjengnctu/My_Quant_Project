@@ -1122,13 +1122,14 @@ def run(args) -> int:
             bundle.group_context,
             bundle.group_table,
             bundle.raw_target,
-            percentile_target,
             split.inner_train_ids,
             split.validation_ids,
             args=args,
             plan=plan,
             evaluate_train_metrics=False,
             information_cutoff=str(bundle.outer_policy["selection_end_date"]),
+            inner_cutoff=str(split.report["inner_validation_start_date"]),
+            fit_cutoff=str(bundle.outer_policy["oos_start_date"]),
         )
         selected_epoch = int(epoch_selection["best_epoch"])
         model, final_history = ranker_api.fit_final(
@@ -1136,7 +1137,6 @@ def run(args) -> int:
             bundle.feature_bank,
             bundle.group_context,
             bundle.raw_target,
-            percentile_target,
             bundle.group_table,
             split.selection_ids,
             epochs=selected_epoch,
@@ -1144,6 +1144,7 @@ def run(args) -> int:
             plan=plan,
             phase_label="Daily Selection完整重訓",
             epoch_selection=epoch_selection,
+            fit_cutoff=str(bundle.outer_policy["oos_start_date"]),
         )
         fitted_model_action = "BUILD"
         trainable_parameter_count = count_trainable_parameters(model)

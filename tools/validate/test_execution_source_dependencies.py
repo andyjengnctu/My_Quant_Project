@@ -32,7 +32,8 @@ class ExecutionSourceDependencyTests(unittest.TestCase):
             owners = execution_source_inventory(scope)
             self.assertEqual(len(owners), len(set(owners)))
             for owner in ("core/native_optimizer_hotpath.py", "core/native_optimizer_hotpath.c",
-                          "config/broker_accounting.py", "config/execution_policy.py"):
+                          "config/broker_accounting.py", "config/execution_policy.py",
+                          "core/portfolio_origin_context.py"):
                 self.assertIn(owner, owners)
         with self.assertRaisesRegex(ValueError, "Unknown"):
             execution_source_inventory("unregistered")

@@ -120,6 +120,11 @@ from filters.breakout_quality.strategy_compare_runtime import (
 )
 from services.research.strategy_compare_reuse import (
     comparison_report_read_scope,
+    completed_pair_baseline_contract_matches,
+    replay_arm_contract_matches,
+    _baseline_pair_group_id,
+    _completed_reuse_run_dirs,
+    _read_json as _read_completed_report,
     _apply_completed_pair_dependency_waivers,
     _apply_completed_pair_frozen_score_reuse,
     _artifact_identity_sha,
@@ -135,6 +140,7 @@ from services.research.strategy_compare_reuse import (
     _pair_cache_fingerprint_from_payload,
     _pair_cache_required_files,
     _pair_group_id,
+    _pair_json_matches_recorded_result,
     _resolve_completed_pair_continuous_score_binding,
     _resolve_pair_pinned_score_path,
 )
@@ -266,6 +272,69 @@ def collect_artifact_status(
         include_seed_dependencies=include_seed_dependencies,
     ).status_dict()
 
+
+@comparison_report_read_scope()
+def load_verified_strategy_observations(
+    *, root: Path, settings: StrategyComparisonSettings,
+    required_arm_ids: set[str] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Project canonical per-arm REUSE evidence without starting a Producer.
+
+    The existing plan owns parameter identity, consumed score projections,
+    archived-source compatibility and pair file integrity. Reading Summary must
+    not substitute report fingerprints or require an unchanged suite roster.
+    """
+    if not _completed_reuse_run_dirs(root=root, settings=settings):
+        return {}
+    plan = resolve_comparison_plan(
+        project_root=root, settings=settings, include_seed_dependencies=False,
+    )
+    states = dict(plan.status_dict().get("replay_cache") or {}).get("arm_states") or {}
+    observations: dict[str, dict[str, Any]] = {}
+    boundary = root.resolve()
+    for arm in settings.enabled_arms:
+        if required_arm_ids is not None and arm.arm_id not in required_arm_ids:
+            continue
+        state = dict(states.get(arm.arm_id) or {})
+        if state.get("action") != "REUSE" or not state.get("scientific_result_ready"):
+            continue
+        raw_path = state.get("source_dir")
+        if raw_path in (None, ""):
+            continue
+        pair_dir = Path(raw_path).resolve()
+        if not pair_dir.is_relative_to(boundary) or pair_dir.parent.name != "pairs":
+            continue
+        run_dir = pair_dir.parent.parent
+        payload = _read_completed_report(run_dir / "strategy_comparison.json")
+        manifest = _read_completed_report(run_dir / "manifest.json")
+        pair = _read_completed_report(pair_dir / "strategy_comparison.json")
+        if not all(isinstance(value, dict) for value in (payload, manifest, pair)):
+            continue
+        recorded_pairs = payload.get("pairs")
+        if not isinstance(recorded_pairs, dict) or not _pair_json_matches_recorded_result(
+            pair_dir, recorded_pairs.get(pair_dir.name)
+        ):
+            continue
+        if arm.dl_enabled:
+            stored_arms = dict(dict(payload.get("settings") or {}).get("arms") or {})
+            published_arm = stored_arms.get(arm.arm_id)
+            if not isinstance(published_arm, dict) or published_arm.get("enabled") is not True:
+                continue
+            if not replay_arm_contract_matches(arm.as_dict(), published_arm):
+                continue
+        elif not completed_pair_baseline_contract_matches(
+            settings=settings, off_arm=arm, run_payload=payload, pair_id=pair_dir.name,
+        ):
+            continue
+        key = _arm_runtime_spec(arm)["active_key"] if arm.dl_enabled else "no_filter"
+        row = pair.get(key)
+        if not isinstance(row, dict):
+            continue
+        observations[arm.arm_id] = {
+            "metrics": dict(row), "report": payload, "manifest": manifest,
+            "report_path": run_dir / "strategy_comparison.json",
+        }
+    return observations
 
 def _strategy_arm_display_sort_key(arm: StrategyComparisonArm) -> tuple[int, int, str]:
     arm_id = str(arm.arm_id or "").strip()
@@ -577,7 +646,9 @@ def _standalone_baseline_group_id(
     arm: StrategyComparisonArm,
 ) -> str:
     param_policy = resolve_strategy_comparison_arm_param_policy(settings, arm)
-    return f"{arm.param_source}__{param_policy.replace('-', '_')}__{arm.rule_policy}__dl_off_baseline"
+    return _baseline_pair_group_id(
+        param_source=arm.param_source, param_policy=param_policy, rule_policy=arm.rule_policy,
+    )
 
 
 def _assert_same_shared_baseline(

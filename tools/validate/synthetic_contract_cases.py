@@ -766,7 +766,7 @@ def _add_preflight_early_failure_dataset_contract_checks(results, case_id, *, wo
     }
     write_json(early_failure_dir / "preflight_summary.json", early_preflight_payload)
     write_text(early_failure_dir / "preflight_summary.txt", "status : FAIL\n")
-    with patch.object(run_all_module, "build_bundle_zip", return_value=early_failure_dir / "preflight_failed_bundle.zip"),          patch.object(run_all_module, "archive_bundle_history", side_effect=lambda path: path),          patch.object(run_all_module, "publish_root_bundle_copy", side_effect=lambda path: path),          patch.object(run_all_module, "_apply_output_retention", return_value={"removed_count": 0, "removed_bytes": 0, "removed_entries": []}),          patch.object(run_all_module, "resolve_git_commit", return_value="deadbeef"):
+    with patch.object(run_all_module, "archive_bundle_history", side_effect=lambda path, **_kwargs: path),          patch.object(run_all_module, "publish_root_bundle_copy", side_effect=lambda path: path),          patch.object(run_all_module, "_apply_output_retention", return_value={"removed_count": 0, "removed_bytes": 0, "removed_entries": []}),          patch.object(run_all_module, "resolve_git_commit", return_value="deadbeef"):
         early_result = run_all_module._finalize_early_failure(
             run_dir=early_failure_dir,
             manifest=early_failure_manifest,
@@ -813,7 +813,7 @@ def _add_preflight_early_failure_dataset_contract_checks(results, case_id, *, wo
     write_text(dataset_failure_dir / "preflight_summary.txt", "status : PASS\n")
     write_json(dataset_failure_dir / "dataset_prepare_summary.json", dataset_prepare_payload)
     write_text(dataset_failure_dir / "dataset_prepare_summary.txt", "status : FAIL\n")
-    with patch.object(run_all_module, "build_bundle_zip", return_value=dataset_failure_dir / "dataset_prepare_failed_bundle.zip"),          patch.object(run_all_module, "archive_bundle_history", side_effect=lambda path: path),          patch.object(run_all_module, "publish_root_bundle_copy", side_effect=lambda path: path),          patch.object(run_all_module, "_apply_output_retention", return_value={"removed_count": 0, "removed_bytes": 0, "removed_entries": []}),          patch.object(run_all_module, "resolve_git_commit", return_value="deadbeef"):
+    with patch.object(run_all_module, "archive_bundle_history", side_effect=lambda path, **_kwargs: path),          patch.object(run_all_module, "publish_root_bundle_copy", side_effect=lambda path: path),          patch.object(run_all_module, "_apply_output_retention", return_value={"removed_count": 0, "removed_bytes": 0, "removed_entries": []}),          patch.object(run_all_module, "resolve_git_commit", return_value="deadbeef"):
         dataset_result = run_all_module._finalize_early_failure(
             run_dir=dataset_failure_dir,
             manifest=early_failure_manifest,
@@ -856,7 +856,7 @@ def validate_run_all_manifest_failure_master_summary_contract_case(_base_params)
     with tempfile.TemporaryDirectory(prefix="run_all_manifest_fail_contract_") as temp_dir:
         run_dir = Path(temp_dir) / "manifest_failure"
         run_dir.mkdir(parents=True, exist_ok=True)
-        with patch.object(run_all_module, "build_bundle_zip", return_value=run_dir / "manifest_failed_bundle.zip"),              patch.object(run_all_module, "archive_bundle_history", side_effect=lambda path: path),              patch.object(run_all_module, "publish_root_bundle_copy", side_effect=lambda path: path),              patch.object(run_all_module, "_apply_output_retention", return_value={"removed_count": 0, "removed_bytes": 0, "removed_entries": []}),              patch.object(run_all_module, "resolve_git_commit", return_value="deadbeef"):
+        with patch.object(run_all_module, "archive_bundle_history", side_effect=lambda path, **_kwargs: path),              patch.object(run_all_module, "publish_root_bundle_copy", side_effect=lambda path: path),              patch.object(run_all_module, "_apply_output_retention", return_value={"removed_count": 0, "removed_bytes": 0, "removed_entries": []}),              patch.object(run_all_module, "resolve_git_commit", return_value="deadbeef"):
             run_all_module._write_manifest_failure_bundle(
                 run_dir=run_dir,
                 selected_step_names=["quick_gate", "consistency", "chain_checks", "ml_smoke", "meta_quality"],
@@ -1128,9 +1128,6 @@ def validate_run_all_dataset_prepare_pass_main_contract_case(_base_params):
     with tempfile.TemporaryDirectory(prefix="run_all_dataset_prepare_pass_") as temp_dir:
         run_dir = Path(temp_dir) / "run_dir"
         run_dir.mkdir(parents=True, exist_ok=True)
-        bundle_path = run_dir / manifest["bundle_name"]
-        bundle_path.write_bytes(b"synthetic-bundle")
-
         dataset_info = {
             "dataset_dir": str(local_common.REDUCED_DATASET_DIR),
             "source": "repo_data_dir",
@@ -1201,8 +1198,7 @@ def validate_run_all_dataset_prepare_pass_main_contract_case(_base_params):
              patch.object(run_all_module, "ensure_reduced_dataset", return_value=dataset_info), \
              patch.object(run_all_module, "build_shared_prep_cache", return_value={"prepared_count": 0, "skipped_count": 0, "duplicate_issue_count": 0}), \
              patch.object(run_all_module, "_run_script", side_effect=_fake_run_script), \
-             patch.object(run_all_module, "build_bundle_zip", return_value=bundle_path), \
-             patch.object(run_all_module, "archive_bundle_history", side_effect=lambda path: path), \
+             patch.object(run_all_module, "archive_bundle_history", side_effect=lambda path, **_kwargs: path), \
              patch.object(run_all_module, "publish_root_bundle_copy", side_effect=lambda path: path), \
              patch.object(run_all_module, "_apply_output_retention", return_value={"removed_count": 0, "removed_bytes": 0, "removed_entries": []}), \
              patch.object(run_all_module, "cleanup_staging_dir", return_value=None), \

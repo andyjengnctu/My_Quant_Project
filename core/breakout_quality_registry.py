@@ -669,6 +669,7 @@ _EXPERIMENT_PROFILES = {
     ),
     STRATEGY_ALIGNED_NO_TIME_ALL_EVENT_MSE_PROFILE: BreakoutQualityExperimentProfile(
         name=STRATEGY_ALIGNED_NO_TIME_ALL_EVENT_MSE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PERCENTILE_REGRESSION,
@@ -689,6 +690,7 @@ _EXPERIMENT_PROFILES = {
     ),
     STRATEGY_ALIGNED_NO_TIME_ALL_EVENT_LISTWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=STRATEGY_ALIGNED_NO_TIME_ALL_EVENT_LISTWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_LISTWISE_RANKING,
@@ -699,6 +701,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_NO_TIME_PERCENTILE_MSE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_NO_TIME_PERCENTILE_MSE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PERCENTILE_REGRESSION,
@@ -710,6 +713,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_NO_TIME_UPPER_TAIL_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_NO_TIME_UPPER_TAIL_PAIRWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
@@ -721,6 +725,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_NO_TIME_FULL_LIST_NDCG_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_NO_TIME_FULL_LIST_NDCG_PAIRWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
@@ -732,6 +737,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_FULL_HORIZON_NO_BREACH_FULL_LIST_NDCG_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_FULL_HORIZON_NO_BREACH_FULL_LIST_NDCG_PAIRWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
@@ -743,6 +749,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_FULL_HORIZON_PURE_MFE_FULL_LIST_NDCG_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_FULL_HORIZON_PURE_MFE_FULL_LIST_NDCG_PAIRWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
@@ -754,6 +761,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_SHARED_SAFETY_WEIGHTED_PURE_MFE_FULL_LIST_NDCG_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_SHARED_SAFETY_WEIGHTED_PURE_MFE_FULL_LIST_NDCG_PAIRWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_SHARED_SAFETY_WEIGHTED_MFE_PAIRWISE_RANKING,
@@ -766,6 +774,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_SHARED_SAFETY_HS_CONDITIONAL_MFE_FULL_LIST_NDCG_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_SHARED_SAFETY_HS_CONDITIONAL_MFE_FULL_LIST_NDCG_PAIRWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_SHARED_SAFETY_HS_CONDITIONAL_MFE_PAIRWISE_RANKING,
@@ -778,6 +787,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_SHARED_FULL_D40_SAFETY_HS_CONDITIONAL_MFE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_SHARED_FULL_D40_SAFETY_HS_CONDITIONAL_MFE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_SHARED_SAFETY_HS_CONDITIONAL_MFE_PAIRWISE_RANKING,
@@ -790,6 +800,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_TERMINAL_R40_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_TERMINAL_R40_PAIRWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
@@ -802,6 +813,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PAIRWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
@@ -838,6 +850,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_FULL_HORIZON_MAE_GATED_MFE_T40_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_FULL_HORIZON_MAE_GATED_MFE_T40_PAIRWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
@@ -850,6 +863,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PAIRWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
@@ -871,10 +885,11 @@ _EXPERIMENT_PROFILES = {
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
-        fit_contract_version=3,
+        fit_contract_version=4,
     ),
     DAILY_MIN_P21_NETPNL_RANK_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_MIN_P21_NETPNL_RANK_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam", training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
         continuous_target_id=DAILY_MIN_P21_FULLCYCLE_NETPNL_TARGET_ID,
@@ -892,7 +907,7 @@ _EXPERIMENT_PROFILES = {
         epoch_selection_metric="payoff_validation_cross_entropy",
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture="inception_time_v1", fit_contract_version=4,
+        model_architecture="inception_time_v1", fit_contract_version=5,
     ),
     DAILY_MIN_P21_NETPNL_POSITIVE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_MIN_P21_NETPNL_POSITIVE_PROFILE,
@@ -903,7 +918,7 @@ _EXPERIMENT_PROFILES = {
         epoch_selection_metric="positive_validation_cross_entropy",
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture="inception_time_v1", fit_contract_version=1,
+        model_architecture="inception_time_v1", fit_contract_version=2,
     ),
     DAILY_FULL_P20_NETPNL_RANK_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_FULL_P20_NETPNL_RANK_PROFILE,
@@ -915,7 +930,7 @@ _EXPERIMENT_PROFILES = {
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
-        fit_contract_version=3,
+        fit_contract_version=4,
     ),
     DAILY_FULL_P20_NETPNL_POSITIVE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_FULL_P20_NETPNL_POSITIVE_PROFILE,
@@ -927,7 +942,7 @@ _EXPERIMENT_PROFILES = {
         epoch_selection_metric="positive_validation_cross_entropy",
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture="inception_time_v1", fit_contract_version=3,
+        model_architecture="inception_time_v1", fit_contract_version=4,
     ),
     FULLTRADE_NETPNL_RANK_PROFILE: BreakoutQualityExperimentProfile(
         name=FULLTRADE_NETPNL_RANK_PROFILE,
@@ -939,7 +954,7 @@ _EXPERIMENT_PROFILES = {
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
-        fit_contract_version=2,
+        fit_contract_version=3,
     ),
     FULLTRADE_NETPNL_POSITIVE_PROFILE: BreakoutQualityExperimentProfile(
         name=FULLTRADE_NETPNL_POSITIVE_PROFILE,
@@ -951,11 +966,12 @@ _EXPERIMENT_PROFILES = {
         epoch_selection_metric="positive_validation_cross_entropy",
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture="inception_time_v1", fit_contract_version=2,
+        model_architecture="inception_time_v1", fit_contract_version=3,
     ),
 
     DAILY_UNIVERSAL_FIRST_RISK_BREACH_PURE_MFE_FULL_LIST_NDCG_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_FIRST_RISK_BREACH_PURE_MFE_FULL_LIST_NDCG_PAIRWISE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
@@ -967,6 +983,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_SHARED_FULL_D20_SAFETY_HS_CONDITIONAL_MFE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_SHARED_FULL_D20_SAFETY_HS_CONDITIONAL_MFE_PROFILE,
+        fit_contract_version=2,
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_SHARED_SAFETY_HS_CONDITIONAL_MFE_PAIRWISE_RANKING,
@@ -1095,6 +1112,17 @@ class ContinuousRankerResearchSpec:
                 raise ValueError(
                     f"continuous ranker research spec缺少{field_name}: {self.profile_name}"
                 )
+
+    @property
+    def display_name(self) -> str:
+        """Human description, independent of the immutable registered identity.
+
+        This view is deliberately absent from scientific/artifact payloads.
+        Numeric and historical alphanumeric research IDs use the same rule.
+        """
+        prefix = f"{self.model_research_id} "
+        name = str(self.experiment_name).strip()
+        return name[len(prefix):].strip() if name.startswith(prefix) else name
 
     def as_dict(self) -> dict[str, Any]:
         payload = {
@@ -1676,6 +1704,20 @@ SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES = (
 def get_continuous_ranker_research_spec(
     experiment_profile: str,
 ) -> ContinuousRankerResearchSpec:
+    """Resolve a profile or an exact registered research ID through one owner.
+
+    Research IDs are opaque keys. No phase parsing, numeric allocation or alias
+    migration is implied by accepting a future registered ID such as MR-0001.
+    """
+    reference = str(experiment_profile).strip()
+    matches = [
+        spec for profile_name, spec in _CONTINUOUS_RANKER_RESEARCH_SPECS.items()
+        if profile_name == reference.lower() or spec.model_research_id == reference
+    ]
+    if len(matches) > 1:
+        raise ValueError(f"continuous ranker research reference不唯一: {reference}")
+    if matches:
+        return matches[0]
     profile_name = normalize_breakout_quality_experiment_profile(experiment_profile)
     spec = _CONTINUOUS_RANKER_RESEARCH_SPECS.get(profile_name)
     if spec is None:

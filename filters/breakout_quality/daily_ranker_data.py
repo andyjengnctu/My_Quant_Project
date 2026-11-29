@@ -1507,10 +1507,9 @@ def load_daily_universal_ranker_data(
     benchmark_path = input_map.get(benchmark_ticker)
     if benchmark_path is None:
         raise FileNotFoundError(f"daily ranker找不到benchmark ticker: {benchmark_ticker}")
-    min_rows = max(
-        input_window_bars + 1,
-        int(DEFAULT_LABEL_POLICY.label_horizon_bars) + 1,
-    )
+    # AI: Stock-day feature eligibility and target maturity are row-level rules.
+    # Requiring another future CSV row must not remove the first complete window.
+    min_rows = 1
     benchmark = load_dataset_frame(benchmark_path, benchmark_ticker, min_rows=min_rows)
     benchmark_index = pd.DatetimeIndex(benchmark.index).normalize()
     first_pos = input_window_bars - 1

@@ -83,6 +83,9 @@ from config.robustness_benchmark import (
     MODEL_STRATEGY_ROBUSTNESS_BENCHMARK_ID,
 )
 from services.research.oracle_artifact_contract import reference_arm_execution_matches
+from services.breakout_quality.rolling_model_source import load_verified_rolling_model_evidence
+from services.research.strategy_compare_reuse import replay_arm_contract_matches
+from services.research.strategy_comparison import load_verified_strategy_observations
 from config.strategy_compare import STRATEGY_COMPARE_CURRENT_ROLLING_PROFILE
 
 
@@ -416,7 +419,7 @@ def _model_fit_publication_dir(root: Path, *, filter_id: str, profile: str,
     raise ValueError(f"Unsupported Standard Model SOP evaluation_mode: {evaluation_mode}")
 
 
-def _published_model_report(path: Path, markdown: Path, *, profile: str,
+def _published_model_report(path: Path, markdown: Path, *, project_root: Path, profile: str,
                             filter_id: str, evaluation_mode: str,
                             versions: Mapping[str, tuple],
                             fit_publication_dir: Path | None = None) -> dict[str, Any] | None:
@@ -441,27 +444,27 @@ def _published_model_report(path: Path, markdown: Path, *, profile: str,
         # Fold has been rebuilt. Publishing v2 EVIDENCE creates a fresh report.
         if payload.get("fit_contract_version") != lineage["version"]:
             return None
-        # AI: A report in outputs/ cannot prove a versioned FIT in models/.
-        # Reject an unlocated FIT rather than accepting report metadata alone.
-        if fit_publication_dir is None:
-            return None
-        state, _ = published_fit_contract_version_state(
-            experiment_profile=profile, publication_dir=fit_publication_dir,
-            rolling=evaluation_mode == "rolling_oos",
-        )
-        if state != "CURRENT":
-            return None
     sop = payload.get("standard_model_sop") or {}
     if not isinstance(sop, dict) or sop.get("evaluation_mode") != evaluation_mode:
+        return None
+    settings = get_breakout_quality_workflow_settings(experiment_profile=profile)
+    if evaluation_mode != "rolling_oos" or fit_publication_dir is None:
+        return None
+    evidence, _reason = load_verified_rolling_model_evidence(
+        project_root=project_root, filter_id=filter_id,
+        model_architecture=str(settings.model_architecture), experiment_profile=profile,
+        point_in_time_dir_override=fit_publication_dir, expected_seed=int(settings.seed),
+    )
+    if evidence is None or evidence.get("standard_model_sop") != sop:
         return None
     return payload
 
 
-def _single_model_rho(path: Path, markdown: Path, *, profile: str, filter_id: str,
+def _single_model_rho(path: Path, markdown: Path, *, project_root: Path, profile: str, filter_id: str,
                       versions: Mapping[str, tuple],
                       fit_publication_dir: Path | None = None) -> float | None:
     payload = _published_model_report(
-        path, markdown, profile=profile, filter_id=filter_id,
+        path, markdown, project_root=project_root, profile=profile, filter_id=filter_id,
         evaluation_mode="rolling_oos", versions=versions,
         fit_publication_dir=fit_publication_dir,
     )
@@ -473,133 +476,100 @@ def _single_model_rho(path: Path, markdown: Path, *, profile: str, filter_id: st
 
 
 def _rolling_fit_version_current(root: Path, *, filter_id: str, profile: str) -> bool:
-    """A v2+ model's published metrics need a current canonical FIT owner."""
-    if current_fit_contract_artifact_identity(profile) is None:
-        return True  # Preserve existing v1 publication and historical comparisons.
-    state, _ = published_fit_contract_version_state(
-        experiment_profile=profile,
-        publication_dir=_model_fit_publication_dir(
+    """Compatibility name: metric readiness requires full evidence for every version."""
+    settings = get_breakout_quality_workflow_settings(experiment_profile=profile)
+    evidence, _reason = load_verified_rolling_model_evidence(
+        project_root=root, filter_id=filter_id,
+        model_architecture=str(settings.model_architecture), experiment_profile=profile,
+        point_in_time_dir_override=_model_fit_publication_dir(
             root, filter_id=filter_id, profile=profile, evaluation_mode="rolling_oos",
-        ),
-        rolling=True,
+        ), expected_seed=int(settings.seed),
     )
-    return state == "CURRENT"
-
-
-def _robustness_fit_versions_current(
-    root: Path, *, model: Mapping[str, Any], profile: str, seeds: tuple[int, ...],
-) -> bool:
-    """Check each isolated Robustness FIT, without requiring the Rolling main FIT.
-
-    Model Robustness can legally finish before the main Rolling evaluation. Its
-    Standard Comparison pins one audited model-report path per ordered seed.
-    """
-    paths = model.get("source_reports") or []
-    if not isinstance(paths, list) or len(paths) != len(seeds):
-        return False
-    boundary = root.resolve()
-    for raw in paths:
-        if not isinstance(raw, str) or not raw.strip():
-            return False
-        report = (boundary / raw).resolve()
-        if not report.is_relative_to(boundary) or not report.is_file():
-            return False
-        state, _ = published_fit_contract_version_state(
-            experiment_profile=profile, publication_dir=report.parent, rolling=True,
-        )
-        if state != "CURRENT":
-            return False
-    return True
+    return evidence is not None
 
 
 def _model_comparison_rhos(root: Path, *, filter_id: str, versions: Mapping[str, tuple],
                            robustness: bool):
-    # Published Model Comparison is a first-class Standard SOP source for
-    # both single-seed Rolling and multi-seed Robustness. In particular,
-    # [3]~[6] can publish a comparison without publishing individual SOP files.
-    # Never construct a multi-seed rho from a single-seed report.
-    scope = "rolling_oos_robustness" if robustness else "rolling_oos"
-    current_robustness_seeds = (tuple(get_robustness_benchmark_policy_snapshot(
-        MODEL_STRATEGY_ROBUSTNESS_BENCHMARK_ID)["resolved_seeds"])
-        if robustness else ())
-    path = (resolve_filter_output_dir(root, filter_id=filter_id) /
-            "standard_model_comparison" / scope / "standard_model_comparison.json")
-    payload = _json(path)
+    # Every value is projected from the canonical model evidence owner. Model
+    # quality FAIL is a readable observation; missing/stale source evidence is not.
     result: dict[str, tuple[float, tuple[int, ...]]] = {}
-    if (not payload or not path.with_suffix(".md").is_file()
-            or not _approved(payload, "model.standard_comparison", versions)
-            or payload.get("evaluation_mode") != "rolling_oos"
-            or payload.get("robustness") is not robustness):
-        payload = {}
-    ambiguous: set[str] = set()
-    for model in payload.get("models") or []:
-        if not isinstance(model, dict) or model.get("filter_id") != filter_id:
-            continue
-        if robustness:
-            seeds = tuple(model.get("benchmark_seeds") or ())
-            if (seeds != current_robustness_seeds
-                    or any(type(seed) is not int for seed in seeds)
-                    or model.get("seed") is not None):
-                continue
-        else:
-            seed = model.get("seed")
-            if (type(seed) is not int or seed < 0
-                    or model.get("benchmark_seeds") not in ([], None)):
-                continue
-            seeds = (seed,)
-        view = model.get("sop_view") or {}
-        if not isinstance(view, dict):
-            continue
-        rho = next((_number(item.get("mean_daily_spearman"))
-                    for item in view.get("learnability") or []
-                    if isinstance(item, dict) and item.get("split") == "oos"), None)
-        if rho is None or view.get("evaluation_mode") != "rolling_oos":
-            continue
-        profile = str(model.get("profile") or "")
-        if profile in SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES:
-            lineage = current_fit_contract_artifact_identity(profile)
-            if lineage is not None:
-                if model.get("fit_contract_version") != lineage["version"]:
-                    continue
-                if robustness:
-                    if not _robustness_fit_versions_current(
-                        root, model=model, profile=profile, seeds=seeds,
-                    ):
-                        continue
-                elif not _rolling_fit_version_current(root, filter_id=filter_id, profile=profile):
-                    continue
-        identity = get_continuous_ranker_research_spec(profile) if profile in SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES else None
-        if identity and model.get("model_id") == identity.model_research_id and profile not in ambiguous:
-            evidence = (rho, seeds)
-            if profile in result and result[profile] != evidence:
-                result.pop(profile, None)
-                ambiguous.add(profile)
-            else:
-                result[profile] = evidence
     if robustness:
         from services.research.breakout_quality_application import load_completed_rolling_model_robustness
 
+        seeds = tuple(get_robustness_benchmark_policy_snapshot(
+            MODEL_STRATEGY_ROBUSTNESS_BENCHMARK_ID)["resolved_seeds"])
         rank_profiles = {
             binding["rank_model"][1]
             for group in get_research_summary_rows()
             for binding in group.get("bindings", ()) if binding.get("rank_model")
         }
         for _model_id, profile in get_breakout_quality_model_test_settings().model_profiles:
-            if profile in result or profile in ambiguous or profile not in rank_profiles:
+            if profile not in rank_profiles:
                 continue
             settings = get_breakout_quality_workflow_settings(experiment_profile=profile)
             if settings.filter_id != filter_id:
                 continue
-            # AI: A completed model must not depend on publication of every
-            # other model's comparison. Reuse the verified per-seed SOP owner,
-            # including its complete-cohort aggregation, without any Producer.
             sop, _reason = load_completed_rolling_model_robustness(
-                settings, project_root=root, seeds=current_robustness_seeds,
+                settings, project_root=root, seeds=seeds,
             )
             oos = ((sop or {}).get("split_metrics") or {}).get("oos") or {}
             rho = _number(oos.get("mean_daily_spearman"))
             if rho is not None:
-                result[profile] = (rho, current_robustness_seeds)
+                result[profile] = (rho, seeds)
+        return result
+
+    path = (resolve_filter_output_dir(root, filter_id=filter_id) /
+            "standard_model_comparison" / "rolling_oos" / "standard_model_comparison.json")
+    payload = _json(path)
+    if (not payload or not path.with_suffix(".md").is_file()
+            or not _approved(payload, "model.standard_comparison", versions)
+            or payload.get("evaluation_mode") != "rolling_oos"
+            or payload.get("robustness") is not False):
+        return result
+    ambiguous: set[str] = set()
+    for model in payload.get("models") or []:
+        if not isinstance(model, dict) or model.get("filter_id") != filter_id:
+            continue
+        profile = str(model.get("profile") or "")
+        if profile not in SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES or profile in ambiguous:
+            continue
+        identity = get_continuous_ranker_research_spec(profile)
+        settings = get_breakout_quality_workflow_settings(experiment_profile=profile)
+        seed = model.get("seed")
+        if (model.get("model_id") != identity.model_research_id
+                or model.get("architecture") != settings.model_architecture
+                or type(seed) is not int or seed != int(settings.seed)
+                or model.get("benchmark_seeds") not in ([], None)):
+            continue
+        lineage = current_fit_contract_artifact_identity(profile)
+        if lineage is not None and model.get("fit_contract_version") != lineage["version"]:
+            continue
+        evidence, _reason = load_verified_rolling_model_evidence(
+            project_root=root, filter_id=filter_id,
+            model_architecture=str(settings.model_architecture), experiment_profile=profile,
+            point_in_time_dir_override=_model_fit_publication_dir(
+                root, filter_id=filter_id, profile=profile, evaluation_mode="rolling_oos",
+            ), expected_seed=seed,
+        )
+        if evidence is None:
+            continue
+        sop = evidence.get("standard_model_sop") or {}
+        oos = (sop.get("split_metrics") or {}).get("oos") or {}
+        rho = _number(oos.get("mean_daily_spearman"))
+        view = model.get("sop_view") or {}
+        if not isinstance(view, dict) or view.get("evaluation_mode") != "rolling_oos":
+            continue
+        published = next((_number(item.get("mean_daily_spearman"))
+                          for item in view.get("learnability") or []
+                          if isinstance(item, dict) and item.get("split") == "oos"), None)
+        if rho is None or published is None or not math.isclose(rho, published, rel_tol=0.0, abs_tol=1e-12):
+            continue
+        observation = (rho, (seed,))
+        if profile in result and result[profile] != observation:
+            result.pop(profile, None)
+            ambiguous.add(profile)
+        else:
+            result[profile] = observation
     return result
 
 
@@ -730,85 +700,43 @@ def _arm_fit_lineage_current(
 
 
 def _strategy_rolling_metrics(root: Path, versions: Mapping[str, tuple], *, required_arms=None):
-    # The rolling profile is from the official user-facing Strategy Compare work type.
     settings = get_strategy_comparison_settings(STRATEGY_COMPARE_CURRENT_ROLLING_PROFILE)
-    base = root / settings.output_root
-    files = [base / "latest" / "strategy_comparison.json"]
-    files.extend(sorted((base / "runs").glob("*/strategy_comparison.json"), reverse=True))
+    observations = load_verified_strategy_observations(
+        root=root, settings=settings,
+        required_arm_ids=None if required_arms is None else set(required_arms),
+    )
     selected: dict[str, float] = {}
-    for path in files:
-        if required_arms is not None and set(required_arms).issubset(selected):
-            break
-        payload = _json(path)
-        manifest = _json(path.with_name("manifest.json"))
-        if (not payload or not manifest or not path.with_suffix(".md").is_file()
+    for arm_id, observation in observations.items():
+        payload = observation["report"]
+        manifest = observation["manifest"]
+        path = observation["report_path"]
+        if (not path.with_suffix(".md").is_file()
                 or payload.get("status") != "COMPLETED"
                 or not _approved(payload, "strategy.standard_sop", versions)
                 or not _approved(manifest, "strategy.standard_sop", versions)
                 or payload.get("config_fingerprint") != manifest.get("config_fingerprint")
-                or payload.get("report_contract_fingerprint") != manifest.get("report_contract_fingerprint")
-                or (payload.get("settings") or {}).get("profile_id") != settings.profile_id):
+                or payload.get("report_contract_fingerprint") != manifest.get("report_contract_fingerprint")):
             continue
-        expected = {str(arm.get("arm_id")) for arm in manifest.get("enabled_arms") or []
-                    if isinstance(arm, dict)}
-        scenarios = payload.get("scenarios") or {}
-        if not isinstance(scenarios, dict):
-            continue
-        artifact_identities = dict(payload.get("artifact_identities") or {})
-        stored_arms = dict((payload.get("settings") or {}).get("arms") or {})
-        for arm_id, row in scenarios.items():
-            if (arm_id in selected or arm_id not in expected or arm_id not in STRATEGY_COMPARE_ARMS
-                    or (required_arms is not None and arm_id not in required_arms)):
-                continue
-            if not _replay_policy_current(STRATEGY_COMPARE_ARMS[arm_id], stored_arms.get(arm_id)):
-                continue
-            if not _arm_fit_lineage_current(
-                root=root, settings=settings, arm_id=str(arm_id),
-                artifact_identities=artifact_identities,
-            ):
-                continue
-            value = _number(row.get("return_over_max_drawdown")) if isinstance(row, dict) else None
-            if value is not None:
-                selected[arm_id] = value
+        value = _number(observation["metrics"].get("return_over_max_drawdown"))
+        if value is not None:
+            selected[arm_id] = value
     return selected
 
 
 def _replay_policy_current(current: Mapping[str, Any], published: Any) -> bool:
-    if not isinstance(published, Mapping):
-        return False
-    try:
-        current_version = int(current.get("replay_contract_version", 1))
-        published_version = int(published.get("replay_contract_version", 1))
-    except (TypeError, ValueError):
-        return False
-    return bool(
-        str(current.get("entry_strategy") or "Breakout") ==
-        str(published.get("entry_strategy") or "Breakout")
-        and current_version == published_version
-        and current_version >= 1
-    )
+    """Compatibility facade; the canonical pair owner defines replay identity."""
+    return replay_arm_contract_matches(dict(current), published)
 
 
 def _robust_arm_fit_lineage_current(settings: Any, arm_id: str, pinned: Mapping[str, Any]) -> bool:
-    """Robustness pins its own per-Seed FIT and Replay contract."""
-    arm = settings.arms.get(arm_id)
-    if arm is None or not _replay_policy_current(arm.as_dict(), pinned):
-        return False
-    published_sources = {
-        str(source.get("dl_id") or ""): source
-        for source in pinned.get("runtime_dl_sources") or []
-        if isinstance(source, dict)
-    }
-    for source_id in resolve_arm_runtime_dl_source_ids(settings, arm):
-        source = settings.dl_sources[source_id]
-        lineage = current_fit_contract_artifact_identity(source.experiment_profile)
-        if lineage is None:
-            continue
-        published = published_sources.get(source_id) or {}
-        if (published.get("experiment_profile") != source.experiment_profile
-                or published.get("experiment_profile_manifest") != lineage["experiment_settings"]):
-            return False
-    return True
+    """Compatibility facade for the Robustness owner's own pinned schema."""
+    from config.strategy_compare import STRATEGY_COMPARE_CURRENT_ROLLING_ROBUSTNESS
+    from services.research.strategy_multi_seed_robustness import robustness_arm_contract_matches_current
+
+    robustness = get_strategy_multi_seed_robustness_settings(STRATEGY_COMPARE_CURRENT_ROLLING_ROBUSTNESS)
+    return robustness_arm_contract_matches_current(
+        settings=settings, robustness=robustness, arm_id=arm_id, pinned=dict(pinned),
+    )
 
 
 def _certified_no_dl_oracle_8s(
@@ -943,10 +871,10 @@ def _strategy_robustness_metrics(
     oracle_source: Mapping[str, Any] | None = None,
 ):
     from config.strategy_compare import STRATEGY_COMPARE_CURRENT_ROLLING_ROBUSTNESS
+    from services.research.strategy_multi_seed_robustness import load_verified_robustness_arm_observations
+
     cfg = get_strategy_multi_seed_robustness_settings(STRATEGY_COMPARE_CURRENT_ROLLING_ROBUSTNESS)
-    current_settings = get_strategy_comparison_settings(cfg.profile_id)
-    current_benchmark = get_robustness_benchmark_policy_snapshot(cfg.benchmark_id)
-    active_seeds = tuple(current_benchmark["resolved_seeds"])
+    settings = get_strategy_comparison_settings(cfg.profile_id)
     base = root / cfg.output_root
     pointer = _json(base / "latest.json") or {}
     names = [str(pointer.get("fingerprint") or "")]
@@ -956,51 +884,14 @@ def _strategy_robustness_metrics(
         run = base / name
         if not name or not run.is_dir() or run.parent != base or run.name != name:
             continue
-        manifest = _json(run / "manifest.json")
-        summary = _json(run / "robustness_summary.json")
-        if (not manifest or not summary or not (run / "robustness_report.md").is_file()
-                or manifest.get("status") != "COMPLETED"
-                or summary.get("status") != "RESULT_AVAILABLE"
-                or not _approved(summary, "strategy.standard_sop", versions)):
+        verified = load_verified_robustness_arm_observations(
+            run, settings=settings, robustness=cfg, project_root=root,
+        )
+        if verified is None or not _approved(verified["summary"], "strategy.standard_sop", versions):
             continue
-        contract = summary.get("contract") or {}
-        expected = manifest.get("contract") or {}
-        if (contract.get("fingerprint") != name or expected.get("fingerprint") != name
-                or contract.get("profile_id") != cfg.profile_id
-                or expected.get("profile_id") != cfg.profile_id
-                or expected.get("benchmark_id") != contract.get("benchmark_id")):
-            continue
-        seeds = tuple(contract.get("resolved_seeds") or ())
-        # Historical eight-seed run aggregates remain immutable evidence,
-        # never a current four-seed robustness metric or a partial substitute.
-        if (contract.get("benchmark_id") != current_benchmark["benchmark_id"]
-                or seeds != active_seeds
-                or _count(contract.get("seed_count")) != len(active_seeds)):
-            continue
-        # Benchmark results already pin each Seed's scientific model profile
-        # manifest in its published stochastic-arm contract. Reject a pre-v2
-        # report after its consumed model FIT contract was explicitly upgraded.
-        pinned_arms = {
-            str(row.get("arm_id") or ""): dict(row)
-            for row in contract.get("stochastic_arms") or []
-            if isinstance(row, dict)
-        }
-        for item in summary.get("romd_statistics") or []:
-            if not isinstance(item, dict):
-                continue
-            arm_id = str(item.get("arm_id") or "")
-            if not _robust_arm_fit_lineage_current(
-                current_settings, arm_id, pinned_arms.get(arm_id) or {},
-            ):
-                continue
-            if arm_id in results or arm_id not in STRATEGY_COMPARE_ARMS:
-                continue
-            value = _number(item.get("mean"))
-            if value is not None and _count(item.get("n")) == len(seeds):
-                # Aggregates are cohort-specific. Never relabel a historical
-                # eight-seed Oracle statistic as current four-seed Robustness.
-                resolved = (value, seeds, str(contract["benchmark_id"]))
-                results[arm_id] = resolved
+        for arm_id, observation in verified["observations"].items():
+            if arm_id not in results:
+                results[arm_id] = (observation["mean"], observation["seeds"], observation["benchmark_id"])
     return results
 
 
@@ -1111,7 +1002,7 @@ def collect_target_dl_overview(project_root: Path) -> dict[str, Any]:
         model = get_continuous_ranker_research_spec(profile)
         json_path, md_path = _model_paths(root, filter_id=filter_id, profile=profile)
         rolling_rho = _single_model_rho(
-            json_path, md_path, profile=profile, filter_id=filter_id, versions=versions,
+            json_path, md_path, project_root=root, profile=profile, filter_id=filter_id, versions=versions,
             fit_publication_dir=_model_fit_publication_dir(
                 root, filter_id=filter_id, profile=profile, evaluation_mode="rolling_oos",
             ),

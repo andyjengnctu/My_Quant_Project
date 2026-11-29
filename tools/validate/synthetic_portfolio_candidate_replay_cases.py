@@ -304,6 +304,7 @@ def validate_portfolio_candidate_replay_owner_contract_case(_base_params):
 def _check_normal_setup_state_single_owner(check, _base_params):
     """The full-capacity tracking path and candidate path share PIT/state ownership."""
     from core import portfolio_candidates as candidates
+    from core.portfolio_origin_context import PortfolioOriginContext, get_portfolio_origin_context
 
     # Regression on *real* exported producers with isolated data providers.
     # Never replace the decision routines themselves or derive expected states
@@ -321,6 +322,8 @@ def _check_normal_setup_state_single_owner(check, _base_params):
         breakout_quality_filter_id='isolated-filter',
         high_len=260,
     )
+    # AI: The public full producer supplies this same origin to its private collector.
+    candidate_origin = PortfolioOriginContext(params, all_fast, pit_index)
     events = []
 
     def signal_values(ticker, y_pos):
@@ -391,6 +394,7 @@ def _check_normal_setup_state_single_owner(check, _base_params):
             buy_sort_method='ev', sizing_equity=10000.0,
             sizing_capital_context=('capital',), sizing_fee_context_cache={},
             collect_all_candidates=True, ranking_context=None,
+            origin_context=candidate_origin,
         )
         full_events = events[:]
         events.clear()
@@ -410,7 +414,22 @@ def _check_normal_setup_state_single_owner(check, _base_params):
               sorted(k for k in track_active if k != 'PREVIOUS'))
         check('normal_setup_prior_unrelated_state_full', {'source': 'keep'}, full_active['PREVIOUS'])
         check('normal_setup_prior_unrelated_state_track', {'source': 'keep'}, track_active['PREVIOUS'])
-        check('normal_setup_full_and_track_good_state_same', full_active['GOOD'], track_active['GOOD'])
+        # AI: Runtime source references are checked by identity, not serialized as report fields.
+        check('normal_setup_full_and_track_good_state_same',
+              {k: v for k, v in full_active['GOOD'].items() if k != '_origin_context'},
+              {k: v for k, v in track_active['GOOD'].items() if k != '_origin_context'})
+        for label, signal in (('full', full_active['GOOD']), ('track', track_active['GOOD'])):
+            origin = get_portfolio_origin_context(signal)
+            check(f'normal_setup_{label}_preserves_origin_sources', (True, True, True, True),
+                  (isinstance(origin, PortfolioOriginContext),
+                   origin is not None and origin.params is params,
+                   origin is not None and origin.all_dfs_fast is all_fast,
+                   origin is not None and origin.all_pit_stats_index is pit_index))
+        check('normal_setup_full_keeps_producer_origin', True,
+              get_portfolio_origin_context(full_active['GOOD']) is candidate_origin)
+        check('normal_setup_track_unorderable_keeps_same_origin', True,
+              get_portfolio_origin_context(track_active['NO_PLAN'])
+              is get_portfolio_origin_context(track_active['GOOD']))
         check('normal_setup_full_and_track_source_rank', {'ticker': 'GOOD'}, full_active['GOOD']['quality'])
         check('normal_setup_full_pit_validity_before_plan',
               [('pit', 'GOOD'), ('plan', 'GOOD'), ('rank', 'GOOD'), ('state', 'GOOD')],
@@ -440,6 +459,7 @@ def _check_normal_setup_state_single_owner(check, _base_params):
                     **args, buy_sort_method='ev', sizing_equity=10000.0,
                     sizing_capital_context=('capital',), sizing_fee_context_cache={},
                     collect_all_candidates=True, ranking_context=None,
+                    origin_context=candidate_origin,
                 )
             return candidates.track_normal_setup_signals_for_day(**args)
 

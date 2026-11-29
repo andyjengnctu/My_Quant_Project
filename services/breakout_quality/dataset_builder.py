@@ -32,6 +32,7 @@ from filters.breakout_quality.contract import (
 from filters.breakout_quality.dataset_store import (
     DATASET_STORAGE_FORMAT,
     DATASET_STORAGE_SCHEMA_VERSION,
+    DATASET_INGESTION_CONTRACT_VERSION,
     load_npy,
     save_npy_atomic,
 )
@@ -277,7 +278,9 @@ def _full_build(args, policy, *, started: float) -> int:
     source_inventory_before = build_source_data_inventory(PROJECT_ROOT, args.dataset)
     out_dir = dataset_output_dir(args.filter_id)
     paths = dataset_paths(args.filter_id)
-    min_rows = max(policy.high_len_max + 10, policy.feature_window_bars + 10)
+    # AI: Reading is independent of future file length. Each event enforces its
+    # own high_len, feature/benchmark window and complete target horizon.
+    min_rows = 1
     get_model_spec(BREAKOUT_QUALITY_MODEL_ARCHITECTURE)
 
     csv_inputs, duplicate_lines = discover_dataset_csv_inputs(PROJECT_ROOT, args.dataset)
@@ -538,6 +541,7 @@ def _full_build(args, policy, *, started: float) -> int:
         "filter_id": args.filter_id,
         "dataset": args.dataset,
         "dataset_storage_schema_version": DATASET_STORAGE_SCHEMA_VERSION,
+        "dataset_ingestion_contract_version": DATASET_INGESTION_CONTRACT_VERSION,
         "dataset_storage_format": DATASET_STORAGE_FORMAT,
         "policy": policy.as_manifest_payload(),
         "feature_cache_policy": policy.feature_cache_manifest_payload(),

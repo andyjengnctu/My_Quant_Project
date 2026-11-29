@@ -30,6 +30,11 @@ from core.portfolio_fast_data import (
     get_pit_stats_from_index,
     is_extended_entry_type,
 )
+from core.portfolio_origin_context import (
+    get_portfolio_origin_context,
+    resolve_portfolio_origin_market_data,
+    resolve_portfolio_origin_pit_stats,
+)
 
 
 
@@ -95,6 +100,9 @@ def _resolve_position_active_tp_half(position):
 
 
 def _resolve_position_params(position, fallback_params):
+    origin = get_portfolio_origin_context(position)
+    if origin is not None:
+        return origin.params
     return position.get('_entry_params_obj') or fallback_params
 
 
@@ -132,12 +140,18 @@ def _iter_reentry_watch_targets(position, fallback_params, active_reentry_watchl
 
 def _resolve_position_all_dfs_fast(position, fallback_all_dfs_fast):
     context = position.get('_entry_context') if isinstance(position.get('_entry_context'), dict) else {}
-    return context.get('all_dfs_fast') or fallback_all_dfs_fast
+    legacy_market_data = context.get('all_dfs_fast')
+    return resolve_portfolio_origin_market_data(
+        position, fallback_all_dfs_fast if legacy_market_data is None else legacy_market_data
+    )
 
 
 def _resolve_position_pit_stats_index(position, fallback_pit_stats_index):
     context = position.get('_entry_context') if isinstance(position.get('_entry_context'), dict) else {}
-    return context.get('all_pit_stats_index') or fallback_pit_stats_index
+    legacy_pit_stats = context.get('all_pit_stats_index')
+    return resolve_portfolio_origin_pit_stats(
+        position, fallback_pit_stats_index if legacy_pit_stats is None else legacy_pit_stats
+    )
 
 
 def append_portfolio_position_active_level_row(active_level_rows, *, ticker, position, today, require_open_qty=True):
@@ -454,13 +468,23 @@ def settle_portfolio_positions(
                     pos_params,
                     active_reentry_watchlists_by_member,
                 ):
+                    member_origins = pos.get('_ensemble_member_origin_contexts_by_key') or {}
+                    watch_origin = member_origins.get(member_key) if member_key else get_portfolio_origin_context(pos)
+                    watch_exit_atr = y_atr
+                    if watch_origin is not None and watch_origin.all_dfs_fast is not None:
+                        watch_fast_df = watch_origin.all_dfs_fast.get(ticker)
+                        watch_t_pos = -1 if watch_fast_df is None else get_fast_pos(watch_fast_df, today)
+                        if watch_t_pos <= 0:
+                            raise ValueError(f"re-entry 缺少原始 member 的退出日指標: ticker={ticker}, member={member_key}")
+                        watch_exit_atr = get_fast_management_session_values(watch_fast_df, watch_t_pos)[0]
                     watch_state = create_breakout_reentry_watch_state(
                         pos,
                         exit_date=today,
                         params=watch_params,
-                        exit_atr=y_atr,
+                        exit_atr=watch_exit_atr,
                         exit_qty=pre_step_qty,
                         quality_rank=watch_quality_rank,
+                        origin_context=watch_origin,
                     )
                     if watch_state is None:
                         continue

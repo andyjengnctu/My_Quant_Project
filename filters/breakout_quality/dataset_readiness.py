@@ -22,6 +22,7 @@ from filters.breakout_quality.dataset_store import (
     DATASET_STORAGE_SCHEMA_VERSION,
     dataset_artifact_metadata_reasons,
     dataset_artifact_content_reasons,
+    dataset_ingestion_reasons,
     resolve_dataset_paths,
 )
 from filters.breakout_quality.models.spec import get_model_spec
@@ -92,6 +93,7 @@ def collect_dataset_readiness(
         full_rebuild_reasons.append("dataset storage schema 已變更")
     if str(summary.get("dataset_storage_format") or "") != DATASET_STORAGE_FORMAT:
         full_rebuild_reasons.append("dataset storage format 已變更")
+    full_rebuild_reasons.extend(dataset_ingestion_reasons(summary))
 
     full_rebuild_reasons.extend(
         dataset_artifact_metadata_reasons(paths, summary.get("dataset_artifacts"))

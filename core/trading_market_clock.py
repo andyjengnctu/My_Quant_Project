@@ -44,6 +44,14 @@ def _completion_hour_minute() -> tuple[int, int]:
     return trading_daily_bar_complete_time()
 
 
+def _taipei_current_time(now):
+    """Treat naive injected clocks as Taipei local, and normalize aware clocks."""
+    current = get_taipei_now() if now is None else now
+    if getattr(current, "tzinfo", None) is not None:
+        current = current.astimezone(ZoneInfo("Asia/Taipei"))
+    return current
+
+
 def trading_market_session_close_time() -> tuple[int, int]:
     """Return the configured Taiwan cash-market close ``(hour, minute)``."""
 
@@ -71,9 +79,7 @@ def select_latest_closed_trading_session_date(
     inputs has been published yet.
     """
 
-    current = get_taipei_now() if now is None else now
-    if getattr(current, "tzinfo", None) is not None:
-        current = current.astimezone(ZoneInfo("Asia/Taipei"))
+    current = _taipei_current_time(now)
     allowed = current.date()
     close_hour, close_minute = trading_market_session_close_time()
     if (int(current.hour), int(current.minute)) < (close_hour, close_minute):
@@ -89,7 +95,7 @@ def select_latest_closed_trading_session_date(
 
 
 def latest_allowed_completed_daily_date(*, now=None) -> str:
-    current = get_taipei_now() if now is None else now
+    current = _taipei_current_time(now)
     date_value = current.date()
     cutoff_hour, cutoff_minute = _completion_hour_minute()
     if (int(current.hour), int(current.minute)) < (cutoff_hour, cutoff_minute):

@@ -1,12 +1,13 @@
 """Behavioral bundle lifecycle checks using only temporary source snapshots."""
 from __future__ import annotations
 
-from contextlib import ExitStack, redirect_stdout
+from contextlib import ExitStack, contextmanager, redirect_stderr, redirect_stdout
 import ast
 from copy import deepcopy
 from hashlib import sha256
 import io
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -46,6 +47,133 @@ class RunBundleTests(unittest.TestCase):
         self.finalize = self.stack.enter_context(patch.object(run_bundle, "finalize_oracle_build_attestation", side_effect=self.certificate))
         self.publish = self.stack.enter_context(patch.object(run_bundle, "publish_oracle_build_attestation", side_effect=lambda *a, **kw: self.events.append("publish")))
         self.inspect = self.stack.enter_context(patch.object(run_bundle, "require_oracle_build_attestation", side_effect=lambda *a: self.events.append("inspect")))
+
+    @contextmanager
+    def _formal_evidence_fixture(self, *, preflight_status="FAIL"):
+        from tools.local_regression import common, run_all
+        output = self.root / "outputs/local_regression"
+        stage = output / "_staging" / "fixture"
+        stage.mkdir(parents=True, exist_ok=True)
+        (stage / "original.log").write_text("original diagnostic evidence\n")
+        manifest = {**common.MANIFEST_DEFAULTS, "retention_enabled": False}
+        def preflight(directory, **kwargs):
+            payload = {"status": preflight_status, "duration_sec": 0,
+                       "failed_packages": ["fixture"] if preflight_status == "FAIL" else []}
+            common.write_json(directory / "preflight_summary.json", payload)
+            common.write_text(directory / "preflight_summary.txt", preflight_status)
+            return payload
+        with patch.object(run_all, "PROJECT_ROOT", self.root), \
+             patch.object(common, "PROJECT_ROOT", self.root), \
+             patch.object(common, "OUTPUT_ROOT", output), \
+             patch.object(run_all, "create_staging_run_dir", return_value=stage), \
+             patch.object(run_all, "load_manifest", return_value=manifest), \
+             patch.object(run_all, "resolve_git_commit", return_value=self.commit), \
+             patch.object(run_all, "_run_preflight", side_effect=preflight):
+            yield run_all, stage
+
+    def test_diagnostic_publication_failures_preserve_original_staging(self):
+        for stage_name in ("build_bundle_zip", "archive_bundle_history", "publish_root_bundle_copy"):
+            with self.subTest(stage=stage_name), self._formal_evidence_fixture() as (runner, stage):
+                stderr = io.StringIO()
+                with patch.object(runner, stage_name, side_effect=OSError("publisher unavailable")), \
+                     redirect_stderr(stderr), self.assertRaisesRegex(OSError, "publisher unavailable"):
+                    runner.main(["run_all.py", "--only", "meta_quality"])
+                self.assertEqual((stage / "original.log").read_text(), "original diagnostic evidence\n")
+                self.assertEqual(json.loads((stage / "master_summary.json").read_text())["overall_status"], "FAIL")
+                self.assertEqual(json.loads((stage / "preflight_summary.json").read_text())["status"], "FAIL")
+                self.assertIn(stage.relative_to(self.root).as_posix(), stderr.getvalue())
+                self.assertNotIn(str(self.root), stderr.getvalue())
+
+    def test_publication_receipt_rejects_corrupt_copy_and_success_cleans_staging(self):
+        with self._formal_evidence_fixture() as (runner, stage):
+            def corrupt_copy(_archive):
+                destination = self.root / "to_chatgpt_bundle_corrupt.zip"
+                destination.write_bytes(b"corrupt copied bundle")
+                return destination
+            with patch.object(runner, "publish_root_bundle_copy", side_effect=corrupt_copy), \
+                 redirect_stderr(io.StringIO()), self.assertRaisesRegex(OSError, "differs"):
+                runner.execute_all(selected_steps=["meta_quality"])
+            self.assertTrue((stage / "master_summary.json").is_file())
+            from core.artifact_lifecycle import MANIFEST_NAME
+            self.assertFalse((stage / MANIFEST_NAME).exists(),
+                             "Failed publication must not authorize a later cleaner")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(runner.main(["run_all.py", "--only", "meta_quality"]), 1)
+            self.assertFalse(stage.exists())
+            published = list(self.root.glob("to_chatgpt_bundle_*.zip"))
+            self.assertEqual(len(published), 1)
+            with zipfile.ZipFile(published[0]) as archive:
+                self.assertEqual(json.loads(archive.read("master_summary.json"))["overall_status"], "FAIL")
+
+    def test_manifest_failure_publication_also_preserves_staging(self):
+        with self._formal_evidence_fixture() as (runner, stage):
+            with patch.object(runner, "load_manifest", side_effect=ValueError("bad manifest")), \
+                 patch.object(runner, "publish_root_bundle_copy", side_effect=OSError("publisher unavailable")), \
+                 redirect_stderr(io.StringIO()), self.assertRaisesRegex(OSError, "publisher unavailable"):
+                runner.execute_all(selected_steps=["meta_quality"])
+            self.assertEqual(json.loads((stage / "manifest_summary.json").read_text())["status"], "FAIL")
+            self.assertEqual(json.loads((stage / "master_summary.json").read_text())["bundle_mode"], "manifest_failed")
+
+    def test_invalid_built_zip_cannot_authorize_staging_cleanup(self):
+        with self._formal_evidence_fixture() as (runner, stage):
+            invalid = stage / "to_chatgpt_bundle.zip"
+            invalid.write_bytes(b"not a zip; copying identical bytes is insufficient")
+            with patch.object(runner, "build_bundle_zip", return_value=invalid), \
+                 redirect_stderr(io.StringIO()), self.assertRaises(zipfile.BadZipFile):
+                runner.execute_all(selected_steps=["meta_quality"])
+            self.assertTrue((stage / "original.log").is_file())
+            self.assertTrue((stage / "master_summary.json").is_file())
+
+    def test_unpublished_failure_is_not_deleted_by_later_age_retention(self):
+        from core.output_retention import expired_paths
+        with self._formal_evidence_fixture() as (runner, stage):
+            os.utime(stage, (0, 0))
+            scratch = stage.parent / "validate_runtime" / "synthetic_fixture"
+            scratch.mkdir(parents=True)
+            os.utime(scratch, (0, 0))
+            from tools.local_regression.common import MANIFEST_DEFAULTS
+            planned = [p for rule in runner._build_retention_rules(dict(MANIFEST_DEFAULTS))
+                       for p in expired_paths(rule)]
+            self.assertNotIn(stage, planned)
+            self.assertIn(scratch, planned)
+
+    def test_unittest_failure_reaches_published_master_summary(self):
+        import pandas as pd
+        from tools.local_regression.common import LOCAL_REGRESSION_RUN_DIR_ENV
+        from tools.validate.check_result_utils import run_unittest_capability_cases
+        from tools.validate.reporting import write_local_regression_summary
+        from tools.validate.validator_execution import run_entries
+        class Probe(unittest.TestCase):
+            def test_mixed(self):
+                with self.subTest(part="optional"):
+                    self.skipTest("CUDA unavailable")
+                with self.subTest(part="required"):
+                    self.fail("required invariant failed")
+        def validator(_params):
+            return run_unittest_capability_cases("fixture", "fixture", [Probe])
+        with self._formal_evidence_fixture(preflight_status="PASS") as (runner, stage):
+            def run_synthetic_step(**kwargs):
+                rows, summaries = run_entries(None, [SimpleNamespace(name="fixture", validator=validator,
+                    layer="meta_contract", cost_class="fast")])
+                frame = pd.DataFrame(rows)
+                with patch.dict(os.environ, {LOCAL_REGRESSION_RUN_DIR_ENV: str(stage)}):
+                    write_local_regression_summary(dataset_profile_key="fixture", dataset_source="fixture", data_dir="fixture",
+                        csv_path=None, xlsx_path=None, elapsed_time=0, selected_tickers=[], df_results=frame,
+                        df_failed=frame[frame.status == "FAIL"], output_dir="fixture", real_data_coverage_ok=True,
+                        peak_process_memory_mb=0, synthetic_summaries=summaries)
+                return {"returncode": 0, "duration_sec": 0, "timed_out": False}
+            with patch.object(runner, "DATASET_REQUIRED_STEPS", set()), \
+                 patch.object(runner, "_run_script", side_effect=run_synthetic_step):
+                result = runner.execute_all(selected_steps=["consistency"])
+            self.assertEqual(result["overall_status"], "FAIL")
+            self.assertIn("consistency", result["failed_step_names"])
+            self.assertFalse(stage.exists())
+            with zipfile.ZipFile(result["bundle"]) as archive:
+                master = json.loads(archive.read("master_summary.json"))
+                self.assertEqual(master["overall_status"], "FAIL")
+                self.assertEqual(master["scripts"][0]["status"], "FAIL")
+                self.assertIn("fail_count=1", master["scripts"][0]["failure_reasons"])
+                self.assertEqual(json.loads(archive.read("validate_consistency_summary.json"))["fail_count"], 1)
 
     def package_snapshot(self):
         self.events.append("package")

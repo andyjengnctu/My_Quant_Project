@@ -423,9 +423,11 @@ def validate_strategy_compare_config_driven_app_contract_case(_base_params):
             / "outputs/strategy_compare/non_dl_broker_cash/oos_2021_forward/runs/old_run"
         )
         old_run.mkdir(parents=True, exist_ok=True)
-        (old_run / "strategy_comparison.json").write_text(
-            json.dumps({"status": "COMPLETED"}), encoding="utf-8"
+        from dataclasses import replace
+        historical_baselines = replace(
+            phase2_oos, arms={key: phase2_oos.arms[key] for key in ("C98", "C97", "C96")}, contrasts={},
         )
+        old_payload = {"status": "COMPLETED", "settings": historical_baselines.as_dict(), "pairs": {}, "pair_execution": {}}
         comparison_period = {"start": "2021-01-01", "end": "2026-03-02"}
         resolved_identities = {}
         expected_dirs = {}
@@ -463,6 +465,11 @@ def validate_strategy_compare_config_driven_app_contract_case(_base_params):
             (pair_dir / "strategy_comparison.json").write_text(
                 json.dumps(pair_payload), encoding="utf-8"
             )
+            old_payload["pairs"][pair_dir.name] = pair_payload
+            old_payload["pair_execution"][arm_id] = {
+                "action": "RUN", "current_pair_dir": pair_dir.relative_to(temp_root).as_posix(),
+                "standalone_dl_off_baseline": True,
+            }
             for name in (
                 "strategy_comparison.md",
                 "yearly_returns_comparison.csv",
@@ -473,6 +480,10 @@ def validate_strategy_compare_config_driven_app_contract_case(_base_params):
             ):
                 (pair_dir / name).write_text("fixture\n", encoding="utf-8")
             expected_dirs[arm_id] = pair_dir
+
+        (old_run / "strategy_comparison.json").write_text(
+            json.dumps(old_payload), encoding="utf-8"
+        )
 
         reuse_status = {
             "comparison_period": comparison_period,

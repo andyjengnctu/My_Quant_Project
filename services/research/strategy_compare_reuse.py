@@ -199,6 +199,104 @@ def _replay_arm_contract(raw: dict[str, Any]) -> dict[str, Any]:
         contract["dl_runtime_options"] = runtime_options
     return contract
 
+
+def replay_arm_contract_matches(current: dict[str, Any], published: Any) -> bool:
+    """Compare every replay input using the pair-cache identity owner."""
+    if not isinstance(published, dict):
+        return False
+    try:
+        return _replay_arm_contract(current) == _replay_arm_contract(published)
+    except (TypeError, ValueError):
+        return False
+
+
+def _baseline_pair_group_id(*, param_source: str, param_policy: str, rule_policy: str) -> str:
+    return f"{param_source}__{param_policy.replace('-', '_')}__{rule_policy}__dl_off_baseline"
+
+
+def completed_pair_baseline_contract_matches(
+    *, settings: StrategyComparisonSettings, off_arm: StrategyComparisonArm,
+    run_payload: dict[str, Any], pair_id: str,
+) -> bool:
+    """Resolve the one executed baseline of this pair before checking its identity.
+
+    Published settings contain disabled arms too. They cannot prove which
+    baseline produced a completed pair. Resolve its execution owner, then the
+    unique enabled baseline in that owner's effective parameter/rule group.
+    """
+    stored_settings = run_payload.get("settings") or {}
+    pairs = run_payload.get("pairs") or {}
+    if not isinstance(stored_settings, dict) or not isinstance(pairs, dict):
+        return False
+    pair = pairs.get(pair_id)
+    if not isinstance(pair, dict):
+        return False
+    metadata = pair.get("metadata") or {}
+    if not isinstance(metadata, dict) or str(
+        metadata.get("baseline_entry_strategy") or metadata.get("entry_strategy") or "Breakout"
+    ) != off_arm.entry_strategy:
+        return False
+    stored_arms = stored_settings.get("arms") or {}
+    if not isinstance(stored_arms, dict):
+        return False
+    if not stored_arms:
+        # Historical metadata-only baselines retain their approved implicit-v1
+        # compatibility; no such record can prove a later execution version.
+        return off_arm.replay_contract_version == 1
+
+    enabled = {
+        str(arm_id): raw for arm_id, raw in stored_arms.items()
+        if isinstance(raw, dict) and raw.get("enabled") is True
+    }
+
+    def group(raw):
+        return (
+            str(raw.get("param_source") or ""),
+            str(raw.get("param_policy") or stored_settings.get("param_policy") or "").strip(),
+            str(raw.get("rule_policy") or ""),
+        )
+
+    executions = run_payload.get("pair_execution") or {}
+    if not isinstance(executions, dict):
+        return False
+    owners = []
+    for arm_id, raw in enabled.items():
+        execution = executions.get(arm_id)
+        if isinstance(execution, dict):
+            path = Path(str(execution.get("current_pair_dir") or ""))
+            if path.name == pair_id and path.parent.name == "pairs":
+                if execution.get("action") not in {"RUN", "REUSE"}:
+                    return False
+                owners.append(raw)
+    if not owners:
+        # Older completed results identify the executed pair through the same
+        # canonical group names used by the producer, before execution ledgers.
+        for arm_id, raw in enabled.items():
+            source, policy, rules = group(raw)
+            candidates = (
+                _pair_group_id_candidates(
+                    param_source=source, rule_policy=rules,
+                    dl_id=str(raw.get("dl_id") or ""),
+                    dl_runtime_mode=str(raw.get("dl_runtime_mode") or ""), arm_id=arm_id,
+                ) if raw.get("dl_enabled") else (
+                    _baseline_pair_group_id(param_source=source, param_policy=policy, rule_policy=rules),
+                )
+            )
+            if pair_id in candidates:
+                owners.append(raw)
+    if len(owners) != 1:
+        return False
+    owner_group = group(owners[0])
+    if owner_group != (
+        off_arm.param_source, resolve_strategy_comparison_arm_param_policy(settings, off_arm),
+        off_arm.rule_policy,
+    ):
+        return False
+    baselines = [raw for raw in enabled.values() if not raw.get("dl_enabled") and group(raw) == owner_group]
+    return len(baselines) == 1 and replay_arm_contract_matches(off_arm.as_dict(), baselines[0])
+
+
+
 def _selection_pit_projection_artifacts(
     *,
     settings_payload: dict[str, Any],
@@ -2061,6 +2159,15 @@ def _find_reusable_baseline_source(
         ):
             payload = _read_json(pair_dir / "strategy_comparison.json")
             if not isinstance(payload, dict) or not dict(payload.get("no_filter") or {}):
+                continue
+            recorded_pairs = run_payload.get("pairs")
+            if not isinstance(recorded_pairs, dict) or not _pair_json_matches_recorded_result(
+                pair_dir, recorded_pairs.get(pair_dir.name)
+            ):
+                continue
+            if not completed_pair_baseline_contract_matches(
+                settings=settings, off_arm=off_arm, run_payload=run_payload, pair_id=pair_dir.name,
+            ):
                 continue
             metadata = dict(payload.get("metadata") or {})
             actual = {

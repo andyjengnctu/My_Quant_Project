@@ -1032,6 +1032,10 @@ def append_completed_pair_baseline_integrity_contract_checks(
 
     settings = get_strategy_comparison_settings("broker_cash_dl_conversion_oos")
     off_arm = next(arm for arm in settings.arms.values() if not arm.dl_enabled)
+    # Exercise the approved implicit-v1 compatibility independently of the
+    # current scientific execution version configured for this arm.
+    from dataclasses import replace
+    off_arm = replace(off_arm, replay_contract_version=1)
     period = {"start": "2021-01-01", "end": "2022-12-31"}
     status = {
         "comparison_period": period,
@@ -1073,7 +1077,10 @@ def append_completed_pair_baseline_integrity_contract_checks(
         pair_id = "baseline_synthetic"
         pair_dir = run_dir / "pairs" / pair_id
         pair_dir.mkdir(parents=True)
-        pair_payload = {"metadata": metadata, "no_filter": {"total_return_pct": 1.0}}
+        pair_payload = {
+            "metadata": metadata,
+            "no_filter": {"total_return_pct": 1.0, "return_over_max_drawdown": 1.5},
+        }
         for name in required_names:
             (pair_dir / name).write_text(
                 json.dumps(pair_payload) if name.endswith(".json") else "baseline\n",
@@ -1090,6 +1097,10 @@ def append_completed_pair_baseline_integrity_contract_checks(
         legacy_hit = reuse._find_reusable_baseline_source(
             root=root, settings=settings, status=status, off_arm=off_arm
         ) == pair_dir
+        versioned_missing_proof_rejected = reuse._find_reusable_baseline_source(
+            root=root, settings=settings, status=status,
+            off_arm=replace(off_arm, replay_contract_version=2),
+        ) is None
 
         # A newer interrupted run may have complete-looking pair-local files,
         # but no valid completed run-level JSON. It must never crash planning,
@@ -1126,6 +1137,76 @@ def append_completed_pair_baseline_integrity_contract_checks(
         pinned_hit = reuse._find_reusable_baseline_source(
             root=root, settings=settings, status=status, off_arm=off_arm
         ) == pair_dir
+
+        # The primary JSON is intentionally excluded from the byte digest set:
+        # bind it semantically to the recorded pair before reading its metrics.
+        from types import SimpleNamespace
+        from services.research import strategy_comparison as comparison
+        baseline_settings = replace(settings, arms={off_arm.arm_id: off_arm}, contrasts={})
+        plan = SimpleNamespace(status_dict=lambda: {"replay_cache": {"arm_states": {
+            off_arm.arm_id: {
+                "action": "REUSE", "scientific_result_ready": True, "source_dir": str(pair_dir),
+            },
+        }}})
+
+        def summary_observations(current_arm=off_arm):
+            with patch.object(comparison, "resolve_comparison_plan", return_value=plan):
+                return comparison.load_verified_strategy_observations(
+                    root=root,
+                    settings=replace(baseline_settings, arms={current_arm.arm_id: current_arm}),
+                )
+
+        pair_json = pair_dir / "strategy_comparison.json"
+        pair_json.write_text(json.dumps(pair_payload, indent=3, sort_keys=True), encoding="utf-8")
+        format_only_accepted = reuse._find_reusable_baseline_source(
+            root=root, settings=settings, status=status, off_arm=off_arm
+        ) == pair_dir and summary_observations()[off_arm.arm_id]["metrics"]["return_over_max_drawdown"] == 1.5
+        tampered_pair = {**pair_payload, "no_filter": {**pair_payload["no_filter"], "return_over_max_drawdown": 42.0}}
+        pair_json.write_text(json.dumps(tampered_pair), encoding="utf-8")
+        changed_metric_rejected = reuse._find_reusable_baseline_source(
+            root=root, settings=settings, status=status, off_arm=off_arm
+        ) is None and summary_observations() == {}
+        pair_json.write_text(json.dumps(pair_payload), encoding="utf-8")
+        recorded_pair = run_payload["pairs"].pop(pair_id)
+        run_report.write_text(json.dumps(run_payload), encoding="utf-8")
+        missing_recorded_pair_rejected = reuse._find_reusable_baseline_source(
+            root=root, settings=settings, status=status, off_arm=off_arm
+        ) is None and summary_observations() == {}
+        run_payload["pairs"][pair_id] = recorded_pair
+
+        # Settings serialize disabled arms. A disabled newer contract must not
+        # launder a replay performed by the group's sole enabled older baseline.
+        newer_arm = replace(off_arm, replay_contract_version=2)
+        disabled_newer = replace(newer_arm, arm_id="disabled_newer_baseline", enabled=False)
+        historical_settings = replace(
+            baseline_settings, arms={off_arm.arm_id: off_arm, disabled_newer.arm_id: disabled_newer},
+        )
+        run_payload["settings"] = historical_settings.as_dict()
+        run_payload["pair_execution"] = {
+            off_arm.arm_id: {
+                "action": "RUN", "current_pair_dir": pair_dir.relative_to(root).as_posix(),
+                "standalone_dl_off_baseline": True,
+            },
+        }
+        run_report.write_text(json.dumps(run_payload), encoding="utf-8")
+        enabled_old_accepted = reuse._find_reusable_baseline_source(
+            root=root, settings=settings, status=status, off_arm=off_arm
+        ) == pair_dir and off_arm.arm_id in summary_observations()
+        disabled_newer_rejected = reuse._find_reusable_baseline_source(
+            root=root, settings=settings, status=status, off_arm=newer_arm
+        ) is None and summary_observations(newer_arm) == {}
+        run_payload["settings"]["arms"][disabled_newer.arm_id]["enabled"] = True
+        run_report.write_text(json.dumps(run_payload), encoding="utf-8")
+        ambiguous_enabled_baselines_rejected = reuse._find_reusable_baseline_source(
+            root=root, settings=settings, status=status, off_arm=off_arm
+        ) is None and summary_observations() == {}
+        run_payload["settings"] = replace(baseline_settings, arms={newer_arm.arm_id: newer_arm}).as_dict()
+        run_report.write_text(json.dumps(run_payload), encoding="utf-8")
+        actual_enabled_newer_accepted = reuse._find_reusable_baseline_source(
+            root=root, settings=settings, status=status, off_arm=newer_arm
+        ) == pair_dir and newer_arm.arm_id in summary_observations(newer_arm)
+        run_payload["settings"] = baseline_settings.as_dict()
+        run_report.write_text(json.dumps(run_payload), encoding="utf-8")
         trades = pair_dir / "no_filter_trades.csv"
         trades.write_text("corrupted\n", encoding="utf-8")
         corrupted_miss = reuse._find_reusable_baseline_source(
@@ -1159,13 +1240,24 @@ def append_completed_pair_baseline_integrity_contract_checks(
     add_check(
         results, "synthetic_breakout_quality", case_id,
         "shared_baseline_cache_pins_csv_content_but_preserves_legacy_compatibility",
-        True, legacy_hit and pinned_hit and corrupted_miss
+        True, legacy_hit and versioned_missing_proof_rejected and pinned_hit and corrupted_miss
         and read_boundary_rejected_corrupt_csv and missing_manifest_miss,
     )
     add_check(
         results, "synthetic_breakout_quality", case_id,
         "shared_baseline_skips_missing_malformed_or_incomplete_run_publications",
         True, interrupted_candidates_skipped,
+    )
+    add_check(
+        results, "synthetic_breakout_quality", case_id,
+        "baseline_cache_and_summary_bind_metrics_to_recorded_pair_semantically",
+        True, format_only_accepted and changed_metric_rejected and missing_recorded_pair_rejected,
+    )
+    add_check(
+        results, "synthetic_breakout_quality", case_id,
+        "baseline_cache_and_summary_require_unique_executed_enabled_contract",
+        True, enabled_old_accepted and disabled_newer_rejected and ambiguous_enabled_baselines_rejected
+        and actual_enabled_newer_accepted,
     )
 
 

@@ -233,7 +233,9 @@ class DailyFullP20NetPnLContractCases(TestCase):
         from core.breakout_quality_runtime import trade_path_fit_capability
         for profile in (RANK_PROFILE, POS_PROFILE):
             spec = get_breakout_quality_experiment_profile(profile)
-            self.assertEqual(spec.fit_contract_version, 3)
+            # Subsequent supervision fixes may raise FIT independently of this
+            # historical-only teacher contract; never accept its pre-v3 FIT.
+            self.assertGreaterEqual(spec.fit_contract_version, 3)
             self.assertNotEqual(spec.continuous_target_id, "daily_universal_full_p20_fullcycle_netpnl_seed42_v1")
         with self.assertRaisesRegex(ValueError, "Unregistered"):
             trade_path_fit_capability({"target_id": "daily_universal_full_p20_fullcycle_netpnl_seed42_v1",
@@ -550,19 +552,26 @@ class DailyFullP20NetPnLContractCases(TestCase):
     def test_unrelated_model_registration_keeps_existing_oracle_price_identity(self):
         from services.audit import oracle_score_artifacts as owner
         original = owner.compute_file_sha256
-        before = owner.oracle_daily_source_fingerprint()
         def unrelated_model_registration(path):
             if Path(path).name in {"breakout_quality_registry.py", "breakout_quality_runtime.py"}:
                 return "f" * 64
             return original(Path(path))
-        with patch.object(owner, "compute_file_sha256", side_effect=unrelated_model_registration):
-            self.assertEqual(owner.oracle_daily_source_fingerprint(), before)
         def changed_market_features(path):
             if Path(path).name == "features.py":
                 return "e" * 64
             return original(Path(path))
-        with patch.object(owner, "compute_file_sha256", side_effect=changed_market_features):
-            self.assertNotEqual(owner.oracle_daily_source_fingerprint(), before)
+        # Isolate the matching-provider attestation branch. Current scientific
+        # repairs may intentionally invalidate production's archived proof;
+        # this fixture must not re-certify that old proof or freeze FIT versions.
+        with patch.object(owner, "_ORACLE_PRICE_PROFILE_CONTRACT_SHA256",
+                          owner._oracle_price_provider_contract_sha256()), \
+             patch.object(owner, "_ORACLE_PRICE_CONFIGURATION_SHA256",
+                          owner._oracle_price_configuration_sha256()):
+            before = owner.oracle_daily_source_fingerprint()
+            with patch.object(owner, "compute_file_sha256", side_effect=unrelated_model_registration):
+                self.assertEqual(owner.oracle_daily_source_fingerprint(), before)
+            with patch.object(owner, "compute_file_sha256", side_effect=changed_market_features):
+                self.assertNotEqual(owner.oracle_daily_source_fingerprint(), before)
 
 
 if __name__ == "__main__":

@@ -669,9 +669,13 @@ STRATEGY_DL_SOURCES = {
 # =============================================================================
 # Historical profile的arm集合仍可由profile-local arm_ids指定；current Extending profiles只引用Compare Suite。
 # Arm definition本身不保存第二份enabled/mode membership；current matrix不得在profile或robustness重複列出。
+# Replay revisions below invalidate results computed with mixed origin Params /
+# date-effective indicator contexts. Scientific arm/parameter identities stay
+# fixed; historical-only definitions retain their previous replay revision.
 
 STRATEGY_COMPARE_ARMS = {
     "C96": {
+        "replay_contract_version": 2,
         "name": "Min Base-Finalist-Best / Broker-Cash",
         "description": "SR-C96 / PARAM-P16; Min/all-off, fixed Seed42 x300 and broker_cash_v1.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -680,6 +684,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C97": {
+        "replay_contract_version": 2,
         "name": "Full Base-Finalist-Best / Broker-Cash",
         "description": "SR-C97 / PARAM-P17; Full/formal, fixed Seed42 x300 and broker_cash_v1.",
         "param_source": "full_best_broker_cash_rolling_experiment",
@@ -688,6 +693,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C98": {
+        "replay_contract_version": 2,
         "name": "Full Corrected Same-Signal Agree 4x300 / Broker-Cash",
         "description": "SR-C98 / PARAM-P15; Full/formal, fixed 4x300 same-original-signal consensus and broker_cash_v1.",
         "param_source": "full_agree_broker_cash_rolling_experiment",
@@ -698,6 +704,7 @@ STRATEGY_COMPARE_ARMS = {
     # P16 single truth and identical Min/all-off broker-cash economics across six
     # arms.  Score identity and Exact-vs-Direct are the only treatment dimensions.
     "C103": {
+        "replay_contract_version": 2,
         "name": "Min MR-13CG Exact K/R0 / Broker-Cash",
         "description": "SR-C103: CG full-D40 score, P16 Min broker-cash; exact K/R0 controlled conversion.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -712,7 +719,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C189": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Min MR-13CI Rank + MR-13DL R40 Positive Exact K/R0 / Broker-Cash",
         "description": "Independent CI R40 rank plus DL P(R40>0)>0.5; same P16 Breakout execution, costs and cash.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -728,7 +735,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C190": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Min MR-13CI Rank + MR-13DL R40 Positive Direct No-K No-R0 / Broker-Cash",
         "description": "Independent CI R40 rank plus DL P(R40>0)>0.5; same P16 Breakout execution, costs and cash.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -745,6 +752,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C106": {
+        "replay_contract_version": 2,
         "name": "Min MR-13CI Exact K/R0 / Broker-Cash",
         "description": "SR-C106: CI terminal R40 PIT score, fixed P16 Min broker-cash; Exact K/R0.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -755,6 +763,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C107": {
+        "replay_contract_version": 2,
         "name": "Min MR-13CJ Exact K/R0 / Broker-Cash",
         "description": "SR-C107: CJ terminal T40 PIT score, fixed P16 Min broker-cash; Exact K/R0.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -767,6 +776,7 @@ STRATEGY_COMPARE_ARMS = {
     # Newly authorized P16 conversion controls. No new target/optimizer/model FIT;
     # each arm reuses its existing model PIT score and canonical selector.
     "C109": {
+        "replay_contract_version": 2,
         "name": "Min MR-13CJ T40 Direct No-K No-R0 / Broker-Cash",
         "description": "SR-C109: C107 T40 PIT score with P16 broker cash; selector only changes Exact K/R0 to Direct No-K/No-R0.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -781,6 +791,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C111": {
+        "replay_contract_version": 2,
         "name": "Min MR-13K Pure-MFE Control Exact K/R0 / Broker-Cash",
         "description": "SR-C111: canonical MR-13K pure-MFE PIT score; C96/P16 broker cash and Exact K/R0 control selector.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -795,6 +806,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C112": {
+        "replay_contract_version": 2,
         "name": "Min MR-13K Pure-MFE Direct No-K No-R0 / Broker-Cash",
         "description": "SR-C112: same MR-13K pure-MFE PIT score and P16 broker cash as C111; Direct No-K/No-R0 selector.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -811,6 +823,7 @@ STRATEGY_COMPARE_ARMS = {
     # AH is Safety-product-weighted Pure-MFE, not the unweighted MFE40 label.
     # Keep C113/C114 retired under historical compatibility; never reuse their IDs.
     "C118": {
+        "replay_contract_version": 2,
         "name": "Min MR-13CI R40 Direct No-K No-R0 / Broker-Cash",
         "description": "SR-C118: same MR-13CI terminal R40 PIT scores and P16 broker cash as C106; canonical Direct No-K/No-R0 selector only.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -825,6 +838,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C123": {
+        "replay_contract_version": 2,
         "name": "Min MR-13CO Formal MinTrade Full-cycle NetPnL Exact K/R0 / Broker-Cash",
         "description": "MR-13CO same-seed canonical P16 MinTrade Full-cycle NetPnL PIT rank; C96/P16 broker-cash with Exact K/R0.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -839,6 +853,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C124": {
+        "replay_contract_version": 2,
         "name": "Min MR-13CO Formal MinTrade Full-cycle NetPnL Direct No-K No-R0 / Broker-Cash",
         "description": "Same MR-13CO PIT scores/P16/broker cash as C123; only selector changes to Direct No-K/No-R0.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -853,7 +868,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C125": {
-        "replay_contract_version": 3,
+        "replay_contract_version": 4,
         "name": "Min MR-13CO Rank + MR-13CP Positive Exact K/R0 / Broker-Cash",
         "description": "Independent CO NetPnL rank and CP binary Positive classifier, both PIT; canonical Min selector, costs and cash.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -869,7 +884,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C126": {
-        "replay_contract_version": 3,
+        "replay_contract_version": 4,
         "name": "Min MR-13CO Rank + MR-13CP Positive Direct No-K No-R0 / Broker-Cash",
         "description": "Independent CO NetPnL rank and CP binary Positive classifier, both PIT; canonical Min selector, costs and cash.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -886,7 +901,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C147": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Min MR-13CX T40 Pairwise-Confidence Exact K/R0 / Broker-Cash",
         "description": "CX PIT expected same-date pair-win fraction on Breakout/P16; otherwise matched to CJ C107 Exact.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -899,7 +914,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C148": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Min MR-13CX T40 Pairwise-Confidence Direct No-K No-R0 / Broker-Cash",
         "description": "CX PIT expected same-date pair-win fraction on Breakout/P16; otherwise matched to CJ C109 Direct.",
         "param_source": "min_best_broker_cash_rolling_experiment",
@@ -913,7 +928,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C153": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Full MR-13CJ T40 Exact K/R0 / Broker-Cash",
         "description": "Full P17 base-finalist-best Broker-Cash with original CJ T40 PIT score; Exact matched to C107, non-DL reference C97.",
         "param_source": "full_best_broker_cash_rolling_experiment",
@@ -926,7 +941,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C154": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Full MR-13CJ T40 Direct No-K No-R0 / Broker-Cash",
         "description": "Same Full P17 and CJ PIT score as C153; Direct selector matched to C109; non-DL reference C97.",
         "param_source": "full_best_broker_cash_rolling_experiment",
@@ -940,7 +955,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C155": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Full MR-13CZ Rank + MR-13DA Positive Exact K/R0 / Broker-Cash",
         "description": "Two independently FIT Full/P17 models: CZ continuous NetPnL rank and DA true binary NetPnL>0 admission; same Full control C97.",
         "param_source": "full_best_broker_cash_rolling_experiment",
@@ -955,7 +970,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C156": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Full MR-13CZ Rank + MR-13DA Positive Direct No-K No-R0 / Broker-Cash",
         "description": "Same Full/P17 CZ rank and DA Positive independent PIT sources as C155; only selector changes to Direct.",
         "param_source": "full_best_broker_cash_rolling_experiment",
@@ -971,7 +986,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C157": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Full MR-13CZ NetPnL Rank Exact K/R0 / Broker-Cash",
         "description": "Full/P17 same broker NetPnL target and PIT CZ rank as historical C155, with no DA Positive admission; Full no-DL control C97.",
         "param_source": "full_best_broker_cash_rolling_experiment",
@@ -985,7 +1000,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C158": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Full MR-13CZ NetPnL Rank Direct No-K No-R0 / Broker-Cash",
         "description": "Same Full/P17 PIT CZ rank and broker cash as C157; no Positive admission, only Direct selector differs.",
         "param_source": "full_best_broker_cash_rolling_experiment",
@@ -1000,7 +1015,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off",
     },
     "C168": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Daily (Full/P20) No DL / Default Selector / Broker-Cash",
         "description": "P20 new 19D common filters independent daily optimizer and unscored daily-stockday control.",
         "param_source": "daily_full_nineteen_best_broker_cash_rolling_experiment",
@@ -1009,7 +1024,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off", "entry_strategy": "Daily",
     },
     "C169": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "T40 × Daily (Full/P20) Direct No-K No-R0 / Broker-Cash",
         "description": "PIT MR-13CJ T40 score with independently Daily-optimized Full/P20 execution; same-family C168 No-DL control.",
         "param_source": "daily_full_nineteen_best_broker_cash_rolling_experiment",
@@ -1024,7 +1039,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off", "entry_strategy": "Daily",
     },
         "C181": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "T40 x Daily (Min/P21) Direct No-K No-R0 / Broker-Cash",
         "description": "P21 six-dimensional EMA+volume Daily close-limit Direct; same-seed P21 parameters, C179 control.",
         "param_source": "daily_min_six_best_broker_cash_rolling_experiment",
@@ -1037,7 +1052,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off", "entry_strategy": "Daily",
     },
     "C182": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Daily_MinTrade_NetPnL x Daily (Min/P21) Direct No-K No-R0 / Broker-Cash",
         "description": "P21 six-dimensional EMA+volume Daily close-limit Direct; same-seed P21 parameters, C179 control.",
         "param_source": "daily_min_six_best_broker_cash_rolling_experiment",
@@ -1050,7 +1065,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off", "entry_strategy": "Daily",
     },
     "C186": {
-        "replay_contract_version": 4,
+        "replay_contract_version": 5,
         "name": "Daily_MinTrade_NetPnL_Positive x Daily (Min/P21) Direct / Learned Decision / Broker-Cash",
         "description": "Same C183 DH rank and P21 economics; second DL DJ learns payoff-sensitive trade/cash decision, no DI dependency or threshold search.",
         "param_source": "daily_min_six_best_broker_cash_rolling_experiment",
@@ -1065,7 +1080,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off", "entry_strategy": "Daily",
     },
     "C183": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Daily_MinTrade_NetPnL_Positive x Daily (Min/P21) Direct No-K No-R0 / Broker-Cash",
         "description": "P21 six-dimensional EMA+volume Daily close-limit Direct; same-seed P21 parameters, C179 control.",
         "param_source": "daily_min_six_best_broker_cash_rolling_experiment",
@@ -1079,7 +1094,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off", "entry_strategy": "Daily",
     },
     "C179": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "Daily (Min/P21) No DL / Default Selector / Broker-Cash",
         "description": "P21 independently Daily-optimized 6D Min close-limit entry with EMA and prior-volume filters always on; no DL scores or Direct selector.",
         "param_source": "daily_min_six_best_broker_cash_rolling_experiment",
@@ -1088,7 +1103,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off", "entry_strategy": "Daily",
     },
     "C172": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "DailyUniversal FullTrade NetPnL Positive x Daily (Full/P20) Direct",
         "description": "Daily Full/P20 19D execution; independent MR-13DB P20 full-cycle broker NetPnL rank and MR-13DC same-P20 binary Positive classification. C168 No-DL control, C173 rank-only contrast. Never reuse CU/CT or CZ/DA FIT.",
         "param_source": "daily_full_nineteen_best_broker_cash_rolling_experiment",
@@ -1104,7 +1119,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off", "entry_strategy": "Daily",
     },
     "C173": {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "DailyUniversal FullTrade NetPnL x Daily (Full/P20) Direct",
         "description": "Daily Full/P20 19D execution and independent MR-13DB P20 full-cycle broker NetPnL rank without Positive admission; same teacher and PIT rank source as C172.",
         "param_source": "daily_full_nineteen_best_broker_cash_rolling_experiment",
@@ -1124,7 +1139,7 @@ STRATEGY_COMPARE_ARMS = {
     # than mutating this historical arm payload and invalidating durable result reuse.
     # Required dormant Exact selector witnesses for current Oracle families.
     'C171': {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "T40 × Daily (Full/P20) Exact K/R0 / Oracle contract witness (INACTIVE)",
         "description": "INACTIVE registered Exact witness for the shared formal Oracle selector contract; not in current Summary or strategy comparison.",
         "param_source": "daily_full_nineteen_best_broker_cash_rolling_experiment",
@@ -1138,7 +1153,7 @@ STRATEGY_COMPARE_ARMS = {
         "robustness_role": "off", "entry_strategy": "Daily",
     },
     'C184': {
-        "replay_contract_version": 1,
+        "replay_contract_version": 2,
         "name": "T40 × Daily (Min/P21) Exact K/R0 / Oracle contract witness (INACTIVE)",
         "description": "INACTIVE registered Exact witness for the shared formal Oracle selector contract; not in current Summary or strategy comparison.",
         "param_source": "daily_min_six_best_broker_cash_rolling_experiment",

@@ -47,6 +47,7 @@ def make_dataset(directory: Path, *, groups: int = 12, window: int = 8):
     summary = {
         "filter_id": "fixture", "dataset": "reduced",
         "dataset_storage_schema_version": dataset_store.DATASET_STORAGE_SCHEMA_VERSION,
+        "dataset_ingestion_contract_version": dataset_store.DATASET_INGESTION_CONTRACT_VERSION,
         "dataset_storage_format": dataset_store.DATASET_STORAGE_FORMAT,
         "feature_columns": list(io.FEATURE_COLUMNS), "context_columns": list(io.CONTEXT_COLUMNS),
         "policy": policy, "label_policy": io.label_manifest_payload_from_policy_manifest(policy),

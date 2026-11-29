@@ -11,7 +11,6 @@ from typing import Any
 from core.console_report import project_relative_display_path
 from core.file_integrity import atomic_write_json, compute_file_sha256
 from core.runtime_domains import RUNTIME_DOMAIN_TRADING, resolve_runtime_output_dir
-from core.serialization_utils import json_native_value
 from core.breakout_reentry import BREAKOUT_REENTRY_SOURCE
 from core.portfolio_ensemble import (
     annotate_ensemble_candidate,
@@ -31,7 +30,7 @@ from services.trading.scanner_state import (
     partition_trading_candidate_rows_for_information_date,
     resolve_trading_candidate_snapshot_path,
 )
-from services.trading.strategy_param_runtime import serialize_trading_candidate_member_params
+from services.trading.strategy_param_runtime import serialize_trading_candidate_row
 from services.trading.strategy_param_training import (
     reuse_trading_strategy_params,
     run_trading_strategy_param_training,
@@ -43,12 +42,7 @@ TRADING_PARAM_MODE_TRAIN = "train"
 TRADING_PARAM_MODES = frozenset({TRADING_PARAM_MODE_REUSE, TRADING_PARAM_MODE_TRAIN})
 
 def _persistable_trading_candidate_row(row: dict[str, Any]) -> dict[str, Any]:
-    payload = dict(row)
-    member_params = serialize_trading_candidate_member_params(payload)
-    payload["ensemble_member_params_by_key"] = member_params
-    payload.pop("params_obj", None)
-    payload.pop("_ensemble_context", None)
-    return json_native_value(payload)
+    return serialize_trading_candidate_row(row)
 
 
 def _run_trading_scanner_param_runtime(

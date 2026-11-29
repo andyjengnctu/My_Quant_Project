@@ -6318,8 +6318,11 @@ def validate_market_data_rounds_1_16_repair4_downstream_generation_identity_cont
             "enable_rotation": False,
             "comparison_period": period,
         }
+        baseline_pair_payload = {
+            "no_filter": {"total_return_pct": 1.0}, "metadata": baseline_metadata,
+        }
         (baseline_pair / "strategy_comparison.json").write_text(
-            __import__("json").dumps({"no_filter": {"total_return_pct": 1.0}, "metadata": baseline_metadata}),
+            __import__("json").dumps(baseline_pair_payload),
             encoding="utf-8",
         )
         for name in (
@@ -6339,8 +6342,11 @@ def validate_market_data_rounds_1_16_repair4_downstream_generation_identity_cont
             "resolved_arm_parameter_identities": {"off": {"sha256": param_sha}},
             "comparison_period": period,
         }
+        baseline_run_payload = {
+            "status": "COMPLETED", "pairs": {baseline_pair.name: baseline_pair_payload},
+        }
         (baseline_run / "strategy_comparison.json").write_text(
-            __import__("json").dumps({"status": "COMPLETED"}), encoding="utf-8"
+            __import__("json").dumps(baseline_run_payload), encoding="utf-8"
         )
         legacy_baseline = _find_reusable_baseline_source(
             root=baseline_root, settings=baseline_settings,
@@ -6361,7 +6367,7 @@ def validate_market_data_rounds_1_16_repair4_downstream_generation_identity_cont
         )
         (baseline_run / "strategy_comparison.json").write_text(
             __import__("json").dumps({
-                "status": "COMPLETED",
+                **baseline_run_payload,
                 "research_dataset_generation_identity": identity_a,
             }),
             encoding="utf-8",

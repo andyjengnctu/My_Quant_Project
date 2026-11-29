@@ -70,6 +70,10 @@ class ScientificVersionCases(TestCase):
         original = get_breakout_quality_experiment_profile(VERSIONED_PROFILE)
         self.version_override = patch.dict(model_registry._EXPERIMENT_PROFILES, {
             VERSIONED_PROFILE: replace(original, fit_contract_version=2),
+            # Isolate version behavior from later, independently authorized
+            # supervision upgrades of the real CO scientific profile.
+            UNAFFECTED_PROFILE: replace(get_breakout_quality_experiment_profile(UNAFFECTED_PROFILE),
+                                        fit_contract_version=1),
         })
         self.version_override.start()
         self.addCleanup(self.version_override.stop)
@@ -236,8 +240,9 @@ class ScientificVersionCases(TestCase):
         for old, new in (("C123", "C125"), ("C124", "C126")):
             old_arm = settings.arms[old]
             new_arm = settings.arms[new]
-            self.assertEqual(old_arm.replay_contract_version, 1)
             from core.strategy_compare_registry import STRATEGY_COMPARE_ARMS
+            self.assertEqual(old_arm.replay_contract_version,
+                             STRATEGY_COMPARE_ARMS[old].get("replay_contract_version", 1))
             declared = STRATEGY_COMPARE_ARMS[new].get("replay_contract_version", 1)
             self.assertEqual(new_arm.replay_contract_version, declared)
             next_version = replace(new_arm, replay_contract_version=declared + 1)
@@ -359,26 +364,24 @@ class ScientificVersionCases(TestCase):
             for arm in ("C125", "C126"):
                 self.assertEqual(after[arm]["action"], "REUSE")
 
-    def test_robustness_report_checks_own_seed_fit_not_main_rolling(self):
-        from services.research.target_dl_overview import _robustness_fit_versions_current
+    def test_robustness_report_requires_full_seed_evidence_not_version_only(self):
+        from core.breakout_quality_policy import get_breakout_quality_workflow_settings
+        from filters.breakout_quality.paths import resolve_model_research_robustness_seed_dirs
+        settings = get_breakout_quality_workflow_settings(experiment_profile=VERSIONED_PROFILE)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            paths = []
-            for index in range(2):
-                directory = root / "robustness" / f"seed_{index}"
-                _write_rolling(directory, VERSIONED_PROFILE, legacy=(index == 1))
-                report = directory / "selection_point_in_time_audit.json"
-                report.write_text("{}", encoding="utf-8")
-                paths.append(report.relative_to(root).as_posix())
-            source = {"source_reports": paths}
-            self.assertFalse(_robustness_fit_versions_current(
-                root, model=source, profile=VERSIONED_PROFILE, seeds=(101, 102)))
-            _write_rolling((root / paths[1]).parent, VERSIONED_PROFILE)
-            self.assertTrue(_robustness_fit_versions_current(
-                root, model=source, profile=VERSIONED_PROFILE, seeds=(101, 102)))
-            self.assertFalse(_robustness_fit_versions_current(
-                root, model={"source_reports": paths[:1]}, profile=VERSIONED_PROFILE,
-                seeds=(101, 102)))
+            for seed in (101, 102):
+                directory, _unused = resolve_model_research_robustness_seed_dirs(
+                    root, settings.filter_id, settings.model_architecture, VERSIONED_PROFILE,
+                    seed=seed, rolling=True,
+                )
+                _write_rolling(directory, VERSIONED_PROFILE)
+                _write_json(directory / "selection_point_in_time_audit.json", {})
+            result, reason = application.load_completed_rolling_model_robustness(
+                settings, project_root=root, seeds=(101, 102),
+            )
+            self.assertIsNone(result)
+            self.assertTrue(reason)
 
     def test_robustness_rho_independent_of_main_rolling_version_state(self):
         """Valid per-Seed Robustness evidence must survive a missing main Rolling FIT."""
@@ -475,13 +478,19 @@ class ScientificVersionCases(TestCase):
                     "oos": {"mean_daily_spearman": -0.05575566460937493},
                 }},
             })
-            self.assertTrue(_rolling_fit_version_current(root, filter_id=filter_id, profile=profile))
-            self.assertAlmostEqual(_single_model_rho(
-                report, markdown, filter_id=filter_id, profile=profile, versions=versions,
-                fit_publication_dir=_model_fit_publication_dir(
-                    root, filter_id=filter_id, profile=profile, evaluation_mode="rolling_oos",
-                ),
-            ), -0.05575566460937493)
+            # An implicit v1 version cannot authorize a report without its
+            # complete canonical score/fold/audit evidence.
+            self.assertFalse(_rolling_fit_version_current(root, filter_id=filter_id, profile=profile))
+            evidence = json.loads(report.read_text())
+            with patch('services.research.target_dl_overview.load_verified_rolling_model_evidence',
+                       return_value=(evidence, None)):
+                self.assertTrue(_rolling_fit_version_current(root, filter_id=filter_id, profile=profile))
+                self.assertAlmostEqual(_single_model_rho(
+                    report, markdown, project_root=root, filter_id=filter_id, profile=profile, versions=versions,
+                    fit_publication_dir=_model_fit_publication_dir(
+                        root, filter_id=filter_id, profile=profile, evaluation_mode="rolling_oos",
+                    ),
+                ), -0.05575566460937493)
 
     def test_old_model_and_strategy_results_blank_until_matching_v2(self):
         import hashlib
@@ -515,7 +524,7 @@ class ScientificVersionCases(TestCase):
             report = report_dir / "standard_model_report.json"
             def read():
                 return _published_model_report(
-                    report, md, profile=VERSIONED_PROFILE, filter_id="breakout_quality_v1",
+                    report, md, project_root=root, profile=VERSIONED_PROFILE, filter_id="breakout_quality_v1",
                     evaluation_mode="rolling_oos", versions=versions,
                     fit_publication_dir=publication,
                 )
@@ -525,7 +534,10 @@ class ScientificVersionCases(TestCase):
             _write_json(report, payload)
             self.assertIsNone(read())  # v1 Fold still invalid despite report metadata.
             _write_rolling(publication, VERSIONED_PROFILE)
-            self.assertIsNotNone(read())
+            self.assertIsNone(read())  # Matching versions still lack canonical source proof.
+            with patch('services.research.target_dl_overview.load_verified_rolling_model_evidence',
+                       return_value=(payload, None)):
+                self.assertIsNotNone(read())
 
             source = settings.dl_sources["CONT13CP_ROLL"]
             lineage = current_fit_contract_artifact_identity(VERSIONED_PROFILE)
@@ -541,18 +553,24 @@ class ScientificVersionCases(TestCase):
                 self.assertTrue(_arm_fit_lineage_current(
                     root=root, settings=settings, arm_id="C123", artifact_identities={},
                 ))
-            pinned = {"runtime_dl_sources": [
-                {"dl_id": "CONT13CP_ROLL", "experiment_profile": VERSIONED_PROFILE,
-                 "experiment_profile_manifest": _manifest_settings(VERSIONED_PROFILE, legacy=True)}
-            ]}
+            from config.strategy_compare import STRATEGY_COMPARE_CURRENT_ROLLING_ROBUSTNESS
+            from core.strategy_compare_policy import get_strategy_multi_seed_robustness_settings
+            from services.research.strategy_multi_seed_robustness import _robustness_benchmark_arm_contract
+            cfg = get_strategy_multi_seed_robustness_settings(STRATEGY_COMPARE_CURRENT_ROLLING_ROBUSTNESS)
+            pinned = _robustness_benchmark_arm_contract(settings, cfg, settings.arms["C125"])
+            pinned_cp = next(row for row in pinned["runtime_dl_sources"] if row["dl_id"] == "CONT13CP_ROLL")
+            pinned_cp["experiment_profile_manifest"] = _manifest_settings(VERSIONED_PROFILE, legacy=True)
             self.assertFalse(_robust_arm_fit_lineage_current(settings,"C125",pinned))
-            pinned["runtime_dl_sources"][0]["experiment_profile_manifest"] = _manifest_settings(VERSIONED_PROFILE)
+            pinned_cp["experiment_profile_manifest"] = _manifest_settings(VERSIONED_PROFILE)
+            pinned.pop("replay_contract_version", None)
             # An otherwise-current FIT without the v2 Replay contract is not
             # a current C125 Robustness result.
             self.assertFalse(_robust_arm_fit_lineage_current(settings,"C125",pinned))
             pinned["replay_contract_version"] = settings.arms["C125"].replay_contract_version
             self.assertTrue(_robust_arm_fit_lineage_current(settings,"C125",pinned))
-            self.assertTrue(_robust_arm_fit_lineage_current(settings,"C123",{}))
+            self.assertFalse(_robust_arm_fit_lineage_current(settings,"C123",{}))
+            self.assertTrue(_robust_arm_fit_lineage_current(settings,"C123",
+                _robustness_benchmark_arm_contract(settings, cfg, settings.arms["C123"])))
 
             out = resolve_filter_output_dir(root, filter_id="breakout_quality_v1") / "standard_model_comparison" / "rolling_oos"
             out.mkdir(parents=True)
@@ -566,6 +584,7 @@ class ScientificVersionCases(TestCase):
                 "models": [{
                     "model_id": get_continuous_ranker_research_spec(VERSIONED_PROFILE).model_research_id,
                     "filter_id": "breakout_quality_v1", "profile": VERSIONED_PROFILE, "seed": 42,
+                    "architecture": get_breakout_quality_experiment_profile(VERSIONED_PROFILE).model_architecture,
                     "sop_view": {"evaluation_mode": "rolling_oos", "learnability": [{
                         "split": "oos", "mean_daily_spearman": 0.15,
                     }]},
@@ -574,7 +593,9 @@ class ScientificVersionCases(TestCase):
             file = out / "standard_model_comparison.json"
             _write_json(file, compare)
             # The comparison reader also requires the actual registered Rolling FIT path.
-            with patch('services.research.target_dl_overview._rolling_fit_version_current', return_value=True):
+            evidence = {"standard_model_sop": {"split_metrics": {"oos": {"mean_daily_spearman": 0.15}}}}
+            with patch('services.research.target_dl_overview.load_verified_rolling_model_evidence',
+                       return_value=(evidence, None)):
                 self.assertEqual(_model_comparison_rhos(root,filter_id="breakout_quality_v1",
                     versions=versions,robustness=False),{})
                 compare["models"][0]["fit_contract_version"] = 2
@@ -997,6 +1018,97 @@ class SummaryRobustnessEvidenceCases(TestCase):
                 self.assertEqual(tuple(call.kwargs["expected_seed"] for call in load.call_args_list), self.seeds)
                 self.assertEqual(before, {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()})
 
+
+    def test_rolling_model_summary_requires_full_source_even_at_v1_and_allows_quality_fail(self):
+        from services.breakout_quality import rolling_model_source as owner
+        from core.report_contract_versions import load_report_contract_versions
+        from core.research_report_contract import persistent_report_contract_fingerprint
+        from core.breakout_quality_registry import get_continuous_ranker_research_spec
+        from services.research import target_dl_overview as overview
+        import hashlib
+
+        audit = self._audit(self.seeds[0])
+        audit["model_validation_gate"] = {"status": "FAIL"}
+        audit["standard_model_sop"]["split_metrics"]["oos"]["mean_daily_spearman"] = -0.125
+        versions = load_report_contract_versions(Path(__file__).resolve().parents[2])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report, markdown = overview._model_paths(root, filter_id=self.settings.filter_id, profile=self.profile)
+            markdown.parent.mkdir(parents=True)
+            markdown.write_text("approved complete research with failed quality gate\n", encoding="utf-8")
+            published = {
+                "report_id": "model.standard_sop", "report_version": versions["model.standard_sop"][-1]["version"],
+                "report_contract_fingerprint": persistent_report_contract_fingerprint("model.standard_sop"),
+                "markdown_sha256": hashlib.sha256(markdown.read_text().encode()).hexdigest(),
+                "filter_id": self.settings.filter_id, "profile": self.profile,
+                "model_research_id": get_continuous_ranker_research_spec(self.profile).model_research_id,
+                "fit_contract_version": get_breakout_quality_experiment_profile(self.profile).fit_contract_version,
+                "evaluation_mode": "rolling_oos", "standard_model_sop": audit["standard_model_sop"],
+            }
+            _write_json(report, published)
+            kwargs = dict(project_root=root, filter_id=self.settings.filter_id, profile=self.profile,
+                          versions=versions, fit_publication_dir=root / "fits")
+            self.assertIsNone(overview._single_model_rho(report, markdown, **kwargs))
+            complete = SimpleNamespace(seed=self.settings.seed, audit=audit)
+            with patch.object(owner, "load_selection_point_in_time_ranking_contract", return_value=complete) as load:
+                self.assertEqual(overview._single_model_rho(report, markdown, **kwargs), -0.125)
+                self.assertFalse(load.call_args.kwargs["require_model_validation_pass"])
+                complete.seed += 1
+                self.assertIsNone(overview._single_model_rho(report, markdown, **kwargs))
+                complete.seed = self.settings.seed
+                audit["standard_model_sop"]["split_metrics"]["oos"]["mean_daily_spearman"] = 0.75
+                self.assertIsNone(overview._single_model_rho(report, markdown, **kwargs))
+            with patch.object(owner, "load_selection_point_in_time_ranking_contract", side_effect=ValueError("stale cutoff")), \
+                 patch.object(owner, "load_selection_point_in_time_score_source_contract", return_value=complete):
+                self.assertIsNone(overview._single_model_rho(report, markdown, **kwargs))
+
+    def test_rolling_strategy_reader_rejects_each_replay_identity_mismatch(self):
+        from copy import deepcopy
+        from core.report_contract_versions import load_report_contract_versions
+        from core.research_report_contract import persistent_report_contract_fingerprint
+        from services.research import target_dl_overview as overview
+        from services.research import strategy_comparison as owner
+
+        settings = get_strategy_comparison_settings(STRATEGY_COMPARE_CURRENT_ROLLING_PROFILE)
+        arm = settings.arms["C125"]
+        versions = load_report_contract_versions(Path(__file__).resolve().parents[2])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run = root / settings.output_root / "runs" / "synthetic"
+            pair = run / "pairs" / "synthetic_pair"
+            original = settings.as_dict()
+            original["arms"]["retired_fixture"] = {"arm_id": "retired_fixture"}
+            pair_payload = {"score_ranking": {"return_over_max_drawdown": 42.12345}}
+            payload = {
+                "status": "COMPLETED", "config_fingerprint": "synthetic",
+                "report_id": "strategy.standard_sop", "report_version": versions["strategy.standard_sop"][-1]["version"],
+                "report_contract_fingerprint": persistent_report_contract_fingerprint("strategy.standard_sop"),
+                "settings": original, "pairs": {pair.name: pair_payload},
+            }
+            _write_json(run / "manifest.json", {k: v for k, v in payload.items() if k != "settings"})
+            _write_json(pair / "strategy_comparison.json", pair_payload)
+            (run / "strategy_comparison.md").write_text("approved synthetic report\n", encoding="utf-8")
+            states = {arm.arm_id: {"action": "REUSE", "scientific_result_ready": True, "source_dir": pair}}
+            plan = SimpleNamespace(status_dict=lambda: {"replay_cache": {"arm_states": states}})
+            with patch.object(owner, "resolve_comparison_plan", return_value=plan):
+                _write_json(run / "strategy_comparison.json", payload)
+                self.assertEqual(overview._strategy_rolling_metrics(root, versions), {arm.arm_id: 42.12345})
+                changes = {
+                    "param_source": "different", "param_policy": "different", "rule_policy": "different",
+                    "dl_id": "different", "dl_runtime_mode": "different", "dl_runtime_options": {"different": True},
+                    "entry_strategy": "Daily", "replay_contract_version": arm.replay_contract_version + 1,
+                }
+                for field, value in changes.items():
+                    with self.subTest(field=field):
+                        mutated = deepcopy(payload)
+                        mutated["settings"]["arms"][arm.arm_id][field] = value
+                        _write_json(run / "strategy_comparison.json", mutated)
+                        self.assertEqual(overview._strategy_rolling_metrics(root, versions), {})
+                _write_json(run / "strategy_comparison.json", payload)
+                states[arm.arm_id]["action"] = "WAIT"
+                self.assertEqual(overview._strategy_rolling_metrics(root, versions), {})
+
+
     def test_read_through_uses_identical_workflow_evidence_and_aggregation(self):
         from services.breakout_quality.model_artifact_readiness import resolve_model_robustness_readiness
         from services.breakout_quality.standard_model_sop import aggregate_standard_model_sop_robustness
@@ -1032,6 +1144,123 @@ class SummaryRobustnessEvidenceCases(TestCase):
                     )
                 self.assertIsNone(result)
                 self.assertTrue(reason)
+
+
+    def test_current_four_seed_overview_never_promotes_historical_eight_seed_aggregate(self):
+        import hashlib
+        import json
+        from copy import deepcopy
+        import pandas as pd
+        from config.strategy_compare import STRATEGY_COMPARE_CURRENT_ROLLING_ROBUSTNESS
+        from core.report_contract_versions import load_report_contract_versions
+        from core.strategy_compare_policy import get_strategy_multi_seed_robustness_settings, get_strategy_comparison_settings
+        from services.research import target_dl_overview as overview
+        from services.research import strategy_multi_seed_robustness as owner
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cfg = get_strategy_multi_seed_robustness_settings(STRATEGY_COMPARE_CURRENT_ROLLING_ROBUSTNESS)
+            settings = get_strategy_comparison_settings(cfg.profile_id)
+            four = tuple(cfg.resolved_seeds)
+            folder = root / cfg.output_root / "synthetic-four-seed-fingerprint"
+            folder.mkdir(parents=True)
+            contract = owner.build_multi_seed_robustness_contract(
+                robustness_id=cfg.robustness_id,
+                comparison_period={"start": "2021-01-01", "end": "2026-03-02"},
+            )
+            selected = ("C96", "C97", "C107")
+            arms = [row for row in contract["stochastic_arms"] if row["arm_id"] in selected]
+            self.assertEqual({row["arm_id"] for row in arms}, set(selected))
+            # A retained unrelated arm must not make current observations vanish.
+            retired = dict(arms[0], arm_id="retired_fixture")
+            arms.append(retired)
+            contract.update({"fingerprint": folder.name, "stochastic_arms": arms,
+                             "benchmark_parameter_artifact_identities": {},
+                             "dataset_identity": owner._dataset_identity_snapshot(settings.dataset, project_root=root)})
+            contract["retention"] = {"keep_attribution_source": False}
+            means = {"C96": 7.5, "C97": 6.44, "C107": 10.45, "retired_fixture": 1.0}
+            rows, years, aggregates = [], [], []
+            for order, arm in enumerate(arms, 1):
+                arm_id = arm["arm_id"]
+                metrics = {key: 0.0 for _label, key, _unit in owner.MEAN_METRICS}
+                metrics["return_over_max_drawdown"] = means[arm_id]
+                aggregates.append({"arm_id": arm_id, "type": "Multi-seed", "n": len(four), **metrics})
+                for seed_order, seed in enumerate(four, 1):
+                    rows.append({"arm_id": arm_id, "arm_order": order, "seed": seed, "seed_order": seed_order,
+                                 "strategy_param_sha256": "a" * 64,
+                                 "strategy_param_manifest_sha256": "b" * 64,
+                                 "score_sha256": "c" * 64, "runtime_source_identity_sha256": "d" * 64,
+                                 "model_sha256": "e" * 64, "fold_count": 1, **metrics})
+                    binding = owner._benchmark_param_binding(
+                        settings=settings, robustness=cfg,
+                        arm=settings.arms.get(arm_id, settings.arms["C96"]), seed=seed, project_root=root,
+                    )
+                    contract["benchmark_parameter_artifact_identities"][f"{arm_id}:seed={seed}"] = {
+                        "identity_schema": owner.STRATEGY_PARAM_SCIENTIFIC_IDENTITY_SCHEMA,
+                        "family": binding["family"], "evaluation_mode": binding["evaluation_mode"],
+                        "param_policy": binding["param_policy"], "sha256": "a" * 64,
+                    }
+                    for year in range(2021, 2027):
+                        years.append({"arm_id": arm_id, "arm_order": order, "seed": seed, "seed_order": seed_order,
+                                      "year": year, "return_pct": 0.0, "is_complete_year": year != 2026})
+            pd.DataFrame(rows).to_csv(folder / owner.SEED_RESULTS_FILENAME, index=False)
+            pd.DataFrame(years).to_csv(folder / owner.SEED_YEARLY_RESULTS_FILENAME, index=False)
+            versions = load_report_contract_versions(Path(__file__).resolve().parents[2])
+            approved = versions["strategy.standard_sop"][-1]
+            summary = {
+                "status": "RESULT_AVAILABLE", "contract": contract,
+                "report_contract_id": approved["contract_id"],
+                "report_contract_fingerprint": approved["fingerprint"],
+                "mean_strategy_metrics": aggregates,
+                "romd_statistics": [{"arm_id": arm_id, "mean": mean, "n": len(four)} for arm_id, mean in means.items()],
+            }
+            (folder / owner.REPORT_FILENAME).write_text("Approved synthetic 4S\n", encoding="utf-8")
+
+            def publish(candidate):
+                summary["contract"] = candidate
+                (folder / owner.SUMMARY_FILENAME).write_text(json.dumps(summary), encoding="utf-8")
+                artifacts = {}
+                for key, filename in owner.DURABLE_RESULT_FILENAMES.items():
+                    path = folder / filename
+                    artifacts[key] = {"filename": filename, "size_bytes": path.stat().st_size,
+                                      "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+                (folder / "manifest.json").write_text(json.dumps({
+                    "status": "COMPLETED", "contract": candidate, "durable_artifacts": artifacts,
+                }), encoding="utf-8")
+
+            publish(contract)
+            verified = owner.inspect_completed_robustness_run(folder)
+            self.assertTrue(verified.ready, verified.reason)
+            before = {p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()}
+            result = overview._strategy_robustness_metrics(root, versions)
+            self.assertEqual(result, {key: (means[key], four, cfg.benchmark_id) for key in selected})
+            self.assertEqual(before, {p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()})
+            changes = {"param_source": "different", "param_policy": "different", "rule_policy": "different",
+                       "dl_id": "different", "dl_runtime_mode": "different", "dl_runtime_options": {"different": True}}
+            for field, value in changes.items():
+                with self.subTest(field=field):
+                    changed = deepcopy(contract)
+                    next(arm for arm in changed["stochastic_arms"] if arm["arm_id"] == "C107")[field] = value
+                    publish(changed)
+                    actual = overview._strategy_robustness_metrics(root, versions)
+                    self.assertNotIn("C107", actual)
+                    self.assertEqual(actual["C96"], result["C96"])
+            changed = deepcopy(contract)
+            changed["benchmark_parameter_artifact_identities"][f"C107:seed={four[0]}"]["family"] = "wrong"
+            publish(changed)
+            actual = overview._strategy_robustness_metrics(root, versions)
+            self.assertNotIn("C107", actual)
+            self.assertEqual(actual["C96"], result["C96"])
+            historical = deepcopy(contract)
+            historical["resolved_seeds"] += [101, 102, 103, 104]
+            historical["seed_count"] = 8
+            publish(historical)
+            self.assertEqual(overview._strategy_robustness_metrics(root, versions), {})
+            publish(contract)
+            # The approved aggregate cannot conceal a corrupted seed artifact.
+            with (folder / owner.SEED_RESULTS_FILENAME).open("a") as stream:
+                stream.write("corrupt\n")
+            self.assertEqual(overview._strategy_robustness_metrics(root, versions), {})
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ from core.config import get_buy_sort_method
 from core.portfolio_candidates import build_daily_candidates, track_normal_setup_signals_for_day
 from core.portfolio_entries import cleanup_extended_signals_for_day
 from core.portfolio_replay_support import _print_slow_ensemble_phase_heartbeat
+from core.portfolio_origin_context import PortfolioOriginContext, get_portfolio_origin_context
 
 
 def _iter_ensemble_member_pairs(ensemble_members, ensemble_contexts):
@@ -36,12 +37,28 @@ def _resolve_ensemble_member_key(member, idx):
 
 def _annotate_ensemble_candidate(candidate, *, member, params_obj, member_key, context):
     row = dict(candidate)
-    row["params_obj"] = params_obj
-    row["_ensemble_context"] = context
+    origin = get_portfolio_origin_context(row)
+    if origin is None:
+        # External/live callers may still supply the established context fields.
+        # Annotation cannot replace a continuation's already chosen policy.
+        row_params = row.get("params_obj") or params_obj
+        row_context = row.get("_ensemble_context")
+        if not isinstance(row_context, dict):
+            row_context = context if isinstance(context, dict) else {}
+        signature = str(row.get("params_signature") or "")
+        if not signature and row_params is params_obj and isinstance(member, dict):
+            signature = str(member.get("params_signature") or "")
+        origin = PortfolioOriginContext(
+            row_params, row_context.get("all_dfs_fast"),
+            row_context.get("all_pit_stats_index"), signature,
+        )
+    row["_origin_context"] = origin
+    row["params_obj"] = origin.params
+    row["_ensemble_context"] = origin.runtime_context
     row["ensemble_member_key"] = member_key
     row["ensemble_member_index"] = member.get("member_index") if isinstance(member, dict) else None
     row["ensemble_seed"] = member.get("seed") if isinstance(member, dict) else None
-    row["params_signature"] = member.get("params_signature") if isinstance(member, dict) else ""
+    row["params_signature"] = origin.params_signature
     return row
 
 
@@ -117,6 +134,11 @@ def _aggregate_ensemble_candidate_rows(rows, *, min_agree):
             str(row.get("ensemble_member_key") or "").strip(): row.get("params_obj")
             for row in group_rows
             if str(row.get("ensemble_member_key") or "").strip() and row.get("params_obj") is not None
+        }
+        member_origin_contexts_by_key = {
+            str(row.get("ensemble_member_key") or "").strip(): origin
+            for row in group_rows
+            if (origin := get_portfolio_origin_context(row)) is not None
         }
         representative["ensemble_vote_count"] = int(vote_count)
         representative["ensemble_min_agree"] = int(min_agree)
@@ -299,6 +321,7 @@ def _aggregate_ensemble_candidate_rows(rows, *, min_agree):
         # # (AI註: STOP 後 Re-entry 必須保留原始共識 member 的各自參數與原始 breakout score；
         # #        只保存代表 member 會讓 min_agree>1 的 re-entry 共識或 score 語意分叉。)
         representative["ensemble_member_params_by_key"] = member_params_by_key
+        representative["ensemble_member_origin_contexts_by_key"] = member_origin_contexts_by_key
         aggregated.append(representative)
     return select_one_ensemble_candidate_per_ticker(aggregated)
 

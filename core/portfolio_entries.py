@@ -24,6 +24,10 @@ from core.native_optimizer_hotpath import (
     cleanup_live_shadow_cached_batch as _native_cleanup_live_shadow_cached_batch,
 )
 from core.training_performance import is_optimizer_native_hotpath_kernels_enabled
+from core.portfolio_origin_context import (
+    get_portfolio_origin_context,
+    resolve_portfolio_origin_market_data,
+)
 
 _NATIVE_LIVE_SHADOW_BATCH_ENABLED = bool(
     _native_cleanup_live_shadow_batch is not None
@@ -91,7 +95,8 @@ def execute_reserved_entries_for_day(
     for cand in orderable_candidates_today:
         if pre_market_occupied >= max_positions:
             break
-        candidate_params = cand.get('params_obj') or params
+        origin_context = get_portfolio_origin_context(cand)
+        candidate_params = origin_context.params if origin_context is not None else (cand.get('params_obj') or params)
         # Portfolio entry budget is the currently available broker cash. Keep the
         # canonical milli-money value end-to-end; only the rare cash-cap fallback
         # needs a display-money conversion.
@@ -157,12 +162,13 @@ def execute_reserved_entries_for_day(
             }
             replay_execution_rows.append(execution_snapshot)
 
-        if compact_training_execution:
-            candidate_context = {}
+        candidate_context = (
+            origin_context.runtime_context if origin_context is not None
+            else cand.get('_ensemble_context') if isinstance(cand.get('_ensemble_context'), dict) else {}
+        )
+        candidate_all_dfs_fast = candidate_context.get('all_dfs_fast')
+        if candidate_all_dfs_fast is None:
             candidate_all_dfs_fast = all_dfs_fast
-        else:
-            candidate_context = cand.get('_ensemble_context') if isinstance(cand.get('_ensemble_context'), dict) else {}
-            candidate_all_dfs_fast = candidate_context.get('all_dfs_fast') or all_dfs_fast
         fast_df = candidate_all_dfs_fast[cand['ticker']]
         t_pos = cand['today_pos']
         y_pos = cand['yesterday_pos']
@@ -170,6 +176,8 @@ def execute_reserved_entries_for_day(
             get_fast_entry_session_values(fast_df, t_pos, y_pos)
         )
         if extended_day_market_cache is not None:
+            if candidate_all_dfs_fast is not all_dfs_fast:
+                extended_day_market_cache[("__meta__", "has_origin_market_override")] = True
             cached_day_market = extended_day_market_cache.get(cand['ticker'])
             current_session_values = (t_open, t_high, t_low, t_close, t_volume)
             if (
@@ -261,7 +269,12 @@ def execute_reserved_entries_for_day(
                 filled_position['buy_fee_rebate_receivable_milli'],
             )
             filled_position['_entry_params_obj'] = candidate_params
-            params_signature = cand.get('params_signature')
+            if origin_context is not None:
+                filled_position['_origin_context'] = origin_context
+            params_signature = (
+                origin_context.params_signature if origin_context is not None
+                else cand.get('params_signature')
+            )
             if params_signature:
                 filled_position['_entry_params_signature'] = str(params_signature)
             ensemble_vote_count = cand.get('ensemble_vote_count')
@@ -287,6 +300,9 @@ def execute_reserved_entries_for_day(
                     for key, value in ensemble_member_quality_rank_by_key.items()
                     if str(key).strip() and isinstance(value, dict)
                 }
+            ensemble_member_origins = cand.get('ensemble_member_origin_contexts_by_key')
+            if isinstance(ensemble_member_origins, dict):
+                filled_position['_ensemble_member_origin_contexts_by_key'] = dict(ensemble_member_origins)
             if candidate_context:
                 filled_position['_entry_context'] = candidate_context
             # # (AI註: 保存本次實際進場對應的訊號／候選日期，只供 round-trip 歸因與稽核，不介入交易決策。)
@@ -404,6 +420,7 @@ def cleanup_extended_signals_for_day(
         and _NATIVE_LIVE_SHADOW_CACHED_BATCH_ENABLED
         and extended_day_market_cache is not None
         and sorted_tickers
+        and not extended_day_market_cache.get(("__meta__", "has_origin_market_override"), False)
     ):
         # Common optimizer continuation days are already represented in the
         # PIT-safe pre-market cache.  Let native code consume that cache plus
@@ -424,13 +441,15 @@ def cleanup_extended_signals_for_day(
         signal_state = active_extended_signals.get(ticker)
         if signal_state is None:
             continue
-        signal_params = signal_state.get("_params_obj") or params
+        signal_origin = get_portfolio_origin_context(signal_state)
+        signal_params = signal_origin.params if signal_origin is not None else (signal_state.get("_params_obj") or params)
 
         if ticker in portfolio:
             del active_extended_signals[ticker]
             continue
 
-        fast_df = all_dfs_fast.get(ticker)
+        signal_all_dfs_fast = resolve_portfolio_origin_market_data(signal_state, all_dfs_fast)
+        fast_df = signal_all_dfs_fast.get(ticker)
         if fast_df is None:
             continue
 

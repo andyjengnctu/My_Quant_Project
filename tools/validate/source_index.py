@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import gc
+import hashlib
 from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -11,8 +12,8 @@ from typing import Dict, Tuple
 
 @dataclass(frozen=True)
 class _FileSignature:
-    mtime_ns: int
-    size: int
+    sha256: bytes
+    encoding: str
 
 
 @dataclass(frozen=True)
@@ -44,28 +45,27 @@ def _normalize_path(path: Path | str) -> Path:
     return Path(path).resolve()
 
 
-def _signature(path: Path) -> _FileSignature:
-    stat = path.stat()
-    return _FileSignature(mtime_ns=int(stat.st_mtime_ns), size=int(stat.st_size))
-
-
-def _source_text_at_signature(normalized: Path, signature: _FileSignature, *, encoding: str) -> str:
-    """Internal fast path: the caller already resolved and stat-ed the file."""
+def _source_snapshot(normalized: Path, *, encoding: str) -> tuple[_FileSignature, str]:
+    """Validate bytes on every read; metadata can be restored or reused."""
+    content = normalized.read_bytes()
+    signature = _FileSignature(hashlib.sha256(content).digest(), encoding)
     cached = _TEXT_CACHE.get(normalized)
     if cached is not None and cached[0] == signature:
-        return cached[1]
+        return cached
 
-    text = normalized.read_text(encoding=encoding)
+    # Preserve Path.read_text's universal newline behavior while parsing the
+    # exact snapshot that was hashed, rather than reopening a mutable file.
+    text = content.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
     _TEXT_CACHE[normalized] = (signature, text)
     _AST_CACHE.pop(normalized, None)
     _STRUCTURE_CACHE.pop(normalized, None)
-    return text
+    return signature, text
 
 
 def read_source_text(path: Path | str, *, encoding: str = "utf-8") -> str:
-    """Read source text once per unchanged file within the current process."""
+    """Reuse decoded source text only after verifying the current content."""
     normalized = _normalize_path(path)
-    return _source_text_at_signature(normalized, _signature(normalized), encoding=encoding)
+    return _source_snapshot(normalized, encoding=encoding)[1]
 
 
 @contextmanager
@@ -85,12 +85,11 @@ def _defer_source_cycle_collection():
 
 
 @_defer_source_cycle_collection()
-def _source_ast_at_signature(normalized: Path, signature: _FileSignature, *, encoding: str, retain: bool = True) -> ast.AST:
+def _source_ast_at_signature(normalized: Path, signature: _FileSignature, text: str, *, retain: bool = True) -> ast.AST:
     cached = _AST_CACHE.get(normalized)
     if cached is not None and cached[0] == signature:
         return cached[1]
 
-    text = _source_text_at_signature(normalized, signature, encoding=encoding)
     tree = ast.parse(text, filename=str(normalized))
     if retain:
         _AST_CACHE[normalized] = (signature, tree)
@@ -100,7 +99,8 @@ def _source_ast_at_signature(normalized: Path, signature: _FileSignature, *, enc
 def read_source_ast(path: Path | str, *, encoding: str = "utf-8", retain: bool = True) -> ast.AST:
     """Return a cached immutable-by-contract AST for an unchanged Python file."""
     normalized = _normalize_path(path)
-    return _source_ast_at_signature(normalized, _signature(normalized), encoding=encoding, retain=retain)
+    signature, text = _source_snapshot(normalized, encoding=encoding)
+    return _source_ast_at_signature(normalized, signature, text, retain=retain)
 
 
 def _iter_statement_nodes(tree):
@@ -132,7 +132,7 @@ def _iter_structure_nodes(tree):
 @_defer_source_cycle_collection()
 def _populate_source_structure(path: Path | str, *, encoding: str = "utf-8", include_branches: bool = False) -> _SourceStructure:
     normalized = _normalize_path(path)
-    signature = _signature(normalized)
+    signature, text = _source_snapshot(normalized, encoding=encoding)
     cached = _STRUCTURE_CACHE.get(normalized)
     if cached is not None and cached[0] == signature:
         if not include_branches or cached[1].branch_literals is not None:
@@ -141,7 +141,7 @@ def _populate_source_structure(path: Path | str, *, encoding: str = "utf-8", inc
     # Structural scans need imports, handlers and declarations, not all of the
     # function bodies. Retaining every project AST makes later allocations pay
     # for repeated GC scans of millions of otherwise-unused syntax nodes.
-    tree = _source_ast_at_signature(normalized, signature, encoding=encoding, retain=False)
+    tree = _source_ast_at_signature(normalized, signature, text, retain=False)
     import_nodes = []
     exception_handlers = []
     branch_literals = []

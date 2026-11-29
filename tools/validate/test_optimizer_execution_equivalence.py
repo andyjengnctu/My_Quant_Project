@@ -1,4 +1,5 @@
 """Reviewed optimizer proof: exact source reconstruction and unknown-edit rejection."""
+from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
 import unittest
@@ -9,6 +10,58 @@ from core.execution_source_dependencies import execution_source_inventory
 from services.research import oracle_artifact_contract as contracts
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@contextmanager
+def isolated_reviewed_group():
+    """Exercise reconstruction with toy sources, never certify live repairs.
+
+    The historical optimizer certificate belongs to exact pre-repair bytes.
+    Its positive algorithm tests need an isolated complete graph now that the
+    live origin-context/history calculations intentionally have a new identity.
+    """
+    sources = {}
+    predecessors = {}
+    certificates = {}
+    current = {}
+    for number, name in enumerate((
+        'core/entry_plans.py', 'core/extended_signals.py', 'core/price_utils.py',
+    ), 1):
+        raw = f'def fixture_value():\n    return {number + 1}\n'.encode()
+        previous = f'def fixture_value():\n    return {number}\n'
+        sources[ROOT / name] = raw
+        predecessors[name] = previous
+        current[name] = contracts._source_content_attestation(raw, is_python=True)[1]
+        certificates[name] = {
+            'new_physical_pins': [sha256(raw).hexdigest()],
+            'new_lf_sha256': sha256(raw).hexdigest(),
+            'predecessor_lf_sha256': sha256(previous.encode()).hexdigest(),
+            'predecessor_module_calculation_sha256':
+                contracts._source_content_attestation(previous, is_python=True)[1],
+            'reverse_edits': [{
+                'candidate_start_line': 1, 'candidate_end_line': 2,
+                'predecessor_lines': [f'    return {number}\n'],
+            }],
+        }
+    helper = 'core/portfolio_entry_selection_common.py'
+    current[helper] = sha256(b'isolated helper calculation').hexdigest()
+    graph = contracts.canonical_json_sha256(list(current))
+    groups = {
+        'portfolio_candidates': {'current': current},
+        'replay_numerics': {'current': {'@execution_sources': graph}},
+    }
+    parts = {**current, '@execution_sources': graph,
+             'core/portfolio_benchmark.py': proof._ORACLE_BENCHMARK_SOURCE[0]}
+    read_bytes = Path.read_bytes
+
+    def fixture_bytes(path):
+        return sources[path] if path in sources else read_bytes(path)
+
+    with (patch.object(proof, '_OPTIMIZER_EXECUTION_REVIEW_ENABLED', True),
+          patch.object(proof, '_OPTIMIZER_LEGACY_SOURCE_RECONSTRUCTIONS', certificates),
+          patch.object(proof, '_reviewed_source_group', side_effect=lambda scope: groups[scope]),
+          patch.object(Path, 'read_bytes', fixture_bytes)):
+        yield parts, predecessors
 
 
 class OptimizerExecutionEquivalenceTests(unittest.TestCase):
@@ -34,6 +87,8 @@ class OptimizerExecutionEquivalenceTests(unittest.TestCase):
     def test_known_physical_sources_and_unknown_mutations(self):
         with patch.object(proof, '_OPTIMIZER_EXECUTION_REVIEW_ENABLED', True):
             for name, pins in proof._OPTIMIZER_EXECUTION_PHYSICAL_PINS.items():
+                for admitted, previous in pins.items():
+                    self.assertEqual(proof._reviewed_optimizer_execution_sha256(name, admitted), previous)
                 raw = (ROOT / name).read_bytes()
                 current = sha256(raw).hexdigest()
                 resource = proof._independent_queue_resource_predecessor(name, raw)
@@ -41,8 +96,10 @@ class OptimizerExecutionEquivalenceTests(unittest.TestCase):
                 if syntax_owner is not None:
                     resource = syntax_owner[1]
                 predecessor = current if resource is None else resource
-                self.assertIn(predecessor, pins, name)
-                self.assertEqual(proof.reviewed_execution_source_sha256(name, current), pins[predecessor])
+                # A later correctness repair is not required to match a past
+                # engineering equivalence certificate. Unknown bytes stay live.
+                self.assertEqual(proof.reviewed_execution_source_sha256(name, current),
+                                 pins.get(predecessor, predecessor), name)
                 mutation = sha256(raw + b'\n_UNKNOWN_EXECUTION_EDIT = True\n').hexdigest()
                 self.assertNotEqual(current, mutation)
                 self.assertEqual(proof.reviewed_execution_source_sha256(name, mutation), mutation)
@@ -139,18 +196,24 @@ class OptimizerExecutionEquivalenceTests(unittest.TestCase):
         self.assertIs(contracts._CalculationSyntax, owner._CalculationSyntax)
         self.assertIs(contracts._syntax_payload, owner._syntax_payload)
 
-    def test_complete_group_reconstructs_formal_zip_predecessor(self):
-        with patch.object(proof, '_OPTIMIZER_EXECUTION_REVIEW_ENABLED', True):
-            restored = proof.reviewed_replay_predecessor_sources(self._source_parts(), project_root=ROOT)
-        self.assertEqual(set(restored), set(proof._OPTIMIZER_LEGACY_SOURCE_RECONSTRUCTIONS))
-        for name, (source, syntax) in restored.items():
-            self.assertEqual(sha256(source.encode()).hexdigest(),
-                             proof._OPTIMIZER_LEGACY_SOURCE_RECONSTRUCTIONS[name]['predecessor_lf_sha256'])
-            self.assertEqual(contracts._source_content_attestation(source, is_python=True)[1], syntax)
+    def test_complete_group_reconstructs_only_certified_predecessor(self):
+        with isolated_reviewed_group() as (parts, predecessors):
+            restored = proof.reviewed_replay_predecessor_sources(parts, project_root=ROOT)
+            self.assertEqual(set(restored), set(predecessors))
+            for name, (source, syntax) in restored.items():
+                self.assertEqual(source, predecessors[name])
+                self.assertEqual(sha256(source.encode()).hexdigest(),
+                                 proof._OPTIMIZER_LEGACY_SOURCE_RECONSTRUCTIONS[name]['predecessor_lf_sha256'])
+                self.assertEqual(contracts._source_content_attestation(source, is_python=True)[1], syntax)
 
-    def test_unknown_owner_helper_or_dependency_graph_is_live(self):
+    def test_origin_and_history_correctness_revision_does_not_inherit_old_proof(self):
         with patch.object(proof, '_OPTIMIZER_EXECUTION_REVIEW_ENABLED', True):
             parts = self._source_parts()
+            self.assertIn('core/portfolio_origin_context.py', parts)
+            self.assertEqual(proof.reviewed_replay_predecessor_sources(parts, project_root=ROOT), {})
+
+    def test_unknown_owner_helper_or_dependency_graph_is_live(self):
+        with isolated_reviewed_group() as (parts, _):
             self.assertTrue(proof.reviewed_replay_predecessor_sources(parts, project_root=ROOT))
             for name in ('core/price_utils.py', 'core/portfolio_entry_selection_common.py', '@execution_sources'):
                 altered = {**parts, name: 'f' * 64}
@@ -163,22 +226,23 @@ class OptimizerExecutionEquivalenceTests(unittest.TestCase):
             self.assertEqual(proof.reviewed_replay_predecessor_sources(parts, project_root=ROOT.parent), {})
 
     def test_physical_unknown_edit_cannot_inherit_known_syntax(self):
-        original = Path.read_bytes
         path = ROOT / 'core/price_utils.py'
-        raw = original(path)
-        mutation = raw + b'\n_UNKNOWN_PHYSICAL_EDIT = True\n'
-        self.assertNotEqual(raw, mutation)
-        with patch.object(proof, '_OPTIMIZER_EXECUTION_REVIEW_ENABLED', True):
-            parts = self._source_parts()
+        with isolated_reviewed_group() as (parts, _):
+            original = Path.read_bytes
+            raw = original(path)
+            mutation = raw + b'\n_UNKNOWN_PHYSICAL_EDIT = True\n'
+            self.assertNotEqual(raw, mutation)
+            self.assertTrue(proof.reviewed_replay_predecessor_sources(parts, project_root=ROOT))
             with patch.object(Path, 'read_bytes', lambda p: mutation if p == path else original(p)):
                 self.assertEqual(proof.reviewed_replay_predecessor_sources(parts, project_root=ROOT), {})
 
     def test_reconstruction_hash_mismatch_fails_closed(self):
         name = 'core/price_utils.py'
-        corrupt = {**proof._OPTIMIZER_LEGACY_SOURCE_RECONSTRUCTIONS[name], 'predecessor_lf_sha256': '0' * 64}
-        with (patch.object(proof, '_OPTIMIZER_EXECUTION_REVIEW_ENABLED', True),
-              patch.dict(proof._OPTIMIZER_LEGACY_SOURCE_RECONSTRUCTIONS, {name: corrupt})):
-            self.assertEqual(proof.reviewed_replay_predecessor_sources(self._source_parts(), project_root=ROOT), {})
+        with isolated_reviewed_group() as (parts, _):
+            self.assertTrue(proof.reviewed_replay_predecessor_sources(parts, project_root=ROOT))
+            corrupt = {**proof._OPTIMIZER_LEGACY_SOURCE_RECONSTRUCTIONS[name], 'predecessor_lf_sha256': '0' * 64}
+            with patch.dict(proof._OPTIMIZER_LEGACY_SOURCE_RECONSTRUCTIONS, {name: corrupt}):
+                self.assertEqual(proof.reviewed_replay_predecessor_sources(parts, project_root=ROOT), {})
 
 
 if __name__ == '__main__':

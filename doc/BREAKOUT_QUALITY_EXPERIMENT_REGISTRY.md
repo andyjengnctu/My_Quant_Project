@@ -4,6 +4,34 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-11-29 現行 FIT／Replay 實作契約修復
+
+本項依 PROJECT_SETTINGS C23 恢復既有 PIT supervision 與交易生命週期契約，不建立新的 MR、Target、Compare arm 或 Report identity。原始研究數值、退役決策及既有工件保留；以下版本之前、實際受缺陷影響的結果不具現行有效證據資格，須由原工作入口依完整依賴重建／重驗。**目前尚未取得修復後的完整市場模型／策略結果，不把工程測試當成研究結果。**
+
+- **Phase supervision**：inner train、validation、final refit 分別使用自己的合法 source cohort，資訊日與 label maturity 都必須嚴格早於各階段 cutoff；scalar percentile、Safety／HS membership、conditional MFE 與多頭 auxiliary 使用同一來源邊界。未成熟列的增刪或變動不得改變合法樣本的 loss／gradient；validation 與 refit 保留各自合法完整樣本。
+- **Dataset ingestion v2**：CSV reader 只負責可讀性與清理，history／feature／label maturity 由逐列契約判定。舊 event Dataset cache 沒有現行 ingestion 證據時須由 canonical Dataset producer 完整重建；此為 ingestion 實作版本，不是新 storage／feature／Target 身分。下游再依原 cohort、內容雜湊與 FIT owner 決定失效範圍，不能自行把舊 cache 當成已驗證相容。
+- **Origin lifecycle**：一般候選、持倉、pending continuation、ensemble／STOP re-entry，以及有同一依賴的 trade-path teacher，固定原始 Params／indicator／history context，並從原來源讀取每日更新值；合法新 setup 仍可按既有規則替代舊延續。raw T40 真值不因這項交易路徑修復改版。
+
+| 現行模型 | 原 FIT → 現行 FIT | 實作影響 |
+|---|---|---|
+| MR-12A、MR-12C、MR-13C、MR-13D、MR-13E、MR-13H、MR-13K、MR-13AK、MR-13AO、MR-13CG、MR-13CI、MR-13CJ、MR-13CK、MR-13CO、MR-13DH、MR-13AB、MR-13CH | v1 → v2 | Phase supervision；CO／DH 同時依賴修復後 trade-path teacher，單輪只升一次 |
+| MR-13DB | v3 → v4 | Phase supervision 與 trade-path teacher |
+| MR-13CZ | v2 → v3 | Phase supervision 與 trade-path teacher |
+| MR-13CP、MR-13DC | v3 → v4 | Trade-path teacher |
+| MR-13DJ | v4 → v5 | Trade-path teacher |
+| MR-13DI | v1 → v2 | Trade-path teacher |
+| MR-13DA | v2 → v3 | Trade-path teacher |
+
+共 24 個 Continuous profiles 的既有 FIT 實作版本更新。MR-12B／MR-13CX ordinal 與未依賴上述 teacher 的 raw-R40／event binary 不因 percentile 修復整體升版；binary 對 scalar percentile 不敏感，不代表依賴 trade-path teacher 的五個 binary／payoff 模型可以沿用舊 FIT。
+
+Replay 由 `core/strategy_compare_registry.py` 的既有 arm 宣告唯一持有：33 個現行 arm 與 C171／C184 兩個現行 Oracle witness 各升一版，共 35 個。原 v1 → v2；C125／C126 v3 → v4；C186 v4 → v5。歷史 C101 維持既有版本，未把歷史結果重新標為現行。No-DL 控制也依賴交易生命週期，不能因無模型而略過 Replay 失效；Oracle 的執行來源閉包與正式證書仍須由原 owner 重驗。
+
+**Oracle 計算失效範圍：** `services/research/oracle_result_contract.py` 的 Replay、feature-universe 各 v1→v2；Min trade-path NetR／NetPnL、Full/P17 NetPnL 各 v1→v2，TrueDaily Min NetPnL v2→v3。`core/daily_trade_path_capabilities.py` 的 Daily Min/P21 NetPnL v1→v2、Daily Full/P20 NetPnL v3→v4。前綴樣本與跨參數生效日的獨立數值反例支持這八項 correctness revision；五種價格 Target 公式維持原版本。這些是既有 Oracle implementation components，不是新的 Target／SC／MR／報表身分。受影響的舊 Oracle truth／Replay 及舊 market receipt 不得以舊證書冒充現行；原始工件及事故證據完整保留。E13 合成雙入口逐日等價屬工程驗收，不代表本輪已重跑全市場或完成正式四 Seed 結果；原正式 owner 仍須核對新來源證據與本輪完整 formal PASS 才發布建置證書。
+
+Summary 僅投影 canonical owner 驗證的完整模型／個別 arm×seed observation；完整但品質 Gate FAIL 可顯示，只有版本號相同、缺 source proof 或舊參數／規則／DL runtime 身分不一致則不得顯示為現行結果。保留既有合法 archived-result 與實際 consumed-score projection 重用，不要求整份 suite roster 相同。
+
+Q01（當日行情存在性與盤前資格）維持 `CONTRACT_UNRESOLVED`。現有 reduced 價格檔已確認存在前一 session 有資料、下一 session 缺列的片段，但缺公告時間／盤前資格及資料 vintage 證據，不能據此判定停牌或漏資料，也不能自行移除既有 quote-adjacency 契約。此項尚未形成候選語意變更或市場績效驗收。
+
 ### 2026-11-29 T40 Breakout-to-Breakout pair supervision（MR-13DU／C215／C216；前置 Audit 更正後撤回）
 
 **目前狀態：`BLOCKED_PIT_AUDIT / INITIAL_GO_RETRACTED / IMPLEMENTATION_WITHDRAWN / ROLLING_ABORTED / NO_VALID_MARKET_RESULT / STRATEGY_NOT_RUN / FOUR_SEED_NOT_RUN / HISTORICAL_ID_RESERVED / NO_TRADING`。** 初步 Audit 只證明候選訊號與 cohort 自身成熟，漏查百分位來源；補核發現六折 inner-train percentile pool 各有 `[84,49,58,22,48,25]` 筆在 validation start 仍未成熟的同日標籤。合法 train gains 與 candidate pair 正規化權重因此有實際差異，前置 GO 撤回。發現後立即停止 Rolling（02:23:43，台灣時間），只發布 1/6 Fold；沒有完整模型 SOP、新策略績效或 Contrast。DU 專屬 profile／spec／source／arms／Summary／contrasts、pair-membership composition／adapter 及專用測試全數實際移除；共用既有 pair-partition primitive 保留，Training Model 恢復 CJ。原 CJ 及 DT 歷史數據／模型不更改，不能把此問題當作新假說的負績效結果，也不聲稱 outer OOS labels 被用於 FIT。中止工件保留；已在中間工程 commit 使用的 MR-13DU／C215／C216 永久保留，不回收。證據：同目錄 `percentile_maturity_proof.json`、`interrupted_rolling_evidence.json` 及更正後 `result.md`。以下是當時已授權但因前置檢查不完整而錯誤啟動的設計，僅作歷史定義。

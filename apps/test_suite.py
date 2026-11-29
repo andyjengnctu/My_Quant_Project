@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+import logging
 import os
 import sys
 import time
@@ -156,14 +157,14 @@ class ConsoleProgress:
                 return None
             return handle
         except Exception as exc:
-            _ = exc
+            logging.getLogger(__name__).debug("Optional console capability unavailable: %s", exc, exc_info=True)
             return None
 
     def _get_console_width(self) -> int:
         try:
             return max(int(os.get_terminal_size(sys.stdout.fileno()).columns), 40)
         except Exception as exc:
-            _ = exc
+            logging.getLogger(__name__).debug("Optional console capability unavailable: %s", exc, exc_info=True)
             return 120
 
     def _refresh_console_metrics(self) -> None:
@@ -178,7 +179,7 @@ class ConsoleProgress:
                 return None
             return info
         except Exception as exc:
-            _ = exc
+            logging.getLogger(__name__).debug("Optional console capability unavailable: %s", exc, exc_info=True)
             return None
 
     def _get_cursor_row(self) -> int | None:
@@ -217,7 +218,7 @@ class ConsoleProgress:
                 return False
             return True
         except Exception as exc:
-            _ = exc
+            logging.getLogger(__name__).debug("Optional console capability unavailable: %s", exc, exc_info=True)
             return False
 
     def _move_cursor(self, x: int, y: int) -> bool:
@@ -227,7 +228,7 @@ class ConsoleProgress:
             coord = _COORD(int(x), int(y))
             return bool(ctypes.windll.kernel32.SetConsoleCursorPosition(self.win32_handle, coord))
         except Exception as exc:
-            _ = exc
+            logging.getLogger(__name__).debug("Optional console capability unavailable: %s", exc, exc_info=True)
             return False
 
     def _fit_console_line(self, text: str) -> str:
@@ -254,7 +255,7 @@ class ConsoleProgress:
                 return False
             return True
         except Exception as exc:
-            _ = exc
+            logging.getLogger(__name__).debug("Optional console capability unavailable: %s", exc, exc_info=True)
             return False
 
     def _format_label(self, state: Dict[str, Any]) -> str:

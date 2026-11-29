@@ -145,13 +145,14 @@ def validate_research_fit_lifecycle_architecture_case(_base_params):
     )
     from .check_result_utils import run_unittest_capability_cases
     from .test_forward_publication import ForwardAdmissionTests, ForwardPublicationTests
+    from .test_research_identity_reference import ResearchIdentityReferenceTests
     from .synthetic_scientific_contract_version_cases import (
         ScientificVersionCases, SummaryRobustnessEvidenceCases,
     )
     fit_checks, fit_details = run_unittest_capability_cases(
         case_id, "meta_architecture_contract", (
             RealizedTargetFitIdentityCases, ForwardAdmissionTests, ForwardPublicationTests,
-            ScientificVersionCases, SummaryRobustnessEvidenceCases,
+            ScientificVersionCases, SummaryRobustnessEvidenceCases, ResearchIdentityReferenceTests,
         ),
     )
     results.extend(fit_checks)
@@ -4700,6 +4701,7 @@ def validate_research_model_readiness_architecture_case(_base_params):
             "filter_id": integrity_settings.filter_id,
             "dataset": "full",
             "dataset_storage_schema_version": dataset_owner.DATASET_STORAGE_SCHEMA_VERSION,
+            "dataset_ingestion_contract_version": dataset_owner.DATASET_INGESTION_CONTRACT_VERSION,
             "dataset_storage_format": dataset_owner.DATASET_STORAGE_FORMAT,
             "source_selection": {"requested_max_tickers": 0},
             "feature_cache_policy": DEFAULT_LABEL_POLICY.feature_cache_manifest_payload(),

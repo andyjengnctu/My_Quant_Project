@@ -1600,12 +1600,27 @@ def _training_source_groups(
 def _contract_stochastic_arms(
     contract: dict[str, Any], settings,
 ) -> tuple[StrategyComparisonArm, ...]:
-    arm_ids = [str(dict(item or {}).get("arm_id") or "").strip() for item in contract.get("stochastic_arms") or ()]
     arms: list[StrategyComparisonArm] = []
-    for arm_id in arm_ids:
+    for item in contract.get("stochastic_arms") or ():
+        raw = dict(item or {})
+        arm_id = str(raw.get("arm_id") or "").strip()
+        if not arm_id or any(arm.arm_id == arm_id for arm in arms):
+            raise ValueError("robustness contract stochastic arm identity is empty/duplicated")
         arm = settings.arms.get(arm_id)
         if arm is None:
-            raise ValueError(f"robustness contract引用不存在的stochastic arm: {arm_id}")
+            # Historical evidence is validated under its own published roster.
+            # Retiring an unrelated arm must not erase other completed units.
+            # This object only describes retained evidence; current reuse is
+            # separately authorized by robustness_arm_contract_matches_current.
+            arm = StrategyComparisonArm(
+                arm_id=arm_id, enabled=False, name=arm_id, description="Retained observation",
+                param_source=str(raw["param_source"]), param_policy=raw.get("param_policy"),
+                rule_policy=str(raw["rule_policy"]), dl_enabled=bool(raw.get("dl_id")),
+                dl_id=raw.get("dl_id"), dl_runtime_mode=raw.get("dl_runtime_mode"),
+                dl_runtime_options=raw.get("dl_runtime_options"),
+                replay_contract_version=int(raw.get("replay_contract_version", 1)),
+                entry_strategy=str(raw.get("entry_strategy") or "Breakout"),
+            )
         arms.append(arm)
     return tuple(arms)
 
@@ -2307,9 +2322,9 @@ def _render_robustness_execution_plan(
     }
 
 
-def _dataset_identity_snapshot(dataset: str) -> dict[str, Any]:
+def _dataset_identity_snapshot(dataset: str, *, project_root: Path | None = None) -> dict[str, Any]:
     try:
-        return build_source_data_inventory(PROJECT_ROOT, dataset)
+        return build_source_data_inventory(PROJECT_ROOT if project_root is None else project_root, dataset)
     except (FileNotFoundError, RuntimeError, ValueError) as exc:
         return {
             "status": "SOURCE_DATA_UNAVAILABLE",
@@ -2388,6 +2403,91 @@ def _continuous_training_defaults_snapshot() -> dict[str, Any]:
     }
 
 
+def _robustness_source_contract(settings, dl_id: str) -> dict[str, Any]:
+    source = settings.dl_sources[str(dl_id)]
+    return {
+        "dl_id": source.dl_id,
+        "filter_id": source.filter_id,
+        "model_architecture": source.model_architecture,
+        "experiment_profile": source.experiment_profile,
+        "threshold": source.threshold,
+        "score_source": source.score_source,
+        "experiment_profile_manifest": get_breakout_quality_experiment_profile(
+            source.experiment_profile
+        ).as_manifest_payload(),
+        "point_in_time_training_policy": (
+            _point_in_time_training_policy_snapshot(
+                experiment_profile=source.experiment_profile,
+                fold_months=_source_point_in_time_fold_months(settings=settings, dl_id=str(dl_id)),
+                fold_anchor_date=_source_point_in_time_fold_anchor_date(settings=settings, dl_id=str(dl_id)),
+                single_score_block=_source_point_in_time_single_score_block(settings=settings, dl_id=str(dl_id)),
+                score_start_date=_source_point_in_time_score_start_date(settings=settings, dl_id=str(dl_id)),
+                score_end_date=_source_point_in_time_score_end_date(settings=settings, dl_id=str(dl_id)),
+            ) if str(source.score_source) == "selection_point_in_time" else None
+        ),
+    }
+
+
+def _robustness_benchmark_arm_contract(settings, robustness, arm: StrategyComparisonArm) -> dict[str, Any]:
+    """The published Robustness schema, shared by its writer and read-only users."""
+    payload = {
+        "arm_id": arm.arm_id,
+        "param_source": arm.param_source,
+        "param_policy": resolve_strategy_comparison_arm_param_policy(settings, arm),
+        "rule_policy": arm.rule_policy,
+        "seed_pairing": _robustness_arm_seed_pairing_semantics(
+            settings=settings, robustness=robustness, arm=arm
+        ),
+        "strategy_seed_sensitive": arm.arm_id in set(robustness.benchmark_strategy_arm_ids),
+        "model_seed_sensitive": arm.arm_id in set(robustness.model_seed_sensitive_arm_ids),
+    }
+    for key in ("entry_strategy", "replay_contract_version"):
+        if key in arm.as_dict():
+            payload[key] = arm.as_dict()[key]
+    if arm.dl_enabled and arm.dl_id:
+        payload.update({
+            "dl_id": arm.dl_id, "dl_runtime_mode": arm.dl_runtime_mode,
+            "dl_runtime_options": dict(arm.dl_runtime_options or {}),
+            "runtime_dl_sources": [
+                _robustness_source_contract(settings, dl_id)
+                for dl_id in resolve_arm_runtime_dl_source_ids(settings, arm)
+            ],
+        })
+    return payload
+
+
+def robustness_arm_contract_matches_current(*, settings, robustness, arm_id: str, pinned: dict[str, Any]) -> bool:
+    """Parse the Robustness envelope before comparing its scientific inputs.
+
+    Robustness publishes effective param_policy and infers DL enablement from
+    dl_id. It is not the ordinary StrategyComparisonArm serialization.
+    """
+    from services.research.strategy_compare_reuse import replay_arm_contract_matches
+
+    arm = settings.arms.get(arm_id)
+    if arm is None or not isinstance(pinned, dict):
+        return False
+    expected = _robustness_benchmark_arm_contract(settings, robustness, arm)
+    if not replay_arm_contract_matches(
+        dict(expected, dl_enabled=bool(expected.get("dl_id"))),
+        dict(pinned, dl_enabled=bool(pinned.get("dl_id"))),
+    ):
+        return False
+    fields = ("arm_id", "seed_pairing", "strategy_seed_sensitive", "model_seed_sensitive")
+    if any(pinned.get(key) != expected.get(key) for key in fields):
+        return False
+    published_sources = pinned.get("runtime_dl_sources") or []
+    expected_sources = expected.get("runtime_dl_sources") or []
+    if (not isinstance(published_sources, list)
+            or any(not isinstance(source, dict) for source in published_sources)):
+        return False
+    published_by_id = {str(source.get("dl_id") or ""): source for source in published_sources}
+    return bool(
+        len(published_by_id) == len(published_sources)
+        and published_by_id == {str(source["dl_id"]): source for source in expected_sources}
+    )
+
+
 def build_multi_seed_robustness_contract(
     *,
     robustness_id: str | None = None,
@@ -2453,66 +2553,6 @@ def build_multi_seed_robustness_contract(
         }
         for key, spec in reference_baselines.items()
     }
-    def source_contract(dl_id: str) -> dict[str, Any]:
-        source = settings.dl_sources[str(dl_id)]
-        return {
-            "dl_id": source.dl_id,
-            "filter_id": source.filter_id,
-            "model_architecture": source.model_architecture,
-            "experiment_profile": source.experiment_profile,
-            "threshold": source.threshold,
-            "score_source": source.score_source,
-            "experiment_profile_manifest": get_breakout_quality_experiment_profile(
-                source.experiment_profile
-            ).as_manifest_payload(),
-            "point_in_time_training_policy": (
-                _point_in_time_training_policy_snapshot(
-                    experiment_profile=source.experiment_profile,
-                    fold_months=_source_point_in_time_fold_months(
-                        settings=settings, dl_id=str(dl_id)
-                    ),
-                    fold_anchor_date=_source_point_in_time_fold_anchor_date(
-                        settings=settings, dl_id=str(dl_id)
-                    ),
-                    single_score_block=_source_point_in_time_single_score_block(
-                        settings=settings, dl_id=str(dl_id)
-                    ),
-                    score_start_date=_source_point_in_time_score_start_date(
-                        settings=settings, dl_id=str(dl_id)
-                    ),
-                    score_end_date=_source_point_in_time_score_end_date(
-                        settings=settings, dl_id=str(dl_id)
-                    ),
-                )
-                if str(source.score_source) == "selection_point_in_time"
-                else None
-            ),
-        }
-
-    def benchmark_arm_contract(arm: StrategyComparisonArm) -> dict[str, Any]:
-        payload = {
-            "arm_id": arm.arm_id,
-            "param_source": arm.param_source,
-            "param_policy": resolve_strategy_comparison_arm_param_policy(settings, arm),
-            "rule_policy": arm.rule_policy,
-            "seed_pairing": _robustness_arm_seed_pairing_semantics(
-                settings=settings, robustness=robustness, arm=arm
-            ),
-            "strategy_seed_sensitive": arm.arm_id in set(robustness.benchmark_strategy_arm_ids),
-            "model_seed_sensitive": arm.arm_id in set(robustness.model_seed_sensitive_arm_ids),
-        }
-        for key in ("entry_strategy", "replay_contract_version"):
-            if key in arm.as_dict():
-                payload[key] = arm.as_dict()[key]
-        if arm.dl_enabled and arm.dl_id:
-            payload.update({
-                "dl_id": arm.dl_id,
-                "dl_runtime_mode": arm.dl_runtime_mode,
-                "dl_runtime_options": dict(arm.dl_runtime_options or {}),
-                "runtime_dl_sources": [source_contract(dl_id) for dl_id in resolve_arm_runtime_dl_source_ids(settings, arm)],
-            })
-        return payload
-
     scientific = {
         "scientific_contract_version": ROBUSTNESS_SCIENTIFIC_CONTRACT_VERSION,
         "robustness_id": robustness.robustness_id,
@@ -2554,7 +2594,7 @@ def build_multi_seed_robustness_contract(
             for arm in fixed
         ],
         "stochastic_arms": [
-            benchmark_arm_contract(arm) for arm in stochastic
+            _robustness_benchmark_arm_contract(settings, robustness, arm) for arm in stochastic
         ],
     }
     model_artifact_identity = _model_artifact_identity_payload(scientific)
@@ -4126,6 +4166,106 @@ def _validate_completed_run(
     """
     result = inspect_completed_robustness_run(run_root, expected_contract=expected_contract)
     return result.value if result.ready else None
+
+
+def load_verified_robustness_arm_observations(
+    run_root: Path, *, settings, robustness, project_root: Path | None = None,
+) -> dict[str, Any] | None:
+    """Read current arm×seed observations from an authenticated historical run.
+
+    Whole-run integrity is checked against its own published inventory. Current
+    applicability is then checked per arm, so an unrelated retired/added arm
+    cannot invalidate a completed observation. Retained observations do not
+    require transient training checkpoints or replay work directories.
+    """
+    inspected = inspect_completed_robustness_run(run_root)
+    if not inspected.ready:
+        return None
+    evidence = inspected.value
+    if evidence["summary"].get("status") != "RESULT_AVAILABLE":
+        return None
+    contract = dict(evidence["contract"])
+    root = PROJECT_ROOT if project_root is None else Path(project_root)
+    if (contract.get("profile_id") != settings.profile_id
+            or contract.get("benchmark_id") != robustness.benchmark_id
+            or tuple(contract.get("resolved_seeds") or ()) != tuple(robustness.resolved_seeds)
+            or contract.get("seed_count") != len(robustness.resolved_seeds)):
+        return None
+    current_core = {
+        "dataset": settings.dataset,
+        "dataset_identity": _dataset_identity_snapshot(settings.dataset, project_root=root),
+        "max_positions": int(settings.max_positions),
+        "rotation": settings.rotation,
+        "strategy_trials_per_fold": robustness.strategy_trials_per_fold,
+    }
+    if any(contract.get(key) != value for key, value in current_core.items()):
+        return None
+    period = dict(contract.get("comparison_period") or {})
+    if any(expected is not None and period.get(key) != expected
+           for key, expected in (("start", settings.start_date), ("end", settings.end_date))):
+        return None
+    frame = evidence["seed_frame"]
+    result = {}
+    for raw in contract.get("stochastic_arms") or ():
+        pinned = dict(raw or {})
+        arm_id = str(pinned.get("arm_id") or "")
+        if not robustness_arm_contract_matches_current(
+            settings=settings, robustness=robustness, arm_id=arm_id, pinned=pinned,
+        ):
+            continue
+        if (bool(pinned.get("model_seed_sensitive"))
+                and contract.get("training_defaults") != _continuous_training_defaults_snapshot()):
+            continue
+        arm = settings.arms[arm_id]
+        expected_contract = {
+            **contract, **current_core,
+            "scientific_contract_version": ROBUSTNESS_SCIENTIFIC_CONTRACT_VERSION,
+            "stochastic_arms": [_robustness_benchmark_arm_contract(settings, robustness, arm)],
+            "benchmark_parameter_artifact_identities": {},
+        }
+        units_current = True
+        for seed in robustness.resolved_seeds:
+            key = f"{arm_id}:seed={int(seed)}"
+            published_parameter = dict(dict(contract.get("benchmark_parameter_artifact_identities") or {}).get(key) or {})
+            binding = _benchmark_param_binding(
+                settings=settings, robustness=robustness, arm=arm, seed=int(seed), project_root=root,
+            )
+            expected_parameter = {
+                "identity_schema": STRATEGY_PARAM_SCIENTIFIC_IDENTITY_SCHEMA,
+                "family": str(binding["family"]), "evaluation_mode": str(binding["evaluation_mode"]),
+                "param_policy": str(binding["param_policy"]), "sha256": published_parameter.get("sha256"),
+            }
+            if Path(binding["path"]).is_file():
+                state = _inspect_benchmark_strategy_parameter_binding(
+                    settings=settings, robustness=robustness, binding=binding, seed=int(seed),
+                    comparison_start=period.get("start"), comparison_end=period.get("end"), project_root=root,
+                )
+                if state is None or str(state.get("action") or "") not in {"REUSE", "REPAIR"}:
+                    units_current = False
+                    break
+                expected_parameter["sha256"] = compute_strategy_param_scientific_sha256(Path(binding["path"]))
+            expected_contract["benchmark_parameter_artifact_identities"][key] = expected_parameter
+            actual_unit = _strategy_only_unit_scientific_signature_from_contract(
+                contract=contract, arm_id=arm_id, seed=int(seed),
+            )
+            expected_unit = _strategy_only_unit_scientific_signature_from_contract(
+                contract=expected_contract, arm_id=arm_id, seed=int(seed),
+            )
+            if actual_unit is None or actual_unit != expected_unit:
+                units_current = False
+                break
+        if not units_current:
+            continue
+        group = frame[frame["arm_id"].astype(str) == arm_id]
+        values = pd.to_numeric(group["return_over_max_drawdown"], errors="coerce")
+        if len(values) != len(robustness.resolved_seeds) or not np.isfinite(values).all():
+            continue
+        result[arm_id] = {
+            "mean": float(values.mean()), "n": len(values),
+            "seeds": tuple(int(seed) for seed in robustness.resolved_seeds),
+            "benchmark_id": str(robustness.benchmark_id),
+        }
+    return {"observations": result, "summary": evidence["summary"], "contract": contract}
 
 
 def _publish_completed_integrity_backfill(run_root: Path, completed: dict[str, Any]) -> None:

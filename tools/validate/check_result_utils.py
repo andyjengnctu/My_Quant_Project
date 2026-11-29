@@ -136,22 +136,52 @@ def run_unittest_capability_cases(case_id, module_name, test_classes):
     import unittest
 
     results, summary, _check, check_true = bind_synthetic_case(case_id, module_name)
-    completed = 0
+    class CapabilityResult(unittest.TestResult):
+        def __init__(self):
+            super().__init__()
+            self.started_tests = []
+
+        def startTest(self, test):
+            self.started_tests.append(test)
+            super().startTest(test)
+
+    # TestSuite owns module/class fixtures, their cleanups, and fixture errors.
+    # Calling each TestCase.run() directly silently omits that lifecycle.
+    suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
+                               for cls in test_classes)
+    result = CapabilityResult()
+    result.startTestRun()
+    try:
+        suite.run(result)
+    finally:
+        result.stopTestRun()
+
+    outcomes = {test: {"problems": [], "skips": []} for test in result.started_tests}
+
+    def record(test, kind, detail):
+        # Subtest outcomes belong to the enclosing test. Fixture _ErrorHolder
+        # outcomes have no startTest event, but must still become explicit rows.
+        owner = getattr(test, "test_case", test)
+        outcomes.setdefault(owner, {"problems": [], "skips": []})[kind].append(str(detail))
+
+    for test, detail in [*result.failures, *result.errors]:
+        record(test, "problems", detail)
+    for test in result.unexpectedSuccesses:
+        record(test, "problems", "unexpected success")
+    for test, reason in result.skipped:
+        record(test, "skips", reason)
+
     failures = {}
-    for test_class in test_classes:
-        for method_name in unittest.defaultTestLoader.getTestCaseNames(test_class):
-            result = unittest.TestResult()
-            test_class(method_name).run(result)
-            metric = f"{test_class.__name__}.{method_name}"
-            problems = [*result.failures, *result.errors, *result.unexpectedSuccesses]
-            if result.skipped:
-                add_skip_result(results, module_name, case_id, metric, str(result.skipped[0][1]))
-            else:
-                check_true(metric, not problems)
-            if problems:
-                first = problems[0]
-                failures[metric] = (str(first[1]) if isinstance(first, tuple) else str(first))[-1000:]
-            completed += result.testsRun
-    summary["test_count"] = completed
+    for test, outcome in outcomes.items():
+        metric = (f"{type(test).__name__}.{test._testMethodName}"
+                  if isinstance(test, unittest.TestCase) else test.id())
+        if outcome["problems"]:
+            failures[metric] = "\n".join(outcome["problems"])[-1000:]
+            check_true(metric, False, note=failures[metric])
+        elif outcome["skips"]:
+            add_skip_result(results, module_name, case_id, metric, "; ".join(outcome["skips"]))
+        else:
+            check_true(metric, True)
+    summary["test_count"] = result.testsRun
     summary["failures"] = failures
     return results, summary

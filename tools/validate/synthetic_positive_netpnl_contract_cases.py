@@ -967,11 +967,11 @@ class IndependentPositiveClassifierCases(TestCase):
                     '--epochs','1','--batch-size','64','--evaluation-batch-size','64','--device','cpu',
                     '--no-mixed-precision','--train-prefetch-batches','0'])
                 args.train_prefetch_workers=0
-                selected=trainer.select_epoch(torch,features,context,groups,raw,percentiles,
+                selected=trainer.select_epoch(torch,features,context,groups,raw,
                     np.arange(12),np.arange(12,18),args=args,plan=plan,evaluate_train_metrics=False,
-                    information_cutoff='2020-01-08')
-                model,_=trainer.fit_final(torch,features,context,raw,percentiles,groups,
-                    np.arange(18),epochs=selected['best_epoch'],args=args,plan=plan,epoch_selection=selected)
+                    information_cutoff='2020-01-08', inner_cutoff='2020-01-06', fit_cutoff='2020-01-08')
+                model,_=trainer.fit_final(torch,features,context,raw,groups,
+                    np.arange(18),epochs=selected['best_epoch'],args=args,plan=plan,epoch_selection=selected, fit_cutoff='2020-01-08')
                 bundle=SimpleNamespace(profile=recipe,model_spec=get_model_spec('inception_time_v1'),
                     feature_bank=features,group_context=context,group_table=groups,
                     target_manifest={},raw_target=raw)

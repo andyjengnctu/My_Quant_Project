@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import gc
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -24,6 +25,154 @@ class _IsolatedSourceCacheTest(unittest.TestCase):
 
 
 class SourceInspectionContractTests(_IsolatedSourceCacheTest):
+    def test_cache_identity_follows_bytes_even_when_metadata_is_restored(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "probe.py"
+            path.write_text("VALUE = 1\ndef before(): return 1\n", newline="\n")
+            original_stat = path.stat()
+            first = index.read_source_ast(path)
+            self.assertEqual(index.read_source_definitions(path)[0].name, "before")
+            # Same-length in-place edit with restored metadata is still new source.
+            changed = "VALUE = 2\ndef after_(): return 2\n"
+            self.assertEqual(len(changed.encode()), original_stat.st_size)
+            path.write_text(changed, newline="\n")
+            os.utime(path, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+            second = index.read_source_ast(path)
+            self.assertIsNot(second, first)
+            self.assertEqual(second.body[0].value.value, 2)
+            self.assertEqual(index.read_source_text(path), changed)
+            self.assertEqual(index.read_source_definitions(path)[0].name, "after_")
+            # Replacement and deletion/recreation do not preserve a stale tree.
+            replacement = Path(temp) / "replacement.py"
+            replacement.write_text("VALUE = 3\ndef third_(): return 3\n", newline="\n")
+            os.utime(replacement, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+            replacement.replace(path)
+            third = index.read_source_ast(path)
+            self.assertEqual(third.body[0].value.value, 3)
+            path.unlink()
+            for reader in (index.read_source_text, index.read_source_ast, index.read_source_definitions):
+                with self.assertRaises(FileNotFoundError):
+                    reader(path)
+            path.write_text(changed, newline="\n")
+            os.utime(path, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+            self.assertEqual(index.read_source_ast(path).body[0].value.value, 2)
+            stable = index.read_source_ast(path)
+            os.utime(path, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns + 1))
+            self.assertIs(index.read_source_ast(path), stable)
+
+    def test_source_snapshot_is_single_read_and_encoding_part_of_identity(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "probe.py"
+            path.write_bytes(b"VALUE = '\xc3\xa9'\r\n")
+            self.assertEqual(index.read_source_ast(path).body[0].value.value, "é")
+            self.assertEqual(index.read_source_ast(path, encoding="latin-1").body[0].value.value, "Ã©")
+            self.assertEqual(index.read_source_text(path), "VALUE = 'é'\n")
+            original_read = Path.read_bytes
+            def mutate_after_snapshot(target):
+                snapshot = original_read(target)
+                target.write_bytes(b"VALUE = 9\n")
+                return snapshot
+            with patch.object(Path, "read_bytes", mutate_after_snapshot):
+                self.assertEqual(index.read_source_ast(path).body[0].value.value, "é")
+            self.assertEqual(index.read_source_ast(path).body[0].value.value, 9)
+
+    def test_exception_guards_share_inventory_and_reject_discarded_errors(self):
+        from tools.validate.exception_traceability import scan_exception_handlers
+        from tools.validate.meta_contracts import _load_project_module_index
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for directory in ("apps", "config", "core", "filters", "services", "strategies", "tools"):
+                path = root / directory / "probe.py"
+                path.parent.mkdir()
+                path.write_text("try:\n    work()\nexcept Exception as exc:\n    _ = exc\n")
+            errors, failures, scanned = scan_exception_handlers(
+                project_root=root, accepted_names={"Exception", "BaseException"},
+            )
+            self.assertEqual(errors, [])
+            self.assertEqual(len(scanned), len(_load_project_module_index(root)))
+            self.assertEqual(len(failures), 7)
+            self.assertTrue(any(item.startswith("filters/") for item in failures))
+            self.assertTrue(any(item.startswith("services/") for item in failures))
+            path = root / "services/probe.py"
+            path.write_text("try:\n    work()\nexcept BaseException:\n    pass\n")
+            _errors, failures, _paths = scan_exception_handlers(project_root=root, paths=[path], pass_only=True)
+            self.assertEqual(len(failures), 1)
+            path.write_text("try:\n    import optional\nexcept ImportError:\n    pass\n")
+            self.assertEqual(scan_exception_handlers(project_root=root, paths=[path], pass_only=True)[1], [])
+
+    def test_exception_trace_requires_observable_sink_and_follows_helpers(self):
+        from tools.validate.exception_traceability import scan_exception_handlers
+        cases = {
+            "discard": ("_ = exc", False),
+            "format_only": ("str(exc)", False),
+            "unused_local": ("message = str(exc)", False),
+            "unused_formatter": ("format_error(exc)", False),
+            "reraise": ("raise", True),
+            "logging": ("logger.warning('%s', exc)", True),
+            "record": ("result['error'] = str(exc)", True),
+            "returned": ("return {'error': str(exc)}", True),
+            "helper": ("emit_error(exc)", True),
+            "queue": ("error = exc\n    queue.put(error)", True),
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "probe.py"
+            prefix = ("def format_error(exc):\n    return str(exc)\n"
+                      "def emit_error(exc):\n    logger.debug('%s', exc)\n"
+                      "def worker():\n    try:\n        work()\n    except Exception as exc:\n")
+            for name, (body, expected) in cases.items():
+                with self.subTest(name=name):
+                    path.write_text(prefix + "        " + body.replace("\n", "\n    ") + "\n")
+                    errors, failures, _paths = scan_exception_handlers(
+                        project_root=root, paths=[path], accepted_names={"Exception"},
+                    )
+                    self.assertEqual(errors, [])
+                    self.assertEqual(not failures, expected)
+
+    def test_optional_probes_and_cleanup_failures_have_log_receipts(self):
+        from apps.test_suite import ConsoleProgress
+        from services.optimizer.outer_rolling_performance import _mark_resource_probe_fallback
+        from services.optimizer.outer_rolling_parallel_runner import _cancel_parallel_fold_executor_after_failure
+        progress = object.__new__(ConsoleProgress)
+        with self.assertLogs("apps.test_suite", level="DEBUG") as receipt, \
+             patch("apps.test_suite.os.get_terminal_size", side_effect=OSError("no terminal")):
+            self.assertEqual(progress._get_console_width(), 120)
+        self.assertIn("no terminal", "\n".join(receipt.output))
+        with self.assertLogs("services.optimizer.outer_rolling_performance", level="DEBUG") as receipt:
+            _mark_resource_probe_fallback(RuntimeError("probe unavailable"))
+        self.assertIn("probe unavailable", "\n".join(receipt.output))
+        future = SimpleNamespace(cancel=lambda: (_ for _ in ()).throw(OSError("cancel blocked")))
+        with self.assertLogs("services.optimizer.outer_rolling_parallel_runner", level="WARNING") as receipt:
+            _cancel_parallel_fold_executor_after_failure(SimpleNamespace(), [future])
+        self.assertIn("cancel blocked", "\n".join(receipt.output))
+
+    def test_local_error_containers_must_escape_to_an_observer(self):
+        from tools.validate.exception_traceability import scan_exception_handlers
+        cases = (
+            ("errors.append(str(exc))", "return None", False),
+            ("details['error'] = str(exc)", "return None", False),
+            ("errors.append(str(exc))", "return errors", True),
+            ("details['error'] = str(exc)", "logger.error('%s', details)", True),
+            ("sink.append(str(exc))", "return None", False),
+            ("sink.append(str(exc))", "return errors", True),
+            ("errors.append(str(exc))", "errors.clear()\n    return errors", False),
+            ("details['inner']['error'] = str(exc)", "return None", False),
+            ("details['inner']['error'] = str(exc)", "return details", True),
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "probe.py"
+            for handler, continuation, expected in cases:
+                with self.subTest(handler=handler, continuation=continuation):
+                    path.write_text(
+                        "def worker():\n    errors = []\n    sink = errors\n    details = {'inner': {}}\n"
+                        "    try:\n        work()\n    except Exception as exc:\n"
+                        f"        {handler}\n    {continuation}\n", encoding="utf-8")
+                    errors, failures, _ = scan_exception_handlers(
+                        project_root=root, paths=[path], accepted_names={"Exception"})
+                    self.assertEqual(errors, [])
+                    self.assertEqual(not failures, expected)
+
     def test_import_ownership_accepts_equivalent_syntax_but_rejects_shadow_sources(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "consumer.py"

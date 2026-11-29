@@ -283,7 +283,8 @@ def compute_counterfactual_trade40_batch(
     def active_signal_cache_for_date(day: pd.Timestamp):
         # P16 Base-Finalist-Best has exactly one member. Both supported rolling
         # payload kinds therefore use Portfolio's ordinary identity path:
-        # origin params own order/position rules, current params own signals.
+        # origin params own order/position rules and management indicators;
+        # current params own only new-setup discovery/supersession.
         active_period = active_period_for_date(day)
         if active_period is None:
             # A gap during continuation/holding is missing source truth, never
@@ -350,6 +351,8 @@ def compute_counterfactual_trade40_batch(
                 security_profile=frame.attrs.get("security_profile"),
                 signal_date=date_values[information_pos],
             )
+            if pending is not None:
+                pending['_params_signature'] = active_period.params_signature
         if information_pos in requested and pending is not None:
             decisions[information_pos] = deepcopy(
                 pending, memo={id(pending["_params_obj"]): pending["_params_obj"]},
@@ -357,6 +360,7 @@ def compute_counterfactual_trade40_batch(
         if pending is None or trade_day > last_research_session:
             continue
         origin_params = pending["_params_obj"]
+        origin_cache = signal_caches[pending['_params_signature']]
         sizing_capital = resolve_single_backtest_sizing_capital(
             origin_params, origin_params.initial_capital,
         )
@@ -367,8 +371,8 @@ def compute_counterfactual_trade40_batch(
             t_volume=volume_values[executable_pos],
             y_close=close_values[information_pos],
             y_high=high_values[information_pos],
-            y_atr=cache[0][information_pos],
-            y_ind_sell=cache[2][information_pos],
+            y_atr=origin_cache[0][information_pos],
+            y_ind_sell=origin_cache[2][information_pos],
             sizing_capital=sizing_capital, current_date=trade_day,
             params=origin_params, copy_shadow_position=False,
         ):
@@ -422,7 +426,7 @@ def compute_counterfactual_trade40_batch(
         observation = simulate_realized_trade_path_label(
             frame, ticker=ticker, signal_pos=origin_pos, params=params,
             teacher_effective_date=str(origin_day.date()),
-            precomputed_signals=active_signal_cache_for_date(date_values[position + 1]),
+            precomputed_signals=signal_caches[state['_params_signature']],
             horizon_end_date=expiry, decision_pos=int(position),
             starting_signal_state=state,
             active_signal_cache_resolver=active_signal_cache_for_date,

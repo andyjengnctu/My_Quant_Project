@@ -36,6 +36,7 @@ from filters.breakout_quality.csv_io import read_breakout_quality_csv
 from filters.breakout_quality.dataset_store import (
     DATASET_STORAGE_FORMAT,
     DATASET_STORAGE_SCHEMA_VERSION,
+    dataset_ingestion_reasons,
     IndexedFeatureBank,
     dataset_artifact_metadata_reasons,
     dataset_artifact_content_reasons,
@@ -278,6 +279,9 @@ def load_validated_dataset_bundle(
         raise ValueError("dataset storage schema 不相容；請用新版 build-dataset 重建")
     if str(summary.get("dataset_storage_format") or "") != DATASET_STORAGE_FORMAT:
         raise ValueError("dataset storage format 不相容；請用新版 build-dataset 重建")
+    ingestion_reasons = dataset_ingestion_reasons(summary)
+    if ingestion_reasons:
+        raise ValueError("; ".join(ingestion_reasons))
     if list(summary.get("feature_columns", [])) != list(FEATURE_COLUMNS):
         raise ValueError("dataset_summary feature_columns 與正式 contract 不一致")
     if list(summary.get("context_columns", [])) != list(CONTEXT_COLUMNS):

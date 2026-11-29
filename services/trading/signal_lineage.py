@@ -17,12 +17,11 @@ from core.breakout_reentry import BREAKOUT_REENTRY_SOURCE
 from core.file_integrity import atomic_write_json, canonical_json_sha256, load_json_strict
 from core.params_io import build_params_from_mapping
 from core.portfolio_ensemble import annotate_ensemble_candidate, sort_aggregated_ensemble_candidate_rows
-from core.serialization_utils import json_native_value
 from core.trading_state_paths import resolve_trading_state_root
 from services.scanner.stock_processor import process_raw_stock_frame_actionable_detail
 from services.trading.state_lock import serialized_trading_state_mutation
 from services.trading.strategy_param_runtime import (
-    resolve_trading_candidate_frozen_params, serialize_trading_candidate_member_params,
+    resolve_trading_candidate_frozen_params, serialize_trading_candidate_row,
 )
 
 SIGNAL_LINEAGE_SCHEMA_VERSION = 1
@@ -33,12 +32,9 @@ def resolve_trading_signal_lineage_path(project_root):
 
 
 def _persistable(row):
-    result = deepcopy(dict(row))
-    result["ensemble_member_params_by_key"] = serialize_trading_candidate_member_params(result)
+    result = dict(row)
     result.pop("signal_lineage", None)
-    result.pop("params_obj", None)
-    result.pop("_ensemble_context", None)
-    return json_native_value(result)
+    return serialize_trading_candidate_row(result)
 
 
 def _signal_key(row, strategy_id):

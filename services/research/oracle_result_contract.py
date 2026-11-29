@@ -23,14 +23,15 @@ PRICE_CALCULATION_REVISIONS = {
     "terminal_mae_gate": 1, "mfe_mae_gate": 1,
 }
 DAILY_CALCULATION_REVISIONS = {
-    "daily_trade_path_net_r": 1, "daily_trade_path_net_pnl": 1,
-    "daily_trade_path_true_net_pnl": 2, "daily_trade_path_full_net_pnl": 1,
+    # Original-policy ATR/sell management must survive teacher schedule changes.
+    "daily_trade_path_net_r": 2, "daily_trade_path_net_pnl": 2,
+    "daily_trade_path_true_net_pnl": 3, "daily_trade_path_full_net_pnl": 2,
 }
 DAILY_CALCULATION_REVISIONS.update({
     recipe: spec["calculation_revision"] for recipe, spec in DAILY_TRUTH_CAPABILITIES.items()
 })
-FEATURE_UNIVERSE_CALCULATION_REVISION = 1
-REPLAY_CALCULATION_REVISION = 1
+FEATURE_UNIVERSE_CALCULATION_REVISION = 2  # A complete input window needs no future CSV row.
+REPLAY_CALCULATION_REVISION = 2  # Origin indicators/context and policy-independent history cache.
 
 
 def oracle_component_revisions() -> dict[str, int]:

@@ -149,7 +149,6 @@ from services.breakout_quality.fitting_checkpoint_store import (
 )
 from services.breakout_quality.continuous_ranker_pipeline import (
     build_checkpoint_payload,
-    build_percentile_target,
     build_training_scope_mask,
     fit_final,
     load_continuous_ranker_data,
@@ -1716,11 +1715,9 @@ def _train_fold(
     progress_callback=None,
 ):
     fold_id = str(fold["fold_id"])
-    percentile_target = build_percentile_target(bundle, ids["final_ids"])
     epoch_selection = select_epoch(
         torch,
         bundle,
-        percentile_target,
         ids["train_ids"],
         ids["validation_ids"],
         args=args,
@@ -1730,18 +1727,20 @@ def _train_fold(
         ),
         progress_callback=progress_callback,
         information_cutoff=fold_contract["model_information_cutoff"],
+        inner_cutoff=str(pd.Timestamp(ids["validation_start"]).date()),
+        fit_cutoff=str(pd.Timestamp(fold["score_start"]).date()),
     )
     selected_epoch = int(epoch_selection["best_epoch"])
     model, final_history = fit_final(
         torch,
         bundle,
-        percentile_target,
         ids["final_ids"],
         epochs=selected_epoch,
         args=args,
         plan=plan,
         progress_callback=progress_callback,
         epoch_selection=epoch_selection,
+        fit_cutoff=str(pd.Timestamp(fold["score_start"]).date()),
     )
     scores, score_extras = _predict_primary_score_payload(
         torch, model, bundle, ids["score_ids"], args=args, plan=plan

@@ -494,24 +494,23 @@ def build_score_single_stock_profile_fields(single_stock_trade_stats):
     }
 
 
-def _evaluate_pit_stats_at_cutoff(stats_index, cutoff, params):
+def _pit_sufficient_stats_at_cutoff(stats_index, cutoff):
+    """Read policy-independent aggregates for a strict-before-date cutoff."""
     if cutoff <= 0:
-        is_candidate, expected_value, history_win_rate, history_trade_count = evaluate_history_candidate_metrics(
-            0,
-            0,
-            0.0,
-            0.0,
-            0.0,
-            params,
-        )
-        return is_candidate, expected_value, history_win_rate, history_trade_count, 0.0
+        return 0, 0, 0.0, 0.0, 0.0, 0.0
 
-    trade_count = int(stats_index['cum_trade_count'][cutoff - 1])
-    win_count = int(stats_index['cum_win_count'][cutoff - 1])
-    total_r_sum = float(stats_index['cum_total_r_sum'][cutoff - 1])
-    win_r_sum = float(stats_index['cum_win_r_sum'][cutoff - 1])
-    loss_r_sum = float(stats_index['cum_loss_r_sum'][cutoff - 1])
-    pnl_sum = float(stats_index['cum_pnl_sum'][cutoff - 1])
+    return (
+        int(stats_index['cum_trade_count'][cutoff - 1]),
+        int(stats_index['cum_win_count'][cutoff - 1]),
+        float(stats_index['cum_total_r_sum'][cutoff - 1]),
+        float(stats_index['cum_win_r_sum'][cutoff - 1]),
+        float(stats_index['cum_loss_r_sum'][cutoff - 1]),
+        float(stats_index['cum_pnl_sum'][cutoff - 1]),
+    )
+
+
+def _evaluate_pit_sufficient_stats(sufficient_stats, params):
+    trade_count, win_count, total_r_sum, win_r_sum, loss_r_sum, pnl_sum = sufficient_stats
     is_candidate, expected_value, history_win_rate, history_trade_count = evaluate_history_candidate_metrics(
         trade_count,
         win_count,
@@ -520,16 +519,24 @@ def _evaluate_pit_stats_at_cutoff(stats_index, cutoff, params):
         loss_r_sum,
         params,
     )
-    asset_growth_pct = (pnl_sum / float(params.initial_capital) * 100.0) if float(params.initial_capital) > 0 else 0.0
+    asset_growth_pct = (
+        pnl_sum / float(params.initial_capital) * 100.0
+        if trade_count > 0 and float(params.initial_capital) > 0 else 0.0
+    )
     return is_candidate, expected_value, history_win_rate, history_trade_count, asset_growth_pct
+
+
+def _evaluate_pit_stats_at_cutoff(stats_index, cutoff, params):
+    return _evaluate_pit_sufficient_stats(_pit_sufficient_stats_at_cutoff(stats_index, cutoff), params)
 
 
 def get_pit_stats_from_index(stats_index, current_date, params, *, cursor_state=None, ticker=None):
     neutral_metrics = stats_index.get(_NEUTRAL_CANDIDATE_METRICS_KEY)
     if neutral_metrics is not None:
-        # This tuple was computed once by the canonical zero-history evaluator
-        # for the exact trial params; reuse it without date/cursor/cache work.
-        return neutral_metrics
+        # Empty-history optimization skips date/index work, but policy remains a
+        # property of this call. A caller may use another Params object or update
+        # thresholds on the same one while reusing the prepared index.
+        return _evaluate_pit_stats_at_cutoff(stats_index, 0, params)
 
     exit_dates = stats_index['exit_dates']
     if cursor_state is None or ticker is None:
@@ -540,7 +547,7 @@ def get_pit_stats_from_index(stats_index, current_date, params, *, cursor_state=
     state = cursor_state.get(ticker)
     state_matches_index = (
         isinstance(state, dict)
-        and state.get('stats_index_id') == stats_index_id
+        and state.get('stats_index') is stats_index
     )
     if (
         state_matches_index
@@ -551,23 +558,24 @@ def get_pit_stats_from_index(stats_index, current_date, params, *, cursor_state=
     else:
         cutoff = bisect.bisect_left(exit_dates, current_date)
 
-    eval_cache = state.get('eval_cache') if state_matches_index else None
-    if not isinstance(eval_cache, dict):
-        eval_cache = {}
+    sufficient_stats_cache = state.get('sufficient_stats_cache') if state_matches_index else None
+    if not isinstance(sufficient_stats_cache, dict):
+        sufficient_stats_cache = {}
 
     cutoff_key = int(cutoff)
-    cached_result = eval_cache.get(cutoff_key)
-    if cached_result is None:
-        cached_result = _evaluate_pit_stats_at_cutoff(stats_index, cutoff_key, params)
-        eval_cache[cutoff_key] = cached_result
+    sufficient_stats = sufficient_stats_cache.get(cutoff_key)
+    if sufficient_stats is None:
+        sufficient_stats = _pit_sufficient_stats_at_cutoff(stats_index, cutoff_key)
+        sufficient_stats_cache[cutoff_key] = sufficient_stats
 
     cursor_state[ticker] = {
         'stats_index_id': stats_index_id,
+        'stats_index': stats_index,
         'last_date': current_date,
         'cutoff': cutoff_key,
-        'eval_cache': eval_cache,
+        'sufficient_stats_cache': sufficient_stats_cache,
     }
-    return cached_result
+    return _evaluate_pit_sufficient_stats(sufficient_stats, params)
 
 
 def is_extended_entry_type(entry_type):

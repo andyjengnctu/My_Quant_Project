@@ -22,6 +22,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from filters.breakout_quality.phase_supervision import (
+    build_phase_supervision, supervision_source_mask,
+)
 from core.breakout_quality_runtime import (
     CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR,
     CONTINUOUS_RANKER_PAIRWISE_REDUCTION_TARGET_GAP_WEIGHTED,
@@ -154,7 +157,9 @@ from filters.breakout_quality.artifacts import build_file_manifest
 from filters.breakout_quality.adaptive_horizon_safety import (
     AdaptiveHorizonSafetyTargetProvider,
 )
-from filters.breakout_quality.continuous_ranker_data import build_same_date_percentile_targets, source_data_end
+from filters.breakout_quality.continuous_ranker_data import (
+    _validate_group_consistency, build_same_date_percentile_targets, source_data_end,
+)
 from filters.breakout_quality.pairwise_confidence_ranking import (
     expected_pairwise_win_fraction, probabilistic_pairwise_loss,
 )
@@ -3884,6 +3889,12 @@ def _training_target_for_profile(
     *, fit_ids: np.ndarray | None = None,
 ) -> np.ndarray:
     recipe = get_continuous_ranker_execution_recipe(profile.name)
+    if fit_ids is not None:
+        # AI: The phase owner validates maturity. Every target adapter must also
+        # honor that explicit source, including component-derived multi-heads.
+        source = supervision_source_mask(raw_target, fit_ids)
+        raw_target = np.where(source, raw_target, np.nan).astype(np.float32)
+        percentile_target = np.where(source, percentile_target, np.nan).astype(np.float32)
     if getattr(recipe.training_policy, "categorical_decision_column", None) and fit_ids is not None:
         from filters.breakout_quality.categorical_decision import payoff_training_targets
         return payoff_training_targets(raw_target, fit_ids)
@@ -3959,10 +3970,10 @@ def _training_target_for_profile(
             pd.to_numeric(group_table[column], errors="coerce").to_numpy(dtype=np.float32)
             for column in required
         ]).astype(np.float32, copy=False)
-        if not np.array_equal(
-            np.isfinite(targets).all(axis=1),
-            np.isfinite(np.asarray(raw_target, dtype=np.float32)),
-        ):
+        valid = np.isfinite(np.asarray(raw_target, dtype=np.float32))
+        if fit_ids is not None:
+            targets[~valid] = np.nan
+        if not np.array_equal(np.isfinite(targets).all(axis=1), valid):
             raise ValueError("dual-component target-valid universe與composite raw target不一致")
         return targets
     if (
@@ -4069,7 +4080,13 @@ def _evaluate_epoch_split(
         logits = _predict_logits(
             torch, model, feature_bank, group_context, ids, **predict_common
         )
-        labels = _training_target_for_profile(profile, raw_target, percentile_target, group_table)
+        labels = _training_target_for_profile(
+            profile, raw_target, percentile_target, group_table, fit_ids=ids
+        )
+        if getattr(policy, "categorical_decision_column", None):
+            # Payoff training carries [class, weight]; proper categorical
+            # diagnostics still consume only the original class definition.
+            labels = labels[:, 0]
         details["joint_quadrant_metrics"] = joint_probabilistic_metrics(
             logits, labels[ids], class_count=int(policy.categorical_class_count),
             positive_class=int(policy.categorical_primary_class),
@@ -4229,29 +4246,11 @@ def _evaluate_epoch_split(
     }
 
 
-def select_epoch(
-    torch,
-    feature_bank: np.ndarray,
-    group_context: np.ndarray,
-    group_table: pd.DataFrame,
-    raw_target: np.ndarray,
-    percentile_target: np.ndarray,
-    train_ids: np.ndarray,
-    validation_ids: np.ndarray,
-    *,
-    args,
-    plan,
-    evaluate_train_metrics: bool = True,
-    selection_metrics_only: bool = False,
-    progress_callback=None,
-    information_cutoff: str | None = None,
-) -> dict[str, Any]:
-    profile = get_breakout_quality_experiment_profile(args.experiment_profile)
-    research_spec = get_continuous_ranker_research_spec(str(args.experiment_profile))
-    execution_recipe = get_continuous_ranker_execution_recipe(str(args.experiment_profile))
+def _phase_auxiliary_targets(group_table, phase, execution_recipe) -> dict[str, Any]:
+    """Build metric auxiliaries from exactly the same source as phase targets."""
     training_policy = execution_recipe.training_policy
     target_builder = str(training_policy.target_builder)
-    loss_handler = str(training_policy.loss_handler)
+    percentile_target = phase.percentile_target
     auxiliary_target_bundle = str(training_policy.auxiliary_target_bundle)
     conditional_targets = (
         build_conditional_targets(group_table, percentile_target)
@@ -4266,7 +4265,7 @@ def select_epoch(
     hs_conditional_targets = (
         build_hs_conditional_mfe_targets(
             group_table,
-            np.isfinite(np.asarray(raw_target, dtype=np.float32)),
+            phase.source_mask,
             true_hs_percentile_cutoff=float(execution_recipe.objective_policy.secondary_pair_scope_threshold),
             safety_supervision_source=execution_recipe.objective_policy.safety_supervision_source,
             true_hs_from_supervised_safety=execution_recipe.objective_policy.true_hs_from_supervised_safety,
@@ -4276,13 +4275,63 @@ def select_epoch(
     )
     hs_priority_targets = (
         build_hs_priority_mfe_targets(
-            group_table, np.isfinite(np.asarray(raw_target, dtype=np.float32))
+            group_table, phase.source_mask
         )
         if target_builder == CONTINUOUS_RANKER_TARGET_BUILDER_HS_PRIORITY_MFE
         else None
     )
+    return {
+        "conditional_targets": conditional_targets,
+        "conditional_mfe_targets": conditional_mfe_targets,
+        "hs_conditional_targets": hs_conditional_targets,
+        "hs_priority_targets": hs_priority_targets,
+    }
+
+
+def select_epoch(
+    torch,
+    feature_bank: np.ndarray,
+    group_context: np.ndarray,
+    group_table: pd.DataFrame,
+    raw_target: np.ndarray,
+    train_ids: np.ndarray,
+    validation_ids: np.ndarray,
+    *,
+    args,
+    plan,
+    evaluate_train_metrics: bool = True,
+    selection_metrics_only: bool = False,
+    progress_callback=None,
+    information_cutoff: str | None = None,
+    inner_cutoff: str,
+    fit_cutoff: str,
+) -> dict[str, Any]:
+    profile = get_breakout_quality_experiment_profile(args.experiment_profile)
+    research_spec = get_continuous_ranker_research_spec(str(args.experiment_profile))
+    execution_recipe = get_continuous_ranker_execution_recipe(str(args.experiment_profile))
+    training_policy = execution_recipe.training_policy
+    target_builder = str(training_policy.target_builder)
+    loss_handler = str(training_policy.loss_handler)
+    train_supervision = build_phase_supervision(
+        group_table, raw_target, source_ids=train_ids, consumer_ids=train_ids,
+        cutoff=inner_cutoff, phase="inner_train", target_id=profile.continuous_target_id,
+        target_contract=execution_recipe.target_policy.as_target_calculation_payload(),
+    )
+    validation_supervision = build_phase_supervision(
+        group_table, raw_target, source_ids=validation_ids, consumer_ids=validation_ids,
+        cutoff=fit_cutoff, phase="validation", target_id=profile.continuous_target_id,
+        target_contract=execution_recipe.target_policy.as_target_calculation_payload(),
+    )
+    validation_auxiliaries = _phase_auxiliary_targets(
+        group_table, validation_supervision, execution_recipe
+    )
+    train_auxiliaries = (
+        _phase_auxiliary_targets(group_table, train_supervision, execution_recipe)
+        if evaluate_train_metrics else None
+    )
     training_target = _training_target_for_profile(
-        profile, raw_target, percentile_target, group_table, fit_ids=train_ids
+        profile, train_supervision.raw_target, train_supervision.percentile_target,
+        group_table, fit_ids=train_supervision.source_ids,
     )
     adaptive_horizon_target_provider = _adaptive_horizon_target_provider(
         loss_handler=loss_handler,
@@ -4386,12 +4435,9 @@ def select_epoch(
             profile=profile,
             target_builder=target_builder,
             group_table=group_table,
-            raw_target=raw_target,
-            percentile_target=percentile_target,
-            conditional_targets=conditional_targets,
-            conditional_mfe_targets=conditional_mfe_targets,
-            hs_conditional_targets=hs_conditional_targets,
-            hs_priority_targets=hs_priority_targets,
+            raw_target=validation_supervision.raw_target,
+            percentile_target=validation_supervision.percentile_target,
+            **validation_auxiliaries,
             raw_r_loss_name=raw_r_loss_name,
             raw_r_delta=raw_r_delta,
             selection_metrics_only=bool(selection_metrics_only),
@@ -4427,12 +4473,9 @@ def select_epoch(
                 profile=profile,
                 target_builder=target_builder,
                 group_table=group_table,
-                raw_target=raw_target,
-                percentile_target=percentile_target,
-                conditional_targets=conditional_targets,
-                conditional_mfe_targets=conditional_mfe_targets,
-                hs_conditional_targets=hs_conditional_targets,
-                hs_priority_targets=hs_priority_targets,
+                raw_target=train_supervision.raw_target,
+                percentile_target=train_supervision.percentile_target,
+                **train_auxiliaries,
                 raw_r_loss_name=raw_r_loss_name,
                 raw_r_delta=raw_r_delta,
             )["metrics"]
@@ -4799,7 +4842,6 @@ def fit_final(
     feature_bank: np.ndarray,
     group_context: np.ndarray,
     raw_target: np.ndarray,
-    percentile_target: np.ndarray,
     group_table: pd.DataFrame,
     final_ids: np.ndarray,
     *,
@@ -4809,14 +4851,21 @@ def fit_final(
     phase_label: str = "完整Selection重訓",
     progress_callback=None,
     epoch_selection: dict | None = None,
+    fit_cutoff: str,
 ):
     profile = get_breakout_quality_experiment_profile(args.experiment_profile)
     research_spec = get_continuous_ranker_research_spec(str(args.experiment_profile))
     execution_recipe = get_continuous_ranker_execution_recipe(str(args.experiment_profile))
     training_policy = execution_recipe.training_policy
     loss_handler = str(training_policy.loss_handler)
+    final_supervision = build_phase_supervision(
+        group_table, raw_target, source_ids=final_ids, consumer_ids=final_ids,
+        cutoff=fit_cutoff, phase="final_refit", target_id=profile.continuous_target_id,
+        target_contract=execution_recipe.target_policy.as_target_calculation_payload(),
+    )
     training_target = _training_target_for_profile(
-        profile, raw_target, percentile_target, group_table, fit_ids=final_ids
+        profile, final_supervision.raw_target, final_supervision.percentile_target,
+        group_table, fit_ids=final_supervision.source_ids,
     )
     adaptive_horizon_target_provider = _adaptive_horizon_target_provider(
         loss_handler=loss_handler,
@@ -5121,9 +5170,15 @@ def run(args) -> int:
         else indexed_features.feature_bank
     )
     event_group_index = np.asarray(indexed_features.event_group_index, dtype=np.int64)
+    _validate_group_consistency(events)
     group_table = _group_table(events, event_group_index, labels)
     group_count = int(len(group_table))
     representative_rows = group_table["event_row"].to_numpy(dtype=np.int64)
+    # AI: Forward uses the same complete-target maturity evidence as the PIT
+    # loader; event grouping must not discard it before phase supervision.
+    group_table["label_eval_end_date"] = pd.to_datetime(
+        events.iloc[representative_rows]["label_eval_end_date"], errors="raise"
+    ).dt.normalize().to_numpy()
     group_context = np.asarray(context[representative_rows], dtype=np.float32)
     if bool(args.preload_feature_bank):
         group_context = np.array(group_context, dtype=np.float32, copy=True, order="C")
@@ -5226,11 +5281,12 @@ def run(args) -> int:
         group_context,
         group_table,
         raw_target,
-        percentile_target,
         scoped_split_ids["inner_train"],
         scoped_split_ids["validation"],
         args=args,
         plan=plan,
+        inner_cutoff=str(split_report["inner_validation_start_date"]),
+        fit_cutoff=str(outer_policy["oos_start_date"]),
     )
     selected_epoch = int(epoch_selection["best_epoch"])
     model, final_history = fit_final(
@@ -5238,12 +5294,12 @@ def run(args) -> int:
         feature_bank,
         group_context,
         raw_target,
-        percentile_target,
         group_table,
         scoped_split_ids["selection"],
         epochs=selected_epoch,
         args=args,
         plan=plan,
+        fit_cutoff=str(outer_policy["oos_start_date"]),
     )
 
     artifact_paths, output_dir = resolve_training_output_paths(args)
