@@ -24,7 +24,7 @@ from .source_index import read_source_ast
 # One permanent Golden and one compact contract ledger. No historic source archive
 # or version-specific JSON file is required, read, or generated.
 GOLDEN_RELATIVE_PATH = "tools/validate/baselines/ssot_regression.json"
-APPROVED_GOLDEN_SHA256 = "b974c7984c721f12f5cc8376cae2019a0a766643de22dbf471ca394250a1e154"
+APPROVED_GOLDEN_SHA256 = "a7db1e03f2c0f7b2786dc5d649a1a9763a457d13811caafe854be746ab8db7ab"
 
 IDENTITY_PATTERN = re.compile(r"^(?:MR-[A-Za-z0-9-]+|ARCH-[A-Za-z0-9_]+|PARAM-P[A-Za-z0-9-]+)$")
 GENERIC_CONSUMER_PATHS = (

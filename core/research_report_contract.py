@@ -163,7 +163,7 @@ S = ReportSectionContract
 
 MODEL_STANDARD_SOP = PersistentReportContract(
     report_id="model.standard_sop",
-    version=13,
+    version=14,
     role="persistent_standard_model_sop_independent_price_evaluation_with_target_null_separation",
     menu_path=("Research", "模型訓練／驗證"),
     sections=(
@@ -241,7 +241,7 @@ def _model_comparison_sections() -> tuple[ReportSectionContract, ...]:
 
 MODEL_STANDARD_COMPARISON = PersistentReportContract(
     report_id="model.standard_comparison",
-    version=17,
+    version=18,
     role="persistent_multi_model_comparison_common_price_40d_cohort",
     menu_path=("Research", "模型訓練／驗證"),
     sections=_model_comparison_sections(),
@@ -815,7 +815,7 @@ STRATEGY_CONSISTENCY_METRIC_KEYS = (
 # v16 adds the approved public model identity presentation to the Summary menu.
 TARGET_DL_VALIDATION_OVERVIEW_REPORT = PersistentReportContract(
     report_id="research.target_dl_validation_overview",
-    version=16,
+    version=17,
     role="read_only_local_completed_report_summary",
     menu_path=("Research", "Summary"),
     sections=(

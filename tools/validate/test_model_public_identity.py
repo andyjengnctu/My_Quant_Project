@@ -40,7 +40,7 @@ class ModelPublicIdentityTests(unittest.TestCase):
 
     def test_public_name_projection_is_idempotent_and_not_an_execution_validator(self):
         for entry in public.MODEL_PUBLIC_IDENTITIES:
-            expected = f"{entry.public_id}｜{entry.display_name}"
+            expected = entry.public_id
             self.assertEqual(public.format_model_public_identity(entry.canonical_research_id), expected)
             self.assertEqual(public.format_model_public_identity(entry.public_id), expected)
             self.assertEqual(public.format_model_public_identity(expected), expected)

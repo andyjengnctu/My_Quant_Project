@@ -71,12 +71,13 @@ class ModelPublicIdentityRenderingTests(unittest.TestCase):
                 before = deepcopy(evidence)
                 self.assertEqual(standard_model_sop_completeness_issues(evidence), ())
                 expected = format_model_public_identity(model_id)
-                self.assertRegex(expected, r"^MR-\d{4}｜.+")
+                self.assertRegex(expected, r"^MR-\d{4}$")
                 for target in ("console", "markdown"):
                     rendered = app._render_standard_model_comparison(
                         [{"model_id": model_id, "payload": evidence}], target=target,
                     )
                     self.assertIn(expected, rendered)
+                    self.assertNotIn(f"{expected}｜", rendered)
                     self.assertNotIn(model_id, rendered)
                     self.assertIn("0.3000", rendered)
                     self.assertIn("58.00%", rendered)
@@ -106,7 +107,7 @@ class ModelPublicIdentityRenderingTests(unittest.TestCase):
             for section in ("Rolling Stability | Fold / Year", "Across-seed Stability"):
                 self.assertIn(section, rendered)
             self.assertNotIn("MR-13CJ", rendered)
-            self.assertGreaterEqual(rendered.count("MR-0005｜T40 排序"), 6)
+            self.assertGreaterEqual(rendered.count("MR-0005"), 6)
         self.assertEqual(views, before)
 
     def test_report_publication_preserves_canonical_machine_and_metadata(self):
@@ -144,7 +145,7 @@ class ModelPublicIdentityRenderingTests(unittest.TestCase):
             self.assertEqual(machine["profile"], profile)
             self.assertEqual(machine["standard_model_sop"], evidence["standard_model_sop"])
             self.assertIn(f"- Profile：`{profile}`", markdown)
-            self.assertIn("MR-0005｜T40 排序", markdown)
+            self.assertIn("MR-0005", markdown)
 
             machine_path, markdown_path = app._write_standard_model_comparison_report(
                 [{"model_id": canonical, "settings": settings, "payload": evidence,
@@ -155,7 +156,7 @@ class ModelPublicIdentityRenderingTests(unittest.TestCase):
             self.assertEqual(machine["models"][0]["model_id"], canonical)
             self.assertEqual(machine["models"][0]["profile"], profile)
             self.assertIn(f"- Models：`{canonical}`", markdown)
-            self.assertIn("MR-0005｜T40 排序", markdown)
+            self.assertIn("MR-0005", markdown)
             self.assertEqual(json.loads(source.read_text(encoding="utf-8")), before)
         self.assertEqual(evidence, before)
 
@@ -215,7 +216,7 @@ class ModelPublicIdentityRenderingTests(unittest.TestCase):
         before = deepcopy(rows)
         with redirect_stdout(output):
             app._print_model_action_status(rows)
-        self.assertGreaterEqual(output.getvalue().count("MR-0005｜T40 排序"), 2)
+        self.assertGreaterEqual(output.getvalue().count("MR-0005"), 2)
         self.assertNotIn("MR-13CJ", output.getvalue())
         self.assertEqual(rows, before)
         for value in ("MODEL-A", "-", "MR-12A"):

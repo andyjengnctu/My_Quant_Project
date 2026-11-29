@@ -14,6 +14,8 @@ import math
 from statistics import fmean
 from pathlib import Path
 from typing import Any, Mapping
+from core.file_integrity import read_only_file_observation_scope
+from filters.breakout_quality.source_inventory import source_data_inventory_read_scope
 
 from core.research_summary import (get_research_summary_rows, research_summary_entry_label,
                                    research_summary_selector_label)
@@ -944,6 +946,8 @@ def sort_target_dl_overview_rows(
     return sorted(by_target, key=sort_value, reverse=column_key != "strategy")
 
 
+@read_only_file_observation_scope()
+@source_data_inventory_read_scope()
 def collect_target_dl_overview(project_root: Path) -> dict[str, Any]:
     root = Path(project_root).resolve()
     require_approved_report_contract(REPORT_ID)

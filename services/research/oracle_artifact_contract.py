@@ -961,6 +961,14 @@ class OracleExecutionIndex:
         if original is not None:
             recorded["score_contract"] = {key: value for key, value in original.items()
                                           if key not in _REFERENCE_FIELDS | _SCORE_WITNESS_FIELDS}
+        # Encoding variants below never change the consumed score contract.
+        # Reject a different cohort/feature/score interface before expanding
+        # historical source encodings; no variant can make it equivalent.
+        if recorded.get("score_contract") is not None:
+            if (context.get("score_contract") is None
+                    or oracle_score_contract(recorded["score_contract"])
+                    != oracle_score_contract(context["score_contract"])):
+                return False
         candidates = [recorded]
         if oracle_observation_equivalence_proven(ranking_policy=context.get("ranking_policy")):
             policies = [recorded["replay_policy"]]

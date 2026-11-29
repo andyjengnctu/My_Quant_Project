@@ -27,7 +27,7 @@
 | MR-0015 | Daily Min/P21 損益加權決策 | MR-13DJ | v5 |
 | MR-0016 | R40 正報酬機率 | MR-13DL | v1 |
 
-公開文字格式為 `MR-0001｜Opportunity R 排序`。公開名稱描述既有目標／學習語意，不能作為 performance、promotion 或 Gate 判定；`MR-0008` 是成對排序信心，不宣稱 T40 正值機率；`MR-0015` 是損益加權分類決策，不改寫為一般獲利機率。
+公開文字格式依使用者後續核准精簡為僅顯示編號，例如 `MR-0001`；完整名稱仍保留於上表與唯一對照 owner 作為中繼資料。公開名稱描述既有目標／學習語意，不能作為 performance、promotion 或 Gate 判定；`MR-0008` 是成對排序信心，不宣稱 T40 正值機率；`MR-0015` 是損益加權分類決策，不改寫為一般獲利機率。
 
 首次順序按已核准 16 個完整舊 ID 的自然順序一次凍結。編號至少四位、從 1 起，保留前導零；後續只能於實際研究核准時追加分配，不預占未嘗試研究、不因 roster 排序、退役或改名重排或回收。未來 numeric canonical MR 與公開別名共用唯一配號空間，不能把已有 alias 再分給其他研究。退役後別名仍屬原研究；名稱查詢不代表具有可執行 spec，未知、模糊、withdrawn／removed 參照不得回退到預設模型。
 
@@ -36,6 +36,8 @@
 本次完整舊 canonical 佔用盤點為 165 個，其中 16 個取得別名，其餘 149 個仍保留原 ID 且不在本次顯示改號範圍，未配新碼不代表未佔用。其中另 11 個 retained runtime specs 為 `MR-12A、MR-12B、MR-12C、MR-13C、MR-13D、MR-13H、MR-13AB、MR-13AK、MR-13AO、MR-13CH、MR-13CK`；C／D 的 batch PIT Gate 參照、AO 的策略 DL Source 角色仍保留。其餘 138 個歷史身份不因對照而恢復執行。`MR-9A` 及其相關分類 Source `DL-A9` 屬不同 namespace，`DL-A9` 不是第 166 個 MR；DT／DU 及其他 removed 身份不復活。原歷史條目與 Experiment Log 保持原碼、原名稱、原始數值及決策，不重寫既有報告檔。
 
 只有新產生的人類閱讀呈現使用本對照；本次核准 `model.standard_sop` v12→v13、`model.standard_comparison` v16→v17、`research.target_dl_validation_overview` v15→v16。三者 presentation fingerprint 納入完整公開對照與格式，舊 ledger 記錄全部保留；其他報表版本不動。使用者另明確核准對應 frozen validator 的兩個版號／描述、該函式唯一 AST pin 及 Golden 整檔 pin 窄改；數值 Golden、其他 frozen assertions、Oracle proof pins、FIT／Replay 完整身分與歷史研究證據不在本次修改範圍。公開名稱改動本身不能要求重訓或重回放，本項也未授權全市場、四 seed、新科學實驗或 Trading promotion。
+
+後續「DL 只需代號」核准僅改上述文字格式，對應報表依序追加為 `model.standard_sop` v14、`model.standard_comparison` v18、`research.target_dl_validation_overview` v17；歷史版號與 fingerprint 皆保留。對應兩個 frozen validator 版號／描述及唯一保護摘要同步窄幅更新，數值 Golden、Oracle proof pins、FIT／Replay 版本不變。報表失效只需由既有完整 canonical evidence 重繪，不構成 FIT／SCORE／Replay 失效；Summary 的同次唯讀內容觀測在回傳前重新雜湊全部已讀檔案，不得以 metadata 代替內容驗證。
 
 ### 2026-11-29 現行 FIT／Replay 實作契約修復
 

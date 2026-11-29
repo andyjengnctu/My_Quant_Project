@@ -91,7 +91,7 @@ def format_model_public_identity(reference: str) -> str:
     identity = lookup_model_public_identity(text)
     if identity is None:
         return text
-    return f"{identity.public_id}｜{identity.display_name}"
+    return identity.public_id
 
 
 def resolve_model_reference(reference: str) -> ContinuousRankerResearchSpec:
@@ -165,7 +165,7 @@ def normalize_model_reference_arguments(arguments: Iterable[str]) -> list[str]:
 def model_public_identity_contract_payload() -> dict[str, object]:
     """Presentation-only evidence; never include this in FIT/Replay identity."""
     return {
-        "format": "public_id｜display_name",
+        "format": "public_id",
         "unknown_display": "preserve_original_text",
         "identities": [
             {"canonical_research_id": entry.canonical_research_id,

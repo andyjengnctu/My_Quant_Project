@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 import json
 import os
@@ -19,6 +20,7 @@ from typing import Any
 # Both the Research and Trading Market Data artifact paths consume this owner;
 # do not accept arbitrary 64-character values as valid digest identities.
 _SHA256_HEX_RE = re.compile(r"[0-9a-f]{64}")
+_READ_ONLY_CONTENT_OBSERVATION = ContextVar("read_only_content_observation", default=None)
 
 
 def is_sha256_hex(value: object) -> bool:
@@ -97,6 +99,24 @@ def _windows_file_change_time_ns(path: str | Path) -> int:
 
 
 def compute_file_sha256(path: str | Path, *, chunk_size: int = 1024 * 1024) -> str:
+    observation = _READ_ONLY_CONTENT_OBSERVATION.get()
+    if observation is None:
+        return _read_file_sha256(path, chunk_size=chunk_size)
+    resolved = Path(path).resolve()
+    before = file_change_signature(resolved)
+    saved = observation.get(resolved)
+    if saved is not None:
+        if before != saved[0]:
+            raise RuntimeError("File changed during read-only content observation")
+        return saved[1]
+    digest = _read_file_sha256(resolved, chunk_size=chunk_size)
+    if file_change_signature(resolved) != before:
+        raise RuntimeError("File changed during SHA256 observation")
+    observation[resolved] = (before, digest)
+    return digest
+
+
+def _read_file_sha256(path: str | Path, *, chunk_size: int) -> str:
     digest = hashlib.sha256()
     with Path(path).open("rb") as handle:
         while True:
@@ -107,6 +127,31 @@ def compute_file_sha256(path: str | Path, *, chunk_size: int = 1024 * 1024) -> s
     return digest.hexdigest()
 
 
+@contextmanager
+def read_only_file_observation_scope():
+    """One unpublished read-only view, with fresh byte checks at both boundaries.
+
+    Consumers may share a content observation only inside this explicit scope.
+    They must not publish, execute producers or expose results before it exits.
+    Every observed file is rehashed with the scope disabled before any result
+    can escape, including same-size writes with colliding metadata. Mutable
+    loaders outside this view retain their normal fresh-hash behavior.
+    """
+    if _READ_ONLY_CONTENT_OBSERVATION.get() is not None:
+        yield
+        return
+    observed = {}
+    token = _READ_ONLY_CONTENT_OBSERVATION.set(observed)
+    try:
+        yield
+    finally:
+        _READ_ONLY_CONTENT_OBSERVATION.reset(token)
+    for path, (revision, digest) in observed.items():
+        if (file_change_signature(path) != revision
+                or compute_observed_file_sha256(path) != digest):
+            raise RuntimeError("File changed during read-only content observation")
+
+
 def compute_observed_file_sha256(path: str | Path) -> str:
     """Read current bytes, rejecting detectable changes during observation.
 
@@ -114,6 +159,8 @@ def compute_observed_file_sha256(path: str | Path) -> str:
     even Windows ChangeTime can collide across rapid same-size writes. Each
     observation therefore hashes the bytes again before a caller compares the
     result with its canonical manifest or uses it as a parsed-payload cache key.
+    An explicit unpublished read-only view shares its initial observation and
+    rechecks all bytes before returning; it never survives between requests.
     """
     resolved = Path(path).resolve()
     before = file_change_signature(resolved)
@@ -411,6 +458,7 @@ __all__ = [
     "canonical_json_sha256",
     "compute_file_sha256",
     "compute_observed_file_sha256",
+    "read_only_file_observation_scope",
     "load_json_object_or_none",
     "load_json_strict",
     "is_sha256_hex",

@@ -20,6 +20,45 @@ from services.breakout_quality import fitted_model_artifacts as fitted
 
 
 class ScoreCacheContentIdentityTests(unittest.TestCase):
+    def test_read_only_view_checks_same_metadata_rewrite_before_returning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "source.bin"
+            path.write_bytes(b"before")
+            with patch.object(file_integrity, "file_change_signature", return_value=("collision",)):
+                with self.assertRaisesRegex(RuntimeError, "read-only content observation"):
+                    with file_integrity.read_only_file_observation_scope():
+                        initial = file_integrity.compute_observed_file_sha256(path)
+                        path.write_bytes(b"after!")
+                        # Intermediate projections belong to the unpublished view.
+                        self.assertEqual(file_integrity.compute_file_sha256(path), initial)
+                self.assertNotEqual(file_integrity.compute_observed_file_sha256(path), initial)
+
+    def test_read_only_view_deduplicates_reads_and_rehashes_at_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "source.bin"
+            path.write_bytes(b"same")
+            with patch.object(file_integrity, "_read_file_sha256",
+                              wraps=file_integrity._read_file_sha256) as read:
+                with file_integrity.read_only_file_observation_scope():
+                    initial = file_integrity.compute_observed_file_sha256(path)
+                    with file_integrity.read_only_file_observation_scope():
+                        self.assertEqual(file_integrity.compute_file_sha256(path), initial)
+                    self.assertEqual(read.call_count, 1)
+                self.assertEqual(read.call_count, 2)
+                file_integrity.compute_observed_file_sha256(path)
+                self.assertEqual(read.call_count, 3)
+
+    def test_failed_read_only_view_does_not_leak_into_mutable_loader(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "source.bin"
+            path.write_bytes(b"before")
+            with self.assertRaisesRegex(ValueError, "stop"):
+                with file_integrity.read_only_file_observation_scope():
+                    initial = file_integrity.compute_file_sha256(path)
+                    raise ValueError("stop")
+            path.write_bytes(b"after!")
+            self.assertNotEqual(file_integrity.compute_file_sha256(path), initial)
+
     def setUp(self):
         for cache in (binary.load_binary_point_in_time_score_table,
                       workflow.load_workflow_runtime_score_bundle,
