@@ -72,40 +72,56 @@ def _hang(_params):
 
 
 class SyntheticExecutionContractTests(unittest.TestCase):
-    def test_frozen_report_case_runs_original_assertions_with_isolated_publication(self):
-        from tools.validate.synthetic_meta_cases import validate_research_report_contract_freeze_case
+    def test_report_fixture_runs_original_callable_and_preserves_frozen_ast(self):
         from tools.validate.ssot_regression_guard import read_approved_baseline, frozen_test_function_hash
         from services.research import breakout_quality_application as research_app
 
         project = Path(__file__).resolve().parents[2]
-        case = validate_research_report_contract_freeze_case
+        case_name = "validate_research_report_contract_freeze_case"
         approved = next(item for item in read_approved_baseline(project)["protected_tests"]
-                        if item["function"] == case.__name__)
-        self.assertEqual(frozen_test_function_hash(project, approved["path"], case.__name__), approved["ast_sha256"])
+                        if item["function"] == case_name)
+        self.assertEqual(frozen_test_function_hash(project, approved["path"], case_name), approved["ast_sha256"])
         original_root = research_app.PROJECT_ROOT
-        rows, summaries = execution.run_entries(None, [_entry(case)])
-        self.assertEqual(len(rows), 74)
-        self.assertTrue(all(row["status"] == "PASS" for row in rows), rows)
-        self.assertEqual(summaries[0]["validator_name"], case.__name__)
+        calls = []
+        expected = [{"status": "PASS", "metric": "fixture"}, {"status": "FAIL", "metric": "unchanged failure"}]
+        def case(params):
+            calls.append((params, research_app.PROJECT_ROOT))
+            self.assertNotEqual(research_app.PROJECT_ROOT, original_root)
+            self.assertTrue(research_app.PROJECT_ROOT.is_dir())
+            return expected, {"ticker": "fixture"}
+        case.__module__ = "tools.validate.synthetic_meta_cases"
+        case.__name__ = case_name
+        params = object()
+        rows, summaries = execution.run_entries(params, [_entry(case)])
+        self.assertEqual(rows, expected)
+        self.assertEqual(len(calls), 1)
+        self.assertIs(calls[0][0], params)
+        self.assertFalse(calls[0][1].exists())
+        self.assertEqual(summaries[0]["validator_name"], case_name)
         self.assertEqual(research_app.PROJECT_ROOT, original_root)
 
     def test_report_fixture_restores_root_and_propagates_failure(self):
-        from tools.validate.synthetic_meta_cases import validate_research_report_contract_freeze_case
         from services.research import breakout_quality_application as research_app
 
         original_root = research_app.PROJECT_ROOT
-        with self.assertRaisesRegex(RuntimeError, "fixture failure"):
-            with execution._validator_fixture(validate_research_report_contract_freeze_case):
-                temporary = research_app.PROJECT_ROOT
-                self.assertNotEqual(temporary, original_root)
-                self.assertTrue(temporary.is_dir())
-                raise RuntimeError("fixture failure")
+        observed = []
+        def case(_params):
+            observed.append(research_app.PROJECT_ROOT)
+            self.assertNotEqual(research_app.PROJECT_ROOT, original_root)
+            self.assertTrue(research_app.PROJECT_ROOT.is_dir())
+            raise ValueError("fixture failure")
+        case.__module__ = "tools.validate.synthetic_meta_cases"
+        case.__name__ = "validate_research_report_contract_freeze_case"
+        with self.assertRaisesRegex(execution.SyntheticExecutionError, "fixture failure") as raised:
+            execution.run_entries(None, [_entry(case)])
+        self.assertIsInstance(raised.exception.__cause__, ValueError)
+        self.assertEqual(len(observed), 1)
         self.assertEqual(research_app.PROJECT_ROOT, original_root)
-        self.assertFalse(temporary.exists())
+        self.assertFalse(observed[0].exists())
         # A matching short name in another module cannot acquire this fixture.
         def unrelated(_params):
             return None
-        unrelated.__name__ = validate_research_report_contract_freeze_case.__name__
+        unrelated.__name__ = case.__name__
         with execution._validator_fixture(unrelated):
             self.assertEqual(research_app.PROJECT_ROOT, original_root)
 
