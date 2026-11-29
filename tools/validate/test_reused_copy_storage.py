@@ -35,7 +35,7 @@ class ReusedCopyStorageTest(unittest.TestCase):
         settings = SimpleNamespace(preparation=SimpleNamespace(reuse_completed_results=True))
         group = owner._pair_group_id(param_source=on.param_source, rule_policy=on.rule_policy,
                                      dl_id=on.dl_id, dl_runtime_mode=on.dl_runtime_mode, arm_id=on.arm_id)
-        for mismatch in ('version', 'period', 'fit'):
+        for mismatch in ('version', 'period', 'fit', 'source'):
             published_on = dict(on_payload)
             if mismatch == 'version':
                 published_on['replay_contract_version'] += 1
@@ -48,6 +48,8 @@ class ReusedCopyStorageTest(unittest.TestCase):
                  patch.object(owner, '_current_pair_cache_fingerprint', return_value='expected'), \
                  patch.object(owner, '_read_json', return_value=run), \
                  patch.object(owner, '_pair_fit_lineages_match', return_value=mismatch != 'fit'), \
+                 patch.object(owner, '_pair_cache_fingerprint_from_payload', return_value='different'), \
+                 patch.object(owner, '_settings_core_matches_archived_pair', return_value=False), \
                  patch.object(owner, '_pair_cache_required_files', side_effect=AssertionError('incompatible detail was inspected')), \
                  patch.object(owner, '_find_reusable_pair_with_archived_source', return_value=None):
                 self.assertIsNone(owner._find_reusable_pair(

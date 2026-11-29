@@ -1251,9 +1251,6 @@ def _find_reusable_pair(
             continue
         metadata = dict(pair_payload.get("metadata") or {})
         pair_dir = run_dir / "pairs" / stored_group_id
-        required_paths = _pair_cache_required_files(pair_dir, on_arm=on_arm)
-        if not _required_pair_files_present(pair_dir, required_paths):
-            continue
         try:
             actual = _pair_cache_fingerprint_from_payload(
                 settings_payload=stored_settings,
@@ -1273,6 +1270,15 @@ def _find_reusable_pair(
                 ),
             )
         except (TypeError, ValueError):
+            continue
+        if actual != expected and not _settings_core_matches_archived_pair(
+            settings=settings, stored_settings=stored_settings, on_arm=on_arm,
+        ):
+            # Only the existing projection fallback can bridge a different
+            # fingerprint, and it requires these exact source/core settings.
+            continue
+        required_paths = _pair_cache_required_files(pair_dir, on_arm=on_arm)
+        if not _required_pair_files_present(pair_dir, required_paths):
             continue
         source_artifact_mode = "projection_identity"
         if actual != expected:
