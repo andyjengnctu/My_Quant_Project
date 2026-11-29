@@ -535,12 +535,19 @@ def _selection_pit_artifact_paths(
     override = None if point_in_time_dir_override in (None, "") else Path(point_in_time_dir_override)
     if override is not None:
         base = (override if override.is_absolute() else root / override).resolve()
-        return (
-            (base / SELECTION_POINT_IN_TIME_SCORE_FILENAME).resolve(),
-            (base / SELECTION_POINT_IN_TIME_MANIFEST_FILENAME).resolve(),
-            (base / SELECTION_POINT_IN_TIME_COVERAGE_FILENAME).resolve(),
-            (base / SELECTION_POINT_IN_TIME_AUDIT_JSON_FILENAME).resolve(),
-        )
+        canonical = resolve_selection_point_in_time_score_path(
+            root, filter_id, model_architecture, experiment_profile,
+        ).resolve().parent
+        # An explicit spelling of the canonical FIT directory is no override:
+        # its Audit remains in outputs/, while true isolated publications keep
+        # their colocated Audit. Both forms must resolve the same full proof.
+        if base != canonical:
+            return (
+                (base / SELECTION_POINT_IN_TIME_SCORE_FILENAME).resolve(),
+                (base / SELECTION_POINT_IN_TIME_MANIFEST_FILENAME).resolve(),
+                (base / SELECTION_POINT_IN_TIME_COVERAGE_FILENAME).resolve(),
+                (base / SELECTION_POINT_IN_TIME_AUDIT_JSON_FILENAME).resolve(),
+            )
     return (
         resolve_selection_point_in_time_score_path(root, filter_id, model_architecture, experiment_profile).resolve(),
         resolve_selection_point_in_time_manifest_path(root, filter_id, model_architecture, experiment_profile).resolve(),

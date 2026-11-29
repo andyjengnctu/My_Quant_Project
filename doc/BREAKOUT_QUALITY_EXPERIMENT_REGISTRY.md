@@ -39,7 +39,7 @@
 
 ### 2026-11-29 現行 FIT／Replay 實作契約修復
 
-本項依 PROJECT_SETTINGS C23 恢復既有 PIT supervision 與交易生命週期契約，不建立新的 MR、Target、Compare arm 或 Report identity。原始研究數值、退役決策及既有工件保留；以下版本之前、實際受缺陷影響的結果不具現行有效證據資格，須由原工作入口依完整依賴重建／重驗。**目前尚未取得修復後的完整市場模型／策略結果，不把工程測試當成研究結果。**
+本項依 PROJECT_SETTINGS C23 恢復既有 PIT supervision 與交易生命週期契約，不建立新的 MR、Target、Compare arm 或 Report identity。原始研究數值、退役決策及既有工件保留；以下版本之前、實際受缺陷影響的結果不具現行有效證據資格，須由原工作入口依完整依賴重建／重驗。修復交付時尚未取得完整市場結果；其後依使用者授權，在原 `research_v1` frozen 期間完成共用 Dataset、15 個現行模型的 Seed42 Rolling 與 33 個現行策略比較。**本次取得範圍為 Seed42／2021-01-01～2026-03-02，研究結果仍待判讀；數值與有效性更正見 Experiment Log 同日補記。** 四 Seed、Oracle 市場驗證、歷史參考模型與 Trading promotion 未執行，不將此完成範圍擴張為全部失效工件已重建。
 
 - **Phase supervision**：inner train、validation、final refit 分別使用自己的合法 source cohort，資訊日與 label maturity 都必須嚴格早於各階段 cutoff；scalar percentile、Safety／HS membership、conditional MFE 與多頭 auxiliary 使用同一來源邊界。未成熟列的增刪或變動不得改變合法樣本的 loss／gradient；validation 與 refit 保留各自合法完整樣本。
 - **Dataset ingestion v2**：CSV reader 只負責可讀性與清理，history／feature／label maturity 由逐列契約判定。舊 event Dataset cache 沒有現行 ingestion 證據時須由 canonical Dataset producer 完整重建；此為 ingestion 實作版本，不是新 storage／feature／Target 身分。下游再依原 cohort、內容雜湊與 FIT owner 決定失效範圍，不能自行把舊 cache 當成已驗證相容。

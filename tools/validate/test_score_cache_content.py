@@ -41,6 +41,23 @@ class ScoreContentCacheCases(unittest.TestCase):
         self.addCleanup(ranking.clear_continuous_ranker_oos_score_caches)
         self.addCleanup(runtime._invalidate_runtime_score_cache_stack)
 
+    def test_explicit_canonical_pit_directory_keeps_audit_in_output_domain(self):
+        args = (self.root, "breakout_quality_v1", "inception_time_v1", PROFILE)
+        canonical = ranking._selection_pit_artifact_paths(*args)
+        self.assertNotEqual(canonical[0].parent, canonical[3].parent)
+        for directory in (canonical[0].parent, canonical[0].parent.relative_to(self.root)):
+            with self.subTest(directory=directory):
+                self.assertEqual(ranking._selection_pit_artifact_paths(*args, directory), canonical)
+
+    def test_isolated_pit_directory_preserves_its_own_colocated_audit(self):
+        args = (self.root, "breakout_quality_v1", "inception_time_v1", PROFILE)
+        isolated = self.root / "isolated_publication"
+        for directory in (isolated, isolated.relative_to(self.root)):
+            with self.subTest(directory=directory):
+                paths = ranking._selection_pit_artifact_paths(*args, directory)
+                self.assertEqual({path.parent for path in paths}, {isolated})
+                self.assertNotEqual(paths[3], ranking._selection_pit_artifact_paths(*args)[3])
+
     def test_pit_path_cache_reloads_changed_bytes_with_fixed_metadata(self):
         path = self.root / "pit.csv"
         path.write_text(
