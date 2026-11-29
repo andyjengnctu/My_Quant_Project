@@ -94,13 +94,36 @@ def _snapshot_report_value(value):
     return str(value)
 
 
+@contextmanager
+def _validator_fixture(validator):
+    """Supply external publication isolation without changing frozen assertions."""
+    identity = (validator.__module__, validator.__name__)
+    if identity != (
+        "tools.validate.synthetic_meta_cases",
+        "validate_research_report_contract_freeze_case",
+    ):
+        yield
+        return
+    from tempfile import TemporaryDirectory
+    from unittest.mock import patch
+    from services.research import breakout_quality_application as research_app
+
+    # This frozen report fixture supplies synthetic READY/missing contracts.
+    # Its real version probe must see the same isolated publication namespace,
+    # not an unrelated user's older FIT. No producer or gate is substituted.
+    with TemporaryDirectory(prefix="synthetic_report_publication_") as temporary, \
+         patch.object(research_app, "PROJECT_ROOT", Path(temporary)):
+        yield
+
+
 def run_entries(base_params, entries):
     """The same per-case execution/diagnostics for serial and spawned runs."""
     results, summaries = [], []
     for entry in entries:
         started = time.perf_counter()
         try:
-            rows, summary = entry.validator(base_params)
+            with _validator_fixture(entry.validator):
+                rows, summary = entry.validator(base_params)
             # Snapshot before the next validator can rebind imports or mutate
             # shared diagnostics. Serial and spawn use the same report values.
             rows = _snapshot_report_value(rows)
