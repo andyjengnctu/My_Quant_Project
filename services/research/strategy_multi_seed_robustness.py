@@ -4181,7 +4181,7 @@ def load_verified_robustness_arm_observations(
     cannot invalidate a completed observation. Retained observations do not
     require transient training checkpoints or replay work directories.
     """
-    candidate = _read_json(run_root / MANIFEST_FILENAME)
+    candidate = load_json_object_or_none(run_root / MANIFEST_FILENAME)
     candidate_contract = (candidate or {}).get("contract") if isinstance(candidate, dict) else None
     if isinstance(candidate_contract, dict) and isinstance(candidate_contract.get("stochastic_arms"), list):
         arms = candidate_contract["stochastic_arms"]

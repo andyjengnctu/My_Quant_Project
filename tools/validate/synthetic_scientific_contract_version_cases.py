@@ -901,6 +901,16 @@ class ScientificVersionCases(TestCase):
 
 
 class SummaryRobustnessEvidenceCases(TestCase):
+    def test_non_run_directory_without_manifest_is_not_completed_evidence(self):
+        from services.research.strategy_multi_seed_robustness import load_verified_robustness_arm_observations
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            container = root / 'scientific_units'
+            container.mkdir()
+            self.assertIsNone(load_verified_robustness_arm_observations(
+                container, settings=SimpleNamespace(), robustness=SimpleNamespace(), project_root=root,
+            ))
+
     """A partial cross-model run must not hide complete per-model evidence."""
 
     def setUp(self):
