@@ -125,6 +125,7 @@ from filters.breakout_quality.binary_pit_score_store import (
     load_binary_point_in_time_score_table,
 )
 from filters.breakout_quality.ranking_score_store import (
+    selection_pit_score_replay_snapshot,
     SCORE_SOURCE_CANONICAL_RUNTIME,
     SCORE_SOURCE_CONTINUOUS_RANKER_OOS,
     SCORE_SOURCE_SELECTION_POINT_IN_TIME,
@@ -781,32 +782,37 @@ def run_comparison(
     active_timing_started = time.perf_counter()
     if progress_callback is not None:
         progress_callback("active_start", {})
-    entry_score_keys = None
-    if entry_strategy == "Daily":
-        from filters.breakout_quality.ranking_score_store import (
-            load_selection_point_in_time_score_table_from_path,
+    # The owner validates current bytes on admission and again before this
+    # scenario returns. Scalar candidate reads consume an owned, coherent score
+    # snapshot instead of re-hashing a whole CSV for every row. No result/detail
+    # publication is reached if an input changes, including metadata collisions.
+    with selection_pit_score_replay_snapshot():
+        entry_score_keys = None
+        if entry_strategy == "Daily":
+            from filters.breakout_quality.ranking_score_store import (
+                load_selection_point_in_time_score_table_from_path,
+            )
+            if comparison_mode != COMPARISON_MODE_SCORE_RANKING or (
+                score_source != SCORE_SOURCE_SELECTION_POINT_IN_TIME or pit_contract is None
+            ):
+                raise ValueError("Daily arm requires verified Selection PIT score universe")
+            entry_score_keys = load_selection_point_in_time_score_table_from_path(
+                str(pit_contract.score_path),
+                manifest_path=str(pit_contract.manifest_path),
+                experiment_profile=str(pit_contract.experiment_profile),
+            ).index
+        elif entry_strategy != "Breakout":
+            raise ValueError(f"Unknown formal entry strategy: {entry_strategy}")
+        quality_payload = _run_scenario(
+            name=labels["active_name"], data_dir=data_dir,
+            param_source_kind=param_source_kind, params=quality_params,
+            start_date=start_date, end_date=end_date, max_positions=max_positions,
+            enable_rotation=enable_rotation, quiet=quiet,
+            replay_counts=quality_replay_counts, replay_execution_rows=quality_execution_rows,
+            replay_selector_trace_rows=quality_selector_trace_rows,
+            ranking_source=ranking_source, filter_source=filter_source,
+            entry_strategy=entry_strategy, entry_score_keys=entry_score_keys,
         )
-        if comparison_mode != COMPARISON_MODE_SCORE_RANKING or (
-            score_source != SCORE_SOURCE_SELECTION_POINT_IN_TIME or pit_contract is None
-        ):
-            raise ValueError("Daily arm requires verified Selection PIT score universe")
-        entry_score_keys = load_selection_point_in_time_score_table_from_path(
-            str(pit_contract.score_path),
-            manifest_path=str(pit_contract.manifest_path),
-            experiment_profile=str(pit_contract.experiment_profile),
-        ).index
-    elif entry_strategy != "Breakout":
-        raise ValueError(f"Unknown formal entry strategy: {entry_strategy}")
-    quality_payload = _run_scenario(
-        name=labels["active_name"], data_dir=data_dir,
-        param_source_kind=param_source_kind, params=quality_params,
-        start_date=start_date, end_date=end_date, max_positions=max_positions,
-        enable_rotation=enable_rotation, quiet=quiet,
-        replay_counts=quality_replay_counts, replay_execution_rows=quality_execution_rows,
-        replay_selector_trace_rows=quality_selector_trace_rows,
-        ranking_source=ranking_source, filter_source=filter_source,
-        entry_strategy=entry_strategy, entry_score_keys=entry_score_keys,
-    )
     active_elapsed_sec = time.perf_counter() - active_timing_started
     if progress_callback is not None:
         progress_callback("active_done", {"elapsed_sec": float(active_elapsed_sec)})

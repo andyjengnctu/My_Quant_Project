@@ -8,6 +8,8 @@ strategy replay and never alter scanner/filter runtime behaviour.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 import json
 import math
@@ -941,6 +943,51 @@ def _selection_pit_file_cache_signature(path: Path) -> tuple:
     return file_content_signature(path)
 
 
+class _ReplayPITScoreSnapshot:
+    """Owned score values, with fresh source checks before replay can return.
+
+    Mutable file loaders keep their per-read content checks. Only scalar replay
+    lookups consume these private copies; they never claim to observe a current
+    file. A changed input rejects the scenario before its caller can publish it.
+    """
+
+    def __init__(self):
+        self.lookups: dict[tuple, tuple] = {}
+        self.witnesses: dict[tuple, tuple] = {}
+
+    def observe(self, descriptor: tuple, signature: tuple) -> None:
+        if descriptor in self.witnesses and self.witnesses[descriptor] != signature:
+            raise RuntimeError("Selection PIT replay input changed during snapshot")
+        self.witnesses[descriptor] = signature
+
+    def verify(self) -> None:
+        for descriptor, expected in self.witnesses.items():
+            if descriptor[0] == "files":
+                current = tuple(_selection_pit_file_cache_signature(Path(path))
+                                for path in descriptor[1:])
+            else:
+                current = _selection_pit_contract_file_signature(*descriptor[1:])
+            if current != expected:
+                raise RuntimeError("Selection PIT replay input changed during snapshot")
+
+
+_REPLAY_PIT_SCORE_SNAPSHOT: ContextVar[_ReplayPITScoreSnapshot | None] = ContextVar(
+    "selection_pit_replay_score_snapshot", default=None,
+)
+
+
+@contextmanager
+def selection_pit_score_replay_snapshot():
+    """Bind coherent, owned score values for one unpublished replay scenario."""
+    snapshot = _ReplayPITScoreSnapshot()
+    token = _REPLAY_PIT_SCORE_SNAPSHOT.set(snapshot)
+    try:
+        yield
+        snapshot.verify()
+    finally:
+        _REPLAY_PIT_SCORE_SNAPSHOT.reset(token)
+
+
 def _normalized_score_dates(values: pd.Series) -> pd.Series:
     """Preserve pandas parsing while formatting each distinct timestamp once."""
     parsed = pd.to_datetime(values, errors="raise")
@@ -1073,14 +1120,22 @@ def load_selection_point_in_time_score_table_from_path(
     manifest = None if manifest_path in (None, "") else Path(str(manifest_path)).resolve()
     if manifest is not None and not manifest.is_file():
         raise FileNotFoundError(f"找不到Selection PIT manifest: {manifest}")
-    return _load_selection_point_in_time_score_table_from_path_cached(
+    score_signature = _selection_pit_file_cache_signature(score)
+    manifest_signature = None if manifest is None else _selection_pit_file_cache_signature(manifest)
+    table = _load_selection_point_in_time_score_table_from_path_cached(
         str(score),
         None if manifest is None else str(manifest),
-        _selection_pit_file_cache_signature(score),
-        None if manifest is None else _selection_pit_file_cache_signature(manifest),
+        score_signature,
+        manifest_signature,
         experiment_profile,
         expected_score_sha256,
     )
+    snapshot = _REPLAY_PIT_SCORE_SNAPSHOT.get()
+    if snapshot is not None:
+        paths = (str(score),) if manifest is None else (str(score), str(manifest))
+        signatures = (score_signature,) if manifest is None else (score_signature, manifest_signature)
+        snapshot.observe(("files", *paths), signatures)
+    return table
 
 
 def load_selection_point_in_time_score_table(
@@ -1751,6 +1806,25 @@ def lookup_selection_point_in_time_candidate_score(
     manifest_path_override: str | None = None,
     score_column: str | None = None,
 ) -> dict[str, Any]:
+    snapshot = _REPLAY_PIT_SCORE_SNAPSHOT.get()
+    lookup_key = (
+        str(Path(project_root).resolve()), str(filter_id), str(model_architecture), str(experiment_profile),
+        None if score_path_override is None else str(Path(score_path_override).resolve()),
+        None if manifest_path_override is None else str(Path(manifest_path_override).resolve()),
+    )
+    if snapshot is not None and lookup_key in snapshot.lookups:
+        table, available_from, available_through = snapshot.lookups[lookup_key]
+        return _lookup_selection_pit_score_row(
+            table=table, available_from=available_from, available_through=available_through,
+            ticker=ticker, signal_date=signal_date, filter_id=filter_id,
+            model_architecture=model_architecture, experiment_profile=experiment_profile,
+            score_column=score_column,
+        )
+    contract_descriptor = ("contract", *lookup_key[:4], None)
+    contract_signature = None
+    if snapshot is not None and score_path_override is None:
+        contract_signature = _selection_pit_contract_file_signature(*contract_descriptor[1:])
+        snapshot.observe(contract_descriptor, contract_signature)
     contract = (
         None
         if score_path_override is not None
@@ -1770,6 +1844,23 @@ def lookup_selection_point_in_time_candidate_score(
     )
     available_from = contract.available_from if contract is not None else str(table.attrs.get("available_from") or "")
     available_through = contract.available_through if contract is not None else str(table.attrs.get("available_through") or "")
+    if snapshot is not None:
+        if contract_signature is not None:
+            snapshot.observe(contract_descriptor, _selection_pit_contract_file_signature(*contract_descriptor[1:]))
+        table = table.copy(deep=True)
+        snapshot.lookups[lookup_key] = (table, available_from, available_through)
+    return _lookup_selection_pit_score_row(
+        table=table, available_from=available_from, available_through=available_through,
+        ticker=ticker, signal_date=signal_date, filter_id=filter_id,
+        model_architecture=model_architecture, experiment_profile=experiment_profile,
+        score_column=score_column,
+    )
+
+
+def _lookup_selection_pit_score_row(
+    *, table, available_from, available_through, ticker, signal_date,
+    filter_id, model_architecture, experiment_profile, score_column,
+) -> dict[str, Any]:
     ticker_text = str(ticker or "").strip()
     if not ticker_text:
         raise ValueError("Selection PIT ranking lookup必須提供ticker")
@@ -1839,4 +1930,5 @@ __all__ = [
     "load_selection_point_in_time_score_table",
     "load_selection_point_in_time_score_table_from_path",
     "lookup_selection_point_in_time_candidate_score",
+    "selection_pit_score_replay_snapshot",
 ]
