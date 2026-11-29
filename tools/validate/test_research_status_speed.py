@@ -65,6 +65,16 @@ class ResearchStatusSpeedTests(unittest.TestCase):
                     reports._read_json(path)
             self.assertIsNone(reports._REPORT_READ_SCOPE.get())
 
+    def test_report_scope_rejects_same_metadata_content_change(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "report.json"
+            path.write_text('{"value":1}', encoding="utf-8")
+            with patch("core.file_integrity.file_change_signature", return_value=(1, 2, 3, 4, 5)):
+                with self.assertRaisesRegex(RuntimeError, "report changed during"):
+                    with reports.comparison_report_read_scope():
+                        self.assertEqual(reports._read_json(path), {"value": 1})
+                        path.write_text('{"value":2}', encoding="utf-8")
+
     def test_date_formatting_preserves_parser_values_order_missing_and_index(self):
         for values in (
             ['2020-01-01','2020-01-02','2020-01-01',None],

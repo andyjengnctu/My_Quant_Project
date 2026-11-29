@@ -37,7 +37,7 @@ from filters.breakout_quality.paths import (
 )
 from filters.breakout_quality.contract import DEFAULT_MODEL_FILENAME
 from filters.breakout_quality.artifacts import build_file_manifest
-from core.file_integrity import file_change_signature
+from core.file_integrity import file_content_signature
 from core.breakout_quality_fit_contract_version import published_fit_contract_version_state
 from filters.breakout_quality.model_source_provenance import (
     forward_published_source_provenance_issues,
@@ -272,7 +272,7 @@ def _cached_fitting_cache_header(path_text: str, signature: tuple):
     """Cache only a tiny locator; the model reader still verifies full evidence."""
     path = Path(path_text)
     manifest = json.loads(path.read_text(encoding="utf-8"))
-    if file_change_signature(path) != signature:
+    if file_content_signature(path) != signature:
         raise RuntimeError("FIT cache manifest changed during candidate discovery")
     if not isinstance(manifest, dict):
         raise ValueError("FIT cache manifest is not an object")
@@ -300,7 +300,7 @@ def resource_equivalent_fitting_cache_entry(cache_root: Path, contract: dict[str
         path = entry / "manifest.json"
         try:
             identity, candidate_signature, record = _cached_fitting_cache_header(
-                str(path), file_change_signature(path),
+                str(path), file_content_signature(path),
             )
         except (OSError, UnicodeError, ValueError):
             continue  # Unrelated entries are not evidence for this FIT.

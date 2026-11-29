@@ -4753,11 +4753,23 @@ def validate_research_model_readiness_architecture_case(_base_params):
             dataset_paths.summary.write_text(json.dumps(summary_data), encoding="utf-8")
             fresh = readiness_owner.collect_dataset_readiness(project, **readiness_args)
             check_true("dataset_legit_summary_republication_allows_ready", fresh.ready)
-            with patch.object(dataset_owner, "compute_file_sha256", side_effect=AssertionError(
-                "unchanged physical revision should hit bounded SHA cache"
-            )):
-                check_true("dataset_unchanged_revision_does_not_rehash",
-                           readiness_owner.collect_dataset_readiness(project, **readiness_args).ready)
+            publication_before = {
+                str(path): path.read_bytes()
+                for path in (dataset_paths.summary, *dataset_paths.artifact_paths().values())
+            }
+            with patch.object(dataset_owner, "compute_file_sha256",
+                              wraps=dataset_owner.compute_file_sha256) as current_hashes:
+                unchanged_readiness = [
+                    readiness_owner.collect_dataset_readiness(project, **readiness_args)
+                    for _ in range(2)
+                ]
+            check_true("dataset_unchanged_content_rechecked_without_rebuild",
+                       all(item.ready for item in unchanged_readiness)
+                       and current_hashes.call_count >= 2 * len(dataset_paths.artifact_paths())
+                       and publication_before == {
+                           str(path): path.read_bytes()
+                           for path in (dataset_paths.summary, *dataset_paths.artifact_paths().values())
+                       })
             # Start the race from a *valid* publication. Otherwise a stale
             # summary can reject the file without exercising the concurrent
             # mutation guard at all.
@@ -4923,5 +4935,19 @@ def validate_research_model_readiness_architecture_case(_base_params):
         original_manifest.unlink()
         check_true("derived_target_missing_linked_manifest_invalidates_pit_cache",
                    before_missing != published_signature())
+
+    # Exercise current byte identity at the same canonical readiness boundary.
+    # Metadata-collision fixtures only touch isolated local files; they never
+    # produce models, new scientific IDs, or replacement historical evidence.
+    from tools.validate.check_result_utils import run_unittest_capability_cases
+    from tools.validate.test_source_content_identity import SourceContentIdentityTests
+    from tools.validate.test_score_cache_content import ScoreContentCacheCases
+    from tools.validate.test_score_cache_content_identity import ScoreCacheContentIdentityTests
+    content_rows, content_summary = run_unittest_capability_cases(
+        case_id, "meta_architecture_contract",
+        (SourceContentIdentityTests, ScoreContentCacheCases, ScoreCacheContentIdentityTests),
+    )
+    results.extend(content_rows)
+    summary["content_identity_capability_tests"] = content_summary
 
     return results, summary

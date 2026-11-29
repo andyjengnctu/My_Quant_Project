@@ -126,6 +126,19 @@ class ReusedCopyStorageTest(unittest.TestCase):
         self.assertEqual(storage._run_pair_integrity_record.cache_info().currsize, 0)
         self.assertEqual(detail_read_path(target), source)
 
+    def test_same_metadata_run_receipt_cannot_reuse_old_integrity_record(self):
+        source = self.complete(self.pair("original"))
+        target = self.complete(self.pair("copy", source))
+        target.unlink()
+        marker = target.parents[2] / "strategy_comparison.json"
+        with patch("core.file_integrity.file_change_signature", return_value=(1, 2, 3, 4, 5)):
+            self.assertEqual(detail_read_path(target), source)
+            payload = json.loads(marker.read_text())
+            payload["pair_file_integrity"]["pairs"]["arm"][self.filename] = "0" * 64
+            self.write(marker, payload)
+            with self.assertRaisesRegex(ValueError, "發布時內容不同"):
+                detail_read_path(target)
+
     def test_unavailable_receipt_is_not_cached_and_deleted_marker_is_rechecked(self):
         marker = self.root / "receipt.json"
         self.write(marker, {"pair_file_integrity": {"pairs": {}}})
@@ -270,7 +283,8 @@ class ReusedCopyStorageTest(unittest.TestCase):
         from apps import cleaner
         source, target = self.fixture(pinned=False)
         self.write(self.root / "doc/PROJECT_SETTINGS.md", b"fixture")
-        subprocess.run(["git", "-C", str(self.root), "init", "-q"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.root), "init", "-q"], check=True,
+                       capture_output=True, env=os.environ.copy())
         scientific = {p: p.read_bytes() for p in self.base.rglob("*.json")}
         for answer in ("1", "2"):
             with patch.object(cleaner, "ROOT", self.root), patch("builtins.input", side_effect=[answer, "0"]), contextlib.redirect_stdout(io.StringIO()):

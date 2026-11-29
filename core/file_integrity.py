@@ -107,30 +107,33 @@ def compute_file_sha256(path: str | Path, *, chunk_size: int = 1024 * 1024) -> s
     return digest.hexdigest()
 
 
-@lru_cache(maxsize=4096)
-def _observed_file_sha256(path: str, revision: tuple) -> str:
-    digest = compute_file_sha256(path)
-    if file_change_signature(path) != revision:
-        raise RuntimeError("File changed during SHA256 verification")
-    return digest
-
-
 def compute_observed_file_sha256(path: str | Path) -> str:
-    """Reuse a byte-verified digest only for the same local file revision.
+    """Read current bytes, rejecting detectable changes during observation.
 
-    The bounded process-local cache stores digests, never artifact readiness.
-    Callers still compare the result with their current canonical manifest.
-    Windows uses ChangeTime rather than creation-time ctime; on unsupported
-    filesystems the observation error propagates instead of accepting a hit.
+    Metadata is only a race-detection hint, never authority to reuse a digest:
+    even Windows ChangeTime can collide across rapid same-size writes. Each
+    observation therefore hashes the bytes again before a caller compares the
+    result with its canonical manifest or uses it as a parsed-payload cache key.
     """
     resolved = Path(path).resolve()
     before = file_change_signature(resolved)
     if before == ("missing",):
         raise FileNotFoundError(resolved)
-    digest = _observed_file_sha256(str(resolved), before)
+    digest = compute_file_sha256(resolved)
     if file_change_signature(resolved) != before:
         raise RuntimeError("File changed during SHA256 observation")
     return digest
+
+
+def file_content_signature(path: str | Path) -> tuple:
+    """Current content identity for caches; metadata alone cannot authorize a hit."""
+    revision = file_change_signature(path)
+    if revision == ("missing",):
+        return revision
+    digest = compute_observed_file_sha256(path)
+    if file_change_signature(path) != revision:
+        raise RuntimeError("File changed during content signature observation")
+    return revision, digest
 
 
 def atomic_replace_with_retry(
@@ -394,6 +397,7 @@ def canonical_json_sha256(payload: object, *, length: int | None = None) -> str:
 
 
 __all__ = [
+    "file_content_signature",
     "file_change_signature",
     "atomic_replace_with_retry",
     "exclusive_file_lock",

@@ -167,7 +167,7 @@ class BaselineStorageTest(unittest.TestCase):
             self.assert_published(original)
             self.assert_published(original)
             reads = [call for call in digest.call_args_list if Path(call.args[0]) == original]
-            self.assertEqual(len(reads), 1)
+            self.assertEqual(len(reads), 2)
             original.write_bytes(self.payload.replace(b"123", b"456"))
             os.utime(original, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
             self.assertFalse(completed_pair_file_integrity_matches(
@@ -176,7 +176,20 @@ class BaselineStorageTest(unittest.TestCase):
                 pair_id=original.parent.name, pair_dir=original.parent, required_paths=(original,),
             ))
             reads = [call for call in digest.call_args_list if Path(call.args[0]) == original]
-            self.assertEqual(len(reads), 2)
+            self.assertEqual(len(reads), 3)
+
+    def test_read_scope_rejects_content_change_when_metadata_collides(self):
+        original = self.publish("source", pinned=True)
+        self.publish("others", pinned=True)
+        copy = self.baseline_copy("copy", original)
+        marker = copy.parent / "strategy_comparison.json"
+        before = marker.read_bytes()
+        with patch("core.compare_csv_lineage.file_change_signature", return_value=(1, 2, 3, 4, 5)), \
+             patch("core.file_integrity.file_change_signature", return_value=(1, 2, 3, 4, 5)):
+            with self.assertRaisesRegex(ValueError, "內容在檢查期間變動"):
+                with detail_lineage_read_scope():
+                    self.assertEqual(reused_detail_source(copy), original)
+                    marker.write_bytes(before.replace(b"runs/source/", b"runs/others/"))
 
     def test_read_scope_rechecks_missing_intermediate_and_retained_source_paths(self):
         original = self.publish("a", pinned=True)

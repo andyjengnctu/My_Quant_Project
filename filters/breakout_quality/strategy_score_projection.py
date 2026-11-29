@@ -22,8 +22,8 @@ import numpy as np
 import pandas as pd
 
 from core.file_integrity import (
-    atomic_write_json, canonical_json_sha256, compute_observed_file_sha256,
-    file_change_signature, is_sha256_hex, require_sha256_hex,
+    atomic_write_json, canonical_json_sha256, file_content_signature,
+    is_sha256_hex, require_sha256_hex,
 )
 
 from filters.breakout_quality.ranking_score_store import (
@@ -158,18 +158,19 @@ def required_score_columns_for_dl(
     return tuple(sorted(columns))
 
 
-def _score_file_signature(path: Path, *, expected_sha256: str | None) -> tuple[int, int, str]:
+def _score_file_signature(path: Path, *, expected_sha256: str | None) -> tuple[tuple, str]:
     """Bind projection-cache identity to physical *content*, not file metadata.
 
-    Strategy Compare's artifact planner already computes the physical SHA,
-    which is reused as the cache key. A newly loaded table independently
-    checks that SHA once; candidate-by-candidate lookups never rehash the CSV.
+    Each artifact inspection observes current bytes, including warm cache hits.
+    Candidate-by-candidate runtime lookups use the already validated table.
     """
-    stat = path.stat()
-    digest = compute_observed_file_sha256(path)
+    signature = file_content_signature(path)
+    if signature == ("missing",):
+        raise FileNotFoundError(path)
+    digest = signature[1]
     if expected_sha256 and digest != require_sha256_hex(expected_sha256, field="Selection PIT score sha256"):
         raise ValueError("Selection PIT score在讀取時來源 SHA256 已變更")
-    return int(stat.st_mtime_ns), int(stat.st_size), digest
+    return signature
 
 
 def _projection_digest(*, table, score_column: str) -> str:
@@ -212,11 +213,11 @@ def _projection_digest(*, table, score_column: str) -> str:
 @lru_cache(maxsize=256)
 def _selection_pit_projection_cached(
     score_path: str,
-    signature: tuple[int, int, str],
+    signature: tuple[tuple, str],
     columns: tuple[str, ...],
 ) -> tuple[tuple[str, str], ...]:
     table = load_selection_point_in_time_score_table_from_path(
-        score_path, expected_score_sha256=signature[2],
+        score_path, expected_score_sha256=signature[1],
     )
     output: list[tuple[str, str]] = []
     for column in columns:
@@ -250,7 +251,6 @@ def compute_score_projection_sha256s(
         # Keep non-PIT sources on their existing whole-artifact identity until a
         # dedicated migration is scientifically required.
         return {}
-    before = file_change_signature(path)
     signature = _score_file_signature(path, expected_sha256=score_file_sha256)
     cache_path = None
     if projection_cache_dir is not None:
@@ -261,16 +261,16 @@ def compute_score_projection_sha256s(
             if "implementation" not in scope:
                 scope["implementation"] = _projection_implementation_sha256()
             implementation = scope["implementation"]
-        identity = {"schema_version":SCORE_PROJECTION_SCHEMA_VERSION, "score_sha256":signature[2],
+        identity = {"schema_version":SCORE_PROJECTION_SCHEMA_VERSION, "score_sha256":signature[1],
                     "implementation":implementation, "columns":list(requested)}
         cache_path = Path(projection_cache_dir) / (canonical_json_sha256(identity) + ".json")
         cached = _read_projection_cache(cache_path, identity)
         if cached is not None:
-            if file_change_signature(path) != before:
+            if file_content_signature(path) != signature:
                 raise RuntimeError("Selection PIT score changed during projection inspection")
             return cached
     result = dict(_selection_pit_projection_cached(str(path), signature, requested))
-    if file_change_signature(path) != before:
+    if file_content_signature(path) != signature:
         raise RuntimeError("Selection PIT score changed during projection inspection")
     if cache_path is not None:
         body = {"identity":identity, "projections":result}

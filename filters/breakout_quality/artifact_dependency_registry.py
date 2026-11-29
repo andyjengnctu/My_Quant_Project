@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from core.file_integrity import file_change_signature
+from core.file_integrity import file_content_signature
 from core.research_policy import get_research_artifact_preparation_policy
 from core.breakout_quality_runtime import (
     CONTINUOUS_RANKER_CONTEXT_SOURCE_PREDICTED_SAFETY,
@@ -230,7 +230,7 @@ def _linked_target_manifest_for_revision(
 ) -> Path | None:
     """Resolve a published derived Target's source manifest without new lineage rules.
 
-    Only a new physical revision of the derived manifest needs JSON parsing.
+    Parse only after a freshly observed content signature changes.
     The original Target validator still owns all source SHA and dataset checks.
     """
     if revision == ("missing",):
@@ -240,7 +240,7 @@ def _linked_target_manifest_for_revision(
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         payload = None  # The canonical Target validator rejects malformed manifests.
-    if file_change_signature(path) != revision:
+    if file_content_signature(path) != revision:
         raise RuntimeError("Continuous Target manifest changed during upstream version check")
     if not isinstance(payload, dict):
         return None
@@ -263,19 +263,19 @@ def model_upstream_publication_signature(
     model_architecture: str,
     experiment_profile: str,
 ) -> tuple:
-    """Cheap physical-version hint for cached consumers of canonical upstream truth.
+    """Current content signatures for cached consumers of canonical upstream truth.
 
     Include the published physical Dataset/Target/context artifacts as well as
     their manifests: out-of-band byte changes must also invalidate PIT caches.
     A changed Dataset/Target/context publication forces the consumer to re-run
     ``collect_model_upstream_readiness`` and its existing source-provenance gates.
-    This metadata hint is never a scientific or content identity.
+    Fresh byte hashes authorize cache hits; no scientific identity is changed.
     """
     paths = _model_upstream_publication_paths(
         str(Path(project_root).resolve()), str(filter_id),
         str(model_architecture), str(experiment_profile),
     )
-    revisions = [file_change_signature(path) for path in paths]
+    revisions = [file_content_signature(path) for path in paths]
     linked_revisions = []
     for path, revision in zip(paths, revisions):
         if (path.name != TARGET_MANIFEST_FILENAME
@@ -285,7 +285,7 @@ def model_upstream_publication_signature(
         if source_manifest is not None:
             # A derived Target is validated against its source Target manifest;
             # changing that manifest must invalidate cached PIT legality as well.
-            linked_revisions.append(file_change_signature(source_manifest))
+            linked_revisions.append(file_content_signature(source_manifest))
     return tuple(revisions + linked_revisions)
 
 

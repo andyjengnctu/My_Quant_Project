@@ -21,6 +21,7 @@ from core.strategy_compare_storage_evidence import (
 )
 from core.file_integrity import (
     atomic_write_json, compute_file_sha256, compute_observed_file_sha256, file_change_signature,
+    file_content_signature,
     is_sha256_hex, load_json_strict, load_json_object_or_none,
 )
 
@@ -278,7 +279,7 @@ class _UnavailableRunReceipt(Exception):
 def _run_pair_integrity_record(path: Path, revision: tuple):
     """Retain only the small receipt, never the run's large result tables."""
     payload = load_json_object_or_none(path)
-    if file_change_signature(path) != revision:
+    if file_content_signature(path) != revision:
         raise ValueError("REUSE 完整性收據在讀取期間變動")
     if not isinstance(payload, dict):
         raise _UnavailableRunReceipt
@@ -286,14 +287,13 @@ def _run_pair_integrity_record(path: Path, revision: tuple):
 
 
 def _current_run_pair_integrity_record(path: Path):
-    # AI: Cache parsing, not authorization. Re-observe the physical revision on
-    # every read, including Windows ChangeTime for restored-mtime rewrites.
-    revision = file_change_signature(path)
+    # Cache parsing only after verifying current bytes, even when metadata collides.
+    revision = file_content_signature(path)
     try:
         record = _run_pair_integrity_record(path, revision)
     except _UnavailableRunReceipt:
         return None
-    if file_change_signature(path) != revision:
+    if file_content_signature(path) != revision:
         raise ValueError("REUSE 完整性收據在驗證期間變動")
     return record
 

@@ -6,7 +6,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 
-from core.file_integrity import compute_file_sha256, file_change_signature
+from core.file_integrity import compute_file_sha256, file_content_signature
 
 import numpy as np
 import pandas as pd
@@ -101,8 +101,8 @@ def _load_binary_point_in_time_score_table_cached(
 
 def _binary_pit_file_signature(manifest_path: str, scores_path: str) -> tuple:
     return (
-        file_change_signature(manifest_path),
-        file_change_signature(scores_path),
+        file_content_signature(manifest_path),
+        file_content_signature(scores_path),
     )
 
 

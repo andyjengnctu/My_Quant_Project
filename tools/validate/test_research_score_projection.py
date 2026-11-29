@@ -71,21 +71,22 @@ class ProjectionDigestTests(unittest.TestCase):
         table = table_for([1.])
         with patch.object(projection, "load_selection_point_in_time_score_table_from_path", return_value=table) as reader:
             first = [projection._selection_pit_projection_cached(
-                f"source_{i}.csv", (1, 42, "a" * 64), ("score",),
+                f"source_{i}.csv", ((1, 42), "a" * 64), ("score",),
             ) for i in range(20)]
             repeat = [projection._selection_pit_projection_cached(
-                f"source_{i}.csv", (1, 42, "a" * 64), ("score",),
+                f"source_{i}.csv", ((1, 42), "a" * 64), ("score",),
             ) for i in range(20)]
             self.assertEqual(first, repeat)
             self.assertEqual(reader.call_count, 20)
+            reader.assert_called_with("source_19.csv", expected_score_sha256="a" * 64)
             reader.return_value = table_for([2.])
             changed = projection._selection_pit_projection_cached(
-                "source_0.csv", (1, 42, "b" * 64), ("score",),
+                "source_0.csv", ((1, 42), "b" * 64), ("score",),
             )
             self.assertNotEqual(first[0], changed)
             self.assertEqual(reader.call_count, 21)
             projection.clear_selection_point_in_time_projection_cache()
-            projection._selection_pit_projection_cached("source_0.csv", (1, 42, "b" * 64), ("score",))
+            projection._selection_pit_projection_cached("source_0.csv", ((1, 42), "b" * 64), ("score",))
             self.assertEqual(reader.call_count, 22)
 
 

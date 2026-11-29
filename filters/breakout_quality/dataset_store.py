@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -207,12 +206,11 @@ def market_set_artifact_metadata_reasons(
             )
     return reasons
 
-@lru_cache(maxsize=256)
 def _revision_verified_sha256(path: str, revision: tuple) -> str:
-    """Verify bytes once per physical revision, not once per model/PIT lookup.
+    """Verify current bytes; physical metadata is only a concurrent-write hint.
 
-    The revision is a cache invalidation hint only; the expected SHA from the
-    canonical dataset_summary remains the sole content truth.
+    Windows can report the same revision for a rapid same-size rewrite whose
+    mtime was restored. Never let that hint bypass the published SHA check.
     """
     digest = compute_file_sha256(path)
     if file_change_signature(path) != revision:

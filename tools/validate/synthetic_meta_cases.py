@@ -5497,7 +5497,11 @@ def validate_research_report_contract_freeze_case(_base_params):
         and source_check.call_args.kwargs.get("report") is control_payload,
         detail=str(source_check.call_args),
     )
-    with patch.object(app, "_load_reusable_continuous_forward_contract", return_value=(reusable_contract, None)), \
+    # Synthetic report readiness and publication version must share an isolated
+    # root; a local older FIT correctly overrides REUSE with Force Rebuild.
+    with tempfile.TemporaryDirectory() as reuse_test_dir, \
+         patch.object(app, "PROJECT_ROOT", Path(reuse_test_dir)), \
+         patch.object(app, "_load_reusable_continuous_forward_contract", return_value=(reusable_contract, None)), \
          patch.object(app, "_run_command", side_effect=AssertionError("REUSE path must not train")):
         code, contract, action = app._ensure_continuous_forward_model_report(
             "synthetic", model_id="MODEL-REUSE", settings=settings,
@@ -5578,7 +5582,9 @@ def validate_research_report_contract_freeze_case(_base_params):
 
     # Missing/stale/incomplete artifact contract automatically takes canonical BUILD path.
     plan = SimpleNamespace(blocked=False)
-    with patch.object(
+    with tempfile.TemporaryDirectory() as build_test_dir, patch.object(
+        app, "PROJECT_ROOT", Path(build_test_dir),
+    ), patch.object(
         app, "_load_reusable_continuous_forward_contract",
         side_effect=[(None, "synthetic missing"), (reusable_contract, None)],
     ), patch.object(app, "_collect_continuous_research_input_plan", return_value=plan), \

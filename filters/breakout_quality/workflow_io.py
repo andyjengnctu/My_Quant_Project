@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from core.data_utils import discover_unique_csv_inputs, sanitize_ohlcv_dataframe
-from core.file_integrity import atomic_write_text, file_change_signature
+from core.file_integrity import atomic_write_text, file_content_signature
 from core.dataset_profiles import get_dataset_dir, normalize_dataset_profile_key
 from filters.breakout_quality.artifacts import compute_file_sha256
 from filters.breakout_quality.contract import (
@@ -313,7 +313,8 @@ def load_validated_dataset_bundle(
     if metadata_reasons:
         raise ValueError("dataset artifact metadata 不一致: " + "; ".join(metadata_reasons))
     assert isinstance(artifact_records, dict)
-    # AI: The summary and all backing files define one local physical revision.
+    # AI: Fresh content signatures of the summary and all backing files define
+    # the cache key; metadata collisions must never authorize a stale hit.
     # Each revision still passes the complete canonical SHA/shape/row checks on
     # first use. Source freshness and caller-specific policy stay outside the
     # cache and run on EVERY request, including diagnostic-only consumers.
@@ -333,7 +334,7 @@ def load_validated_dataset_bundle(
 
 def _dataset_bundle_revision(paths) -> tuple:
     return tuple(
-        (str(path.resolve()), file_change_signature(path))
+        (str(path.resolve()), file_content_signature(path))
         for path in (paths.summary, *paths.artifact_paths().values())
     )
 
@@ -342,8 +343,8 @@ def _dataset_bundle_revision(paths) -> tuple:
 def _load_validated_dataset_payload(paths, revision: tuple, summary_json: str):
     """Keep the validated event table for one current Dataset revision.
 
-    A stat revision is an invalidation hint, never proof of valid content.
-    Nothing is persisted; a fresh process verifies SHA256 and every invariant.
+    Every call observes current bytes before a cached payload can be reused.
+    Nothing is persisted; each content change verifies SHA256 and invariants.
     No mmap handle is retained, and callers receive a copy of the event table.
     """
     if _dataset_bundle_revision(paths) != revision:

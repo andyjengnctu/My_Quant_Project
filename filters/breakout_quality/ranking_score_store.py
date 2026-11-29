@@ -36,7 +36,7 @@ from core.file_integrity import compute_file_sha256 as compute_strict_file_sha25
 from filters.breakout_quality.pit_fold_provenance import (
     pit_fold_file_signatures, validate_pit_fold_evidence,
 )
-from core.file_integrity import file_change_signature
+from core.file_integrity import file_content_signature
 from filters.breakout_quality.pit_group_selection import validate_standard_validation_score_scope
 from filters.breakout_quality.ranker_sample_contract import build_score_eligibility_contract
 from filters.breakout_quality.ranker_training_contract import (
@@ -549,7 +549,7 @@ def _selection_pit_artifact_paths(
 
 @lru_cache(maxsize=32)
 def _pit_signature_manifest(manifest_path: str, file_signature: tuple) -> dict[str, Any]:
-    """Only parse the aggregate manifest after its physical revision changes."""
+    """Only parse the aggregate manifest after its observed content changes."""
     del file_signature  # Stable cache identity; no semantic role in parsed JSON.
     manifest = Path(manifest_path)
     return _read_json_object(
@@ -564,7 +564,7 @@ def _selection_pit_contract_file_signature(
     experiment_profile: str,
     point_in_time_dir_override: str | None,
 ) -> tuple:
-    """Cheap PIT + upstream publication hint; canonical SHA gates remain unchanged."""
+    """Observe PIT and upstream bytes before reusing a validated contract."""
     paths = _selection_pit_artifact_paths(
         Path(project_root), filter_id, model_architecture, experiment_profile,
         point_in_time_dir_override,
@@ -574,7 +574,7 @@ def _selection_pit_contract_file_signature(
     )
 
     manifest_path = paths[1]
-    aggregate_signature = tuple(file_change_signature(path) for path in paths)
+    aggregate_signature = tuple(file_content_signature(path) for path in paths)
     fold_signatures = ()
     # A SCORE-only publication legitimately has no Audit; do not require Fold
     # evidence just to report that downstream Audit is absent.
@@ -886,8 +886,8 @@ def load_selection_point_in_time_ranking_contract(
     """Return a validated Ranking/Audit contract for the current PIT revision.
 
     Another process may republish PIT or its upstream Dataset/Target/context
-    without invoking this process's cache-clear callback. Physical-version
-    hints are cheap; source SHA and model-validation gates run on cache misses.
+    without invoking this process's cache-clear callback. Observe source bytes
+    before every cache lookup; semantic gates rerun when those bytes change.
     """
     root = str(Path(project_root).resolve())
     override = None
@@ -937,8 +937,8 @@ def clear_selection_point_in_time_ranking_contract_cache() -> None:
 
 
 def _selection_pit_file_cache_signature(path: Path) -> tuple:
-    """Use the shared physical-version hint for same-mtime atomic replacements."""
-    return file_change_signature(path)
+    """Observe bytes as well as metadata before reusing a parsed score table."""
+    return file_content_signature(path)
 
 
 def _normalized_score_dates(values: pd.Series) -> pd.Series:
@@ -1045,9 +1045,9 @@ def _load_selection_point_in_time_score_table_from_path_cached(
     indexed.attrs["available_from"] = available_from or str(table["date"].min())
     indexed.attrs["available_through"] = available_through or str(table["date"].max())
     # A publication raced the read. Do not cache a DataFrame with uncertain provenance.
-    if (file_change_signature(path) != original_score_signature
+    if (file_content_signature(path) != original_score_signature
             or (manifest_path not in (None, "")
-                and file_change_signature(manifest_file) != original_manifest_signature)):
+                and file_content_signature(manifest_file) != original_manifest_signature)):
         raise RuntimeError("Selection PIT 工件在讀取期間更新；請重新載入")
     return indexed
 
@@ -1063,9 +1063,8 @@ def load_selection_point_in_time_score_table_from_path(
 
     Isolated multi-seed replay supplies a score-path override and may perform
     thousands of candidate lookups against the same table.  Keying the cache by
-    path *and* file stat signature keeps those lookups O(index lookup) instead of
-    reparsing the entire CSV for every candidate, while still invalidating a file
-    that is rebuilt in place during resume/recovery.
+    path and observed content preserves parsed-table reuse while invalidating
+    in-place rewrites, including metadata collisions during resume/recovery.
     """
 
     score = Path(score_path).resolve()
@@ -1438,7 +1437,7 @@ def _continuous_ranker_oos_contract_file_signature(
     *,
     require_scores: bool,
 ) -> tuple:
-    """Cheap publication-version hint; SHA validation stays with the contract owner."""
+    """Observe publication bytes; semantic validation stays with the contract owner."""
     root = Path(project_root).resolve()
     artifacts = resolve_filter_artifact_paths(root, filter_id, model_architecture, experiment_profile)
     output_dir = resolve_filter_model_output_dir(root, filter_id, model_architecture, experiment_profile)
@@ -1450,7 +1449,7 @@ def _continuous_ranker_oos_contract_file_signature(
         files.append(resolve_continuous_ranker_oos_score_path(
             root, filter_id, model_architecture, experiment_profile,
         ))
-    return tuple(file_change_signature(path) for path in files)
+    return tuple(file_content_signature(path) for path in files)
 
 
 @lru_cache(maxsize=16)
@@ -1587,7 +1586,7 @@ def _load_continuous_ranker_oos_score_table_from_path_cached(
     indexed = frame.set_index(["ticker", "date"]).sort_index()
     indexed.attrs["available_from"] = available_from
     indexed.attrs["available_through"] = available_through
-    if file_signature != file_change_signature(path):
+    if file_signature != file_content_signature(path):
         raise RuntimeError("Continuous ranker OOS Score 在讀取期間更新；請重新載入")
     return indexed
 
@@ -1601,7 +1600,7 @@ def load_continuous_ranker_oos_score_table_from_path(
     if not path.is_file():
         raise FileNotFoundError(f"找不到Continuous ranker scores: {path.name}")
     return _load_continuous_ranker_oos_score_table_from_path_cached(
-        str(path), str(experiment_profile), file_change_signature(path),
+        str(path), str(experiment_profile), file_content_signature(path),
     )
 
 
@@ -1637,13 +1636,13 @@ class VerifiedForwardScoreBinding:
     file_pins: tuple
 
     def verify(self, *, score_path, filter_id, model_architecture, experiment_profile):
-        from core.file_integrity import file_change_signature
+        from core.file_integrity import file_content_signature
         expected = (str(filter_id), str(model_architecture), str(experiment_profile))
         actual = (self.contract.filter_id, self.contract.model_architecture,
                   self.contract.experiment_profile)
         if actual != expected or Path(score_path).resolve() != self.contract.score_path.resolve():
             raise ValueError("Forward score binding identity/path mismatch")
-        if not self.file_pins or any(file_change_signature(Path(path)) != signature
+        if not self.file_pins or any(file_content_signature(Path(path)) != signature
                                      for path, signature in self.file_pins):
             raise ValueError("Forward score binding changed after READY validation")
         return self.contract

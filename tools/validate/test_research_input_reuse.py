@@ -73,9 +73,7 @@ class DatasetReuseTests(unittest.TestCase):
         self.addCleanup(gc.collect)
         self.paths, self.summary = make_dataset(Path(self.tmp.name))
         io._load_validated_dataset_payload.cache_clear()
-        dataset_store._revision_verified_sha256.cache_clear()
         self.addCleanup(io._load_validated_dataset_payload.cache_clear)
-        self.addCleanup(dataset_store._revision_verified_sha256.cache_clear)
         self.mapping = patch.object(io, "dataset_paths", return_value=self.paths)
         self.mapping.start()
         self.addCleanup(self.mapping.stop)
@@ -86,7 +84,7 @@ class DatasetReuseTests(unittest.TestCase):
     def rewrite_summary(self, summary=None):
         self.paths.summary.write_text(json.dumps(summary or self.summary), encoding="utf-8")
 
-    def test_unchanged_load_reuses_byte_checks_and_row_validation(self):
+    def test_unchanged_load_rechecks_bytes_and_reuses_row_validation(self):
         with patch.object(dataset_store, "compute_file_sha256", wraps=integrity.compute_file_sha256) as hashes, \
              patch.object(io, "_validate_future_paths", wraps=io._validate_future_paths) as paths, \
              patch.object(io, "read_breakout_quality_csv", wraps=io.read_breakout_quality_csv) as csv:
@@ -98,6 +96,8 @@ class DatasetReuseTests(unittest.TestCase):
                 np.testing.assert_array_equal(first[2], repeat[2])
                 np.testing.assert_array_equal(first[3], repeat[3])
                 pd.testing.assert_frame_equal(first[4], repeat[4])
+            # Parsing validates the published hashes once; the outer content
+            # signature re-hashes current bytes on every request before reuse.
             self.assertEqual(hashes.call_count, len(self.paths.artifact_paths()))
             self.assertEqual(paths.call_count, 1)
             self.assertEqual(csv.call_count, 1)
@@ -217,17 +217,33 @@ class FileObservationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        integrity._observed_file_sha256.cache_clear()
-        self.addCleanup(integrity._observed_file_sha256.cache_clear)
         self.path = Path(self.tmp.name) / "input.csv"
         self.path.write_bytes(b"original")
 
-    def test_identical_files_are_hashed_once_per_process_revision(self):
+    def test_each_observation_revalidates_current_bytes(self):
         expected = integrity.compute_file_sha256(self.path)
         with patch.object(integrity, "compute_file_sha256", wraps=integrity.compute_file_sha256) as raw:
             for _ in range(5):
                 self.assertEqual(integrity.compute_observed_file_sha256(self.path), expected)
-            self.assertEqual(raw.call_count, 1)
+            self.assertEqual(raw.call_count, 5)
+
+    def test_metadata_collision_cannot_hide_mutation_or_restoration(self):
+        with patch.object(integrity, "file_change_signature", return_value=(1, 2, 8, 3, 4)):
+            first = integrity.compute_observed_file_sha256(self.path)
+            self.path.write_bytes(b"modified")
+            changed = integrity.compute_observed_file_sha256(self.path)
+            self.assertEqual(changed, integrity.compute_file_sha256(self.path))
+            self.assertNotEqual(first, changed)
+            self.path.write_bytes(b"original")
+            self.assertEqual(integrity.compute_observed_file_sha256(self.path), first)
+
+    def test_content_signature_detects_collision_and_missing_file(self):
+        with patch.object(integrity, "file_change_signature", return_value=(1, 2, 8, 3, 4)):
+            original = integrity.file_content_signature(self.path)
+            self.path.write_bytes(b"modified")
+            self.assertNotEqual(integrity.file_content_signature(self.path), original)
+        self.path.unlink()
+        self.assertEqual(integrity.file_content_signature(self.path), ("missing",))
 
     def test_restored_mtime_and_atomic_replacement_invalidate(self):
         before = self.path.stat()
@@ -248,7 +264,7 @@ class FileObservationTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             integrity.compute_observed_file_sha256(self.path)
 
-    def test_hash_race_is_rejected_and_not_cached(self):
+    def test_detectable_hash_race_is_rejected(self):
         original = integrity.compute_file_sha256
 
         def changed(path):
@@ -256,10 +272,10 @@ class FileObservationTests(unittest.TestCase):
             self.path.write_bytes(b"modified")
             return digest
 
-        with patch.object(integrity, "compute_file_sha256", side_effect=changed):
+        with patch.object(integrity, "compute_file_sha256", side_effect=changed), \
+             patch.object(integrity, "file_change_signature", side_effect=[(1, 2, 8, 3, 4), (1, 2, 8, 3, 5)]):
             with self.assertRaisesRegex(RuntimeError, "changed"):
                 integrity.compute_observed_file_sha256(self.path)
-        self.assertEqual(integrity._observed_file_sha256.cache_info().currsize, 0)
 
     def test_windows_uses_change_time_and_closes_handle(self):
         class BasicInfo(ctypes.Structure):
@@ -329,7 +345,7 @@ class FileObservationTests(unittest.TestCase):
 
 
 class FoldEvidenceObservationTests(unittest.TestCase):
-    def test_fold_hash_reuse_preserves_manifest_checks_and_detects_restored_mtime_writes(self):
+    def test_fold_observation_revalidates_manifest_and_restored_mtime_writes(self):
         from copy import deepcopy
         from filters.breakout_quality.artifacts import build_file_manifest
         from filters.breakout_quality.pit_fold_provenance import pit_fold_evidence_paths, validate_pit_fold_evidence
@@ -346,19 +362,17 @@ class FoldEvidenceObservationTests(unittest.TestCase):
             with patch.object(integrity, "compute_file_sha256", wraps=integrity.compute_file_sha256) as hashes:
                 validate_pit_fold_evidence(root, manifest=manifest, **options)
                 validate_pit_fold_evidence(root, manifest=manifest, **options)
-                self.assertEqual(hashes.call_count, len(paths))
+                self.assertEqual(hashes.call_count, 2 * len(paths))
                 changed_receipt = deepcopy(manifest)
                 changed_receipt["folds"][0]["artifacts"]["checkpoint"]["sha256"] = "0" * 64
                 with self.assertRaisesRegex(ValueError, "雜湊不一致"):
                     validate_pit_fold_evidence(root, manifest=changed_receipt, **options)
-                self.assertEqual(hashes.call_count, len(paths))
                 checkpoint = paths["checkpoint"]
                 stamp = checkpoint.stat()
                 checkpoint.write_bytes(b"modified")
                 os.utime(checkpoint, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
                 with self.assertRaisesRegex(ValueError, "雜湊不一致"):
                     validate_pit_fold_evidence(root, manifest=manifest, **options)
-                self.assertEqual(hashes.call_count, len(paths) + 1)
 
 
 class FuturePathTests(unittest.TestCase):

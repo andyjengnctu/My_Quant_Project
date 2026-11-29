@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Mapping
 
-from core.file_integrity import compute_observed_file_sha256, file_change_signature
+from core.file_integrity import compute_observed_file_sha256, file_content_signature
 from core.research_execution_resources import research_cpu_lanes
 from filters.breakout_quality.artifacts import build_file_manifest
 from filters.breakout_quality.contract import DEFAULT_MODEL_FILENAME
@@ -120,7 +120,7 @@ def pit_fold_file_signatures(
     experiment_profile: str, manifest: Mapping[str, Any],
     point_in_time_dir_override: str | Path | None = None,
 ) -> tuple:
-    """Cheap cache hint including Fold bytes, not a replacement for SHA checks."""
+    """Observe every Fold file's bytes before reusing aggregate validation."""
     observed = []
     last_id = None
     paths: dict[str, Path] = {}
@@ -133,5 +133,5 @@ def pit_fold_file_signatures(
                 point_in_time_dir_override=point_in_time_dir_override,
             )
             last_id = fold_id
-        observed.append((fold_id, key, file_change_signature(paths[key])))
+        observed.append((fold_id, key, file_content_signature(paths[key])))
     return tuple(observed)

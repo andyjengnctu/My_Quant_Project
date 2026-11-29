@@ -146,6 +146,7 @@ def _build_source_data_inventory(
 
 def _source_content_witness(
     project_root: str | Path, dataset: str, inventory: Mapping[str, Any],
+    *, require_existing: bool = False,
 ) -> str:
     """Detect a same-metadata source rewrite without changing legacy identity.
 
@@ -175,8 +176,8 @@ def _source_content_witness(
         for token in (str(ticker), path.relative_to(data_dir).as_posix(), file_hash):
             content.update(token.encode("utf-8"))
             content.update(b"\0")
-        # Exactly the historic Oracle Replay dataset SHA algorithm. This
-        # runs during the canonical source-content check, not on menu entry.
+        # Exactly the historic Oracle Replay dataset SHA algorithm. Reuse
+        # verifies this content without changing the published identity.
         price_digest.update(str(ticker).encode("utf-8") + b"\0")
         price_digest.update(file_hash.encode("ascii") + b"\n")
     # Detect additions/deletions and regular metadata changes during the scan.
@@ -193,8 +194,14 @@ def _source_content_witness(
         "csv_content_sha256": content.hexdigest(),
         "csv_file_count": len(csv_inputs),
     }
-    witness_dir.mkdir(parents=True, exist_ok=True)
+    if require_existing:
+        if not witness.is_file():
+            raise ValueError("Published source content witness missing; read cannot recreate it")
+    else:
+        witness_dir.mkdir(parents=True, exist_ok=True)
     if not witness.exists():
+        if require_existing:
+            raise ValueError("Published source content witness disappeared during read")
         # An immutable, atomic first observation. Never overwrite a previous
         # observation even when another process races to publish it. A staged
         # hard-link is atomic on the same volume on Windows and POSIX.
@@ -246,9 +253,8 @@ def _price_file_revision(root: Path, profile: str, *, fast_read: bool = False) -
 
     The publication signature also includes inode/creation-or-change time so
     rewrites which restore the old mtime/size cannot silently pass on POSIX.
-    Windows still requires a producer-managed generation for strong guarantees:
-    external writers with privileges to spoof all metadata are outside this
-    witness's trust boundary and must be caught by a new content publication.
+    This hint can collide on Windows without any special privileges. Readers
+    must also verify current content against the existing immutable witness.
     """
     data_root = (_published_source_data_dir(root, profile)[0]
                  if fast_read else Path(get_dataset_dir(str(root), profile)).resolve())
@@ -348,7 +354,7 @@ def read_published_price_inventory(project_root: str | Path, dataset: str) -> st
 
 
 def _read_published_price_inventory(project_root: str | Path, dataset: str) -> str | None:
-    """Read only the small published proof and file metadata, NEVER CSV content.
+    """Verify the published proof against current CSV bytes without publishing.
 
     None means legacy Research data was not yet published with this capability;
     callers must continue using the original strict full-content verifier.
@@ -392,7 +398,14 @@ def _read_published_price_inventory(project_root: str | Path, dataset: str) -> s
                 or not is_sha256_hex(proof.get("csv_content_sha256"))
                 or canonical_json_sha256(proof) != identity["content_witness_sha256"]):
             raise ValueError("Published price content witness has changed")
-        # A rewrite between the metadata checks cannot pass unnoticed.
+        # Metadata is not a content identity: same-size restored-mtime writes
+        # can retain every observed timestamp on Windows. Recheck bytes even
+        # for an existing manifest, without creating or replacing evidence.
+        actual_price_sha = _source_content_witness(
+            root, profile, inventory, require_existing=True,
+        )
+        if actual_price_sha != identity["price_inventory_sha256"]:
+            raise ValueError("Published price SHA does not match current source content")
         if (_build_source_data_inventory(root, profile, published_manifest_check=True) != inventory
                 or _price_file_revision(root, profile, fast_read=True) != revision):
             raise ValueError("Source inventory or physical revision changed while verifying price manifest")
@@ -410,7 +423,7 @@ def certify_existing_dataset_price_generation(project_root: str | Path,
     match the actual canonical source inventory, then the *original* full-byte
     source witness is verified before the source owner atomically publishes a
     price-only evidence projection. Replay receipts and Dataset summary bytes
-    are never modified; repeat previews only inspect the small manifest.
+    are never modified; repeat previews recheck bytes against existing proof.
 
     Price-only/isolated research fixtures without a published Dataset do not
     meet this condition and retain the exact historical strict SHA fallback.

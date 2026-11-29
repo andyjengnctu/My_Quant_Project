@@ -12,7 +12,7 @@ from core.research_orchestration import ResearchArtifactAction, ResearchArtifact
 from core.file_integrity import (
     canonical_json_sha256,
     compute_file_sha256,
-    file_change_signature,
+    file_content_signature,
     load_json_object_or_none as _load_report_json,
 )
 
@@ -96,7 +96,7 @@ def comparison_report_read_scope():
     finally:
         _REPORT_READ_SCOPE.reset(token)
     for path, (revision, _payload) in observed.items():
-        if file_change_signature(path) != revision:
+        if file_content_signature(path) != revision:
             raise RuntimeError("Strategy comparison report changed during inspection")
 
 
@@ -106,9 +106,9 @@ def _read_json(path):
         return _load_report_json(path)
     path = Path(path).absolute()
     if path not in observed:
-        before = file_change_signature(path)
+        before = file_content_signature(path)
         payload = _load_report_json(path)
-        if file_change_signature(path) != before:
+        if file_content_signature(path) != before:
             raise RuntimeError("Strategy comparison report changed while reading")
         observed[path] = (before, payload)
     return observed[path][1]

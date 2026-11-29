@@ -11,6 +11,7 @@
 - **Phase supervision**：inner train、validation、final refit 分別使用自己的合法 source cohort，資訊日與 label maturity 都必須嚴格早於各階段 cutoff；scalar percentile、Safety／HS membership、conditional MFE 與多頭 auxiliary 使用同一來源邊界。未成熟列的增刪或變動不得改變合法樣本的 loss／gradient；validation 與 refit 保留各自合法完整樣本。
 - **Dataset ingestion v2**：CSV reader 只負責可讀性與清理，history／feature／label maturity 由逐列契約判定。舊 event Dataset cache 沒有現行 ingestion 證據時須由 canonical Dataset producer 完整重建；此為 ingestion 實作版本，不是新 storage／feature／Target 身分。下游再依原 cohort、內容雜湊與 FIT owner 決定失效範圍，不能自行把舊 cache 當成已驗證相容。
 - **Origin lifecycle**：一般候選、持倉、pending continuation、ensemble／STOP re-entry，以及有同一依賴的 trade-path teacher，固定原始 Params／indicator／history context，並從原來源讀取每日更新值；合法新 setup 仍可按既有規則替代舊延續。raw T40 真值不因這項交易路徑修復改版。
+- **內容身分複核**：Windows 快速連續改寫可能連 ChangeTime 都相同，因此檔案 metadata 只能作競態提示。Dataset、已發布價格來源、FIT／PIT／OOS／runtime scores、上游 manifest 與結果收據的暖快取，必須重讀內容摘要後才接受既有解析結果；不得以時間戳命中跳過 canonical SHA 驗證。此為拒絕錯誤工件重用的修復，不改模型／交易公式，不追加 FIT／Replay 升版；正式 Oracle 來源證據隨實際來源重新建置。
 
 | 現行模型 | 原 FIT → 現行 FIT | 實作影響 |
 |---|---|---|

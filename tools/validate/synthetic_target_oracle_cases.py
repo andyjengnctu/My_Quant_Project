@@ -6684,7 +6684,7 @@ class OraclePublishedPriceGenerationManifestCases(TestCase):
                 encoding="utf-8")
         return data_dir
 
-    def test_canonical_price_publisher_preserves_existing_price_sha_and_never_rehashes_in_reuse(self):
+    def test_canonical_price_publisher_rechecks_bytes_and_preserves_existing_identity(self):
         from filters.breakout_quality import source_inventory as owner
         from services.audit import oracle_replay_artifacts as artifacts
         with tempfile.TemporaryDirectory() as tmp:
@@ -6698,17 +6698,11 @@ class OraclePublishedPriceGenerationManifestCases(TestCase):
                 owner._price_file_revision(root, "reduced"))
             original_manifest = manifest.read_bytes()
             self.assertEqual(legacy_price, owner.read_published_price_inventory(root, "reduced"))
-            csv_open = Path.open
-
-            def fail_on_csv(path, *args, **kwargs):
-                if path.suffix.lower() == ".csv":
-                    self.fail("REUSE must not reopen source price bytes")
-                return csv_open(path, *args, **kwargs)
-
-            with patch.object(Path, "open", fail_on_csv), \
-                 patch.object(artifacts, "compute_file_sha256", side_effect=AssertionError("content SHA forbidden")):
+            with patch.object(owner, "compute_observed_file_sha256",
+                              wraps=owner.compute_observed_file_sha256) as current_bytes:
                 for _ in range(3):
                     self.assertEqual(artifacts.price_inventory_sha256(root, "reduced"), legacy_price)
+            self.assertGreaterEqual(current_bytes.call_count, 3 * len(list(data_dir.glob("*.csv"))))
             self.assertEqual(manifest.read_bytes(), original_manifest)
             # Publication of the same immutable generation is idempotent.
             self.assertEqual(owner.build_source_data_inventory(
@@ -6792,9 +6786,14 @@ class OraclePublishedPriceGenerationManifestCases(TestCase):
             os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
             with self.assertRaisesRegex(ValueError, "內容已變更"):
                 owner.build_source_data_inventory(root, "reduced")
-            # Oracle's cheap manifest preflight must also reject changed
-            # physical revision without opening the CSV bytes.
-            self.assertNotEqual(artifacts.price_inventory_sha256(root, "reduced"), baseline)
+            # Current content cannot reuse the old price identity. A collided
+            # physical revision fails the immutable witness; a detectable new
+            # revision can instead take the full-content legacy fallback.
+            try:
+                changed_price = artifacts.price_inventory_sha256(root, "reduced")
+            except ValueError:
+                changed_price = None
+            self.assertNotEqual(changed_price, baseline)
             # Newly added ticker is a different source generation; without
             # new publication it falls back to full content verification.
             (folder / "3008.csv").write_text("Time,Open\n2021-01-04,100\n")
@@ -6834,7 +6833,7 @@ class OraclePublishedPriceGenerationManifestCases(TestCase):
             self.assertEqual(preview_sha, authorized_sha)
             self.assertEqual(owner.read_published_price_inventory(root, "reduced"), preview_sha)
 
-    def test_legacy_published_dataset_bootstraps_once_then_reuse_never_opens_csv(self):
+    def test_legacy_published_dataset_bootstraps_then_rechecks_existing_content(self):
         from filters.breakout_quality import source_inventory as owner
         from services.audit import oracle_replay_artifacts as artifacts
         from filters.breakout_quality.contract import DEFAULT_FILTER_ID
@@ -6851,21 +6850,17 @@ class OraclePublishedPriceGenerationManifestCases(TestCase):
             }), encoding="utf-8")
             legacy_summary_bytes = summary.read_bytes()
             self.assertIsNone(owner.read_published_price_inventory(root, "reduced"))
-            # First preflight may scan actual source bytes exactly once.
+            # The canonical source owner verifies bytes; its identity is stable.
             with patch.object(artifacts, "compute_file_sha256", wraps=artifacts.compute_file_sha256) as strict:
                 price_sha = artifacts.price_inventory_sha256(root, "reduced")
-            self.assertEqual(strict.call_count, 0)  # single canonical source-owner scan
+            self.assertEqual(strict.call_count, 0)  # no separate legacy fallback
             self.assertEqual(owner.read_published_price_inventory(root, "reduced"), price_sha)
             self.assertEqual(summary.read_bytes(), legacy_summary_bytes)
-            csv_open = Path.open
-            def no_csv(path, *args, **kwargs):
-                if path.suffix == ".csv":
-                    raise AssertionError("REUSE cannot open CSV bytes after first certification")
-                return csv_open(path, *args, **kwargs)
-            with patch.object(Path, "open", no_csv), \
-                 patch.object(artifacts, "compute_file_sha256", side_effect=AssertionError("SHA redo")):
+            with patch.object(owner, "compute_observed_file_sha256",
+                              wraps=owner.compute_observed_file_sha256) as current_bytes:
                 self.assertEqual(artifacts.price_inventory_sha256(root, "reduced"), price_sha)
                 self.assertEqual(artifacts.price_inventory_sha256(root, "reduced"), price_sha)
+            self.assertGreaterEqual(current_bytes.call_count, 6)
             self.assertEqual(summary.read_bytes(), legacy_summary_bytes)
 
     def test_stale_legacy_dataset_summary_cannot_certify_different_source(self):

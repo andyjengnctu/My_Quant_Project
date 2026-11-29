@@ -221,7 +221,7 @@ def load_forward_score_binding(
     The binding is runtime-only. It carries neither new scientific identity nor
     report fields, and detects a publisher replacing any admitted file.
     """
-    from core.file_integrity import file_change_signature
+    from core.file_integrity import file_content_signature
     from filters.breakout_quality.ranking_score_store import (
         CONTINUOUS_RANKER_REPORT_FILENAME, VerifiedForwardScoreBinding,
         resolve_continuous_ranker_oos_score_path,
@@ -252,7 +252,7 @@ def load_forward_score_binding(
         Path(research_output_dir) / score_name,
         Path(model_dir) / FITTED_MODEL_MANIFEST_FILENAME,
     )
-    pins = tuple((str(path.resolve()), file_change_signature(path))
+    pins = tuple((str(path.resolve()), file_content_signature(path))
                  for path in candidates if not path.is_dir())
     contract, reason = load_forward_model_source(
         project_root=project_root, filter_id=filter_id,

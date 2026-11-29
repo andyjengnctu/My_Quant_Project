@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from threading import RLock
 
-from core.file_integrity import file_change_signature
+from core.file_integrity import file_content_signature
 
 import numpy as np
 import pandas as pd
@@ -52,7 +52,7 @@ def _ensure_runtime_score_cache_fresh(
         str(project_root), str(filter_id), model_architecture, experiment_profile,
     )
     version = (str(paths.manifest_path),) + tuple(
-        file_change_signature(path) for path in (
+        file_content_signature(path) for path in (
             paths.manifest_path, paths.model_path, paths.split_path,
             paths.score_path, paths.score_path.with_name(DEFAULT_UNAVAILABLE_SCORE_FILENAME),
         )
@@ -111,7 +111,7 @@ def _load_score_table_cached(
         source_paths.manifest_path, source_paths.score_path,
         source_paths.score_path.with_name(DEFAULT_UNAVAILABLE_SCORE_FILENAME),
     )
-    before_publication = tuple(file_change_signature(source) for source in source_files)
+    before_publication = tuple(file_content_signature(source) for source in source_files)
     table = read_breakout_quality_csv(path)
     missing = sorted(set(SCORE_TABLE_REQUIRED_COLUMNS) - set(table.columns))
     if missing:
@@ -204,7 +204,7 @@ def _load_score_table_cached(
     observed_high_lens = set(int(value) for value in indexed.index.get_level_values("high_len").unique())
     if not observed_high_lens.issubset(set(contract.high_len_values)):
         raise ValueError("breakout quality score table 含 manifest 未宣告的 high_len")
-    if before_publication != tuple(file_change_signature(source) for source in source_files):
+    if before_publication != tuple(file_content_signature(source) for source in source_files):
         raise RuntimeError("breakout quality score 工件在讀取期間更新；請重新載入")
     return indexed
 

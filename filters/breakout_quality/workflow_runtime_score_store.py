@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from core.file_integrity import compute_file_sha256, file_change_signature
+from core.file_integrity import compute_file_sha256, file_content_signature
 from core.model_paths import resolve_models_dir
 from filters.breakout_quality.contract import (
     DEFAULT_SCORE_FILENAME,
@@ -73,7 +73,7 @@ def _workflow_runtime_file_signature(
     upstream_paths = resolve_filter_artifact_paths(
         project_root, filter_id, model_architecture, experiment_profile,
     )
-    return tuple(file_change_signature(path) for path in (
+    return tuple(file_content_signature(path) for path in (
         paths["manifest"], paths["score"], paths["unavailable"],
         getattr(upstream_paths, "manifest_path", upstream_paths.model_path.with_name("manifest.json")),
         upstream_paths.model_path,
