@@ -1221,6 +1221,20 @@ def _find_reusable_pair(
         stored_on = dict(stored_arms.get(on_arm.arm_id) or {})
         if not stored_off or not stored_on:
             continue
+        # Both exact fingerprints and the legacy projection fallback require
+        # these same arm contracts. Reject an impossible candidate before
+        # walking its potentially long archived detail lineage.
+        if (not replay_arm_contract_matches(off_arm.as_dict(), stored_off)
+                or not replay_arm_contract_matches(on_arm.as_dict(), stored_on)):
+            continue
+        if dict(run_payload.get("comparison_period") or {}) != dict(status.get("comparison_period") or {}):
+            continue
+        if not _pair_fit_lineages_match(
+            settings=settings, on_arm=on_arm,
+            current=dict(status.get("artifact_identities") or {}),
+            published=dict(run_payload.get("artifact_identities") or {}),
+        ):
+            continue
         pairs = dict(run_payload.get("pairs") or {})
         stored_group_id = _stored_pair_group_id(
             pairs=pairs,
@@ -1261,12 +1275,6 @@ def _find_reusable_pair(
         except (TypeError, ValueError):
             continue
         source_artifact_mode = "projection_identity"
-        if not _pair_fit_lineages_match(
-            settings=settings, on_arm=on_arm,
-            current=dict(status.get("artifact_identities") or {}),
-            published=dict(run_payload.get("artifact_identities") or {}),
-        ):
-            continue
         if actual != expected:
             if not _legacy_pair_score_projection_matches_current(
                 root=root,

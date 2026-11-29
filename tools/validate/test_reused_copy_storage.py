@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import subprocess
 import tempfile
 import unittest
@@ -20,6 +21,40 @@ from services.research.strategy_compare_pair_integrity import (
 
 
 class ReusedCopyStorageTest(unittest.TestCase):
+    def test_incompatible_pair_does_not_walk_archived_detail_lineage(self):
+        from services.research import strategy_compare_reuse as owner
+        from core.strategy_comparison import STRATEGY_DL_RUNTIME_MODE_RESOURCE_AWARE_CONTINUOUS_SCORE_CONSTRAINED_OPTIMAL
+
+        off_payload = {'arm_id': 'control', 'param_source': 'synthetic', 'rule_policy': 'synthetic',
+                       'dl_enabled': False, 'replay_contract_version': 2}
+        on_payload = {**off_payload, 'arm_id': 'treatment', 'dl_enabled': True,
+                      'dl_id': 'synthetic', 'dl_runtime_mode': STRATEGY_DL_RUNTIME_MODE_RESOURCE_AWARE_CONTINUOUS_SCORE_CONSTRAINED_OPTIMAL}
+        off = SimpleNamespace(**off_payload, as_dict=lambda: dict(off_payload))
+        on = SimpleNamespace(**on_payload, as_dict=lambda: dict(on_payload))
+        status = {'comparison_period': {'start': '2021-01-01', 'end': '2022-01-01'}}
+        settings = SimpleNamespace(preparation=SimpleNamespace(reuse_completed_results=True))
+        group = owner._pair_group_id(param_source=on.param_source, rule_policy=on.rule_policy,
+                                     dl_id=on.dl_id, dl_runtime_mode=on.dl_runtime_mode, arm_id=on.arm_id)
+        for mismatch in ('version', 'period', 'fit'):
+            published_on = dict(on_payload)
+            if mismatch == 'version':
+                published_on['replay_contract_version'] += 1
+            run = {'status': 'COMPLETED', 'settings': {'arms': {off.arm_id: off_payload, on.arm_id: published_on}},
+                   'comparison_period': dict(status['comparison_period']), 'pairs': {group: {'metadata': {}}}}
+            if mismatch == 'period':
+                run['comparison_period']['start'] = '2020-01-01'
+            with self.subTest(mismatch=mismatch), \
+                 patch.object(owner, '_versioned_replay_sources_pending', return_value=False), \
+                 patch.object(owner, '_current_pair_cache_fingerprint', return_value='expected'), \
+                 patch.object(owner, '_read_json', return_value=run), \
+                 patch.object(owner, '_pair_fit_lineages_match', return_value=mismatch != 'fit'), \
+                 patch.object(owner, '_pair_cache_required_files', side_effect=AssertionError('incompatible detail was inspected')), \
+                 patch.object(owner, '_find_reusable_pair_with_archived_source', return_value=None):
+                self.assertIsNone(owner._find_reusable_pair(
+                    root=self.root, settings=settings, status=status, off_arm=off, on_arm=on,
+                    run_dirs=(self.base / 'synthetic_run',),
+                ))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
