@@ -4087,14 +4087,15 @@ def _inspect_rolling_robustness_seed(
             str(settings.experiment_profile), seed=int(seed), rolling=True,
         )
     audit_path = pit_dir / SELECTION_POINT_IN_TIME_AUDIT_JSON_FILENAME
-    version_state, version_reason = published_fit_contract_version_state(
-        experiment_profile=str(settings.experiment_profile), publication_dir=pit_dir, rolling=True,
-    )
-    if version_state not in {"CURRENT", "MISSING"}:
-        return ModelRobustnessSeedSource(
-            int(seed), None, audit_path,
-            f"Rolling robustness FIT not reusable: {version_reason}",
+    if (pit_dir / SELECTION_POINT_IN_TIME_MANIFEST_FILENAME).is_file():
+        version_state, version_reason = published_fit_contract_version_state(
+            experiment_profile=str(settings.experiment_profile), publication_dir=pit_dir, rolling=True,
         )
+        if version_state not in {"CURRENT", "MISSING"}:
+            return ModelRobustnessSeedSource(
+                int(seed), None, audit_path,
+                f"Rolling robustness FIT not reusable: {version_reason}",
+            )
     resolved = load_rolling_model_source(
         project_root=root,
         filter_id=str(settings.filter_id),

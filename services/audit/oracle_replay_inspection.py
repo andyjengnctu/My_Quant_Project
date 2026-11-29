@@ -74,10 +74,11 @@ def oracle_replay_inspection_read_scope(project_root: Path, *, output_subdir: st
     if _SCOPE.get() is not None:
         yield _SCOPE.get()
         return
-    from services.research.oracle_build_attestation import require_oracle_build_attestation
+    from services.research.oracle_build_attestation import inspect_oracle_build_attestation
 
     root = Path(project_root).resolve()
-    build = require_oracle_build_attestation(root)
+    inspected = inspect_oracle_build_attestation(root)
+    build = (inspected.payload or {}) if inspected.ready else {}
     attestation = build.get("attestation_sha256")
     # Isolated engineering fixtures may supply admission without a published
     # build. They get a request-local memo only, never a persisted assertion.
