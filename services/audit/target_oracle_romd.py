@@ -112,9 +112,15 @@ from services.audit.oracle_execution_policy import (
 )
 from services.research.oracle_artifact_contract import (
     PRICE_CALCULATION_REVISIONS, DAILY_CALCULATION_REVISIONS,
-    OracleExecutionIndex, dataset_input_contract, execution_context,
+    dataset_input_contract, execution_context,
     source_calculation_contract, legacy_import_permitted,
 )
+
+from services.audit.oracle_replay_inspection import (
+    OracleReplayInspectionIndex as OracleExecutionIndex,
+    oracle_replay_inspection_read_scope,
+)
+from core.file_integrity import read_only_file_observation_scope
 
 SUPPORTED_AUDIT_TYPE = "target_ground_truth_strategy_romd"
 ORACLE_REPORT_SCHEMA_VERSION = 8
@@ -4140,7 +4146,9 @@ def _oracle_combined_preview(definition, *, project_root: Path) -> tuple[dict[st
     from filters.breakout_quality.source_inventory import source_data_inventory_read_scope
 
     scopes = _oracle_strategy_scopes(definition)
-    with oracle_build_read_scope(project_root), source_data_inventory_read_scope():
+    with (oracle_build_read_scope(project_root),
+          oracle_replay_inspection_read_scope(project_root, output_subdir=definition.output_subdir),
+          read_only_file_observation_scope(), source_data_inventory_read_scope()):
         previews = tuple((scope, scoped, _run_single_stage_oracle(
             scoped, project_root=project_root, quiet=True,
             preflight_approval=None, preview_only=True,

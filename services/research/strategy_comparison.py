@@ -9,7 +9,7 @@ from filters.breakout_quality.strategy_score_projection import score_projection_
 from core.compare_csv_storage import comparison_publication_lock, copy_reused_detail
 from core.research_orchestration import ResearchArtifactAction, ResearchArtifactPlan
 
-from core.file_integrity import load_json_object_or_none as _read_json
+from core.file_integrity import load_json_object_or_none as _read_json, read_only_file_observation_scope
 
 import json
 import math
@@ -186,6 +186,7 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
         atomic_write_json(path, _json_native(payload))
 
 
+@read_only_file_observation_scope()
 @detail_lineage_read_scope()
 @source_data_inventory_read_scope()
 @score_projection_read_scope()

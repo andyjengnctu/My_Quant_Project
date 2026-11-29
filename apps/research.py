@@ -811,6 +811,20 @@ def _run_market_data_cli(args: list[str]) -> int:
 
 
 def _show_research_status() -> int:
+    from contextlib import redirect_stdout
+    from io import StringIO
+    from core.file_integrity import read_only_file_observation_scope
+    from filters.breakout_quality.source_inventory import source_data_inventory_read_scope
+
+    # Expose the combined view only after its full content guard has passed.
+    with StringIO() as output:
+        with redirect_stdout(output), read_only_file_observation_scope(), source_data_inventory_read_scope():
+            result = _render_research_status()
+        print(output.getvalue(), end="", flush=True)
+    return result
+
+
+def _render_research_status() -> int:
     print("\n====================================================================================================")
     print(" Current Research State / Artifacts")
     print("====================================================================================================")

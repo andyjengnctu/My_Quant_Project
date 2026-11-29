@@ -81,6 +81,7 @@ from core.file_integrity import (
     sibling_publication_lock_path,
     load_json_object_or_none,
     load_json_strict,
+    read_only_file_observation_scope,
 )
 from core.training_progress import (
     read_trainer_epoch_progress,
@@ -4168,6 +4169,8 @@ def _validate_completed_run(
     return result.value if result.ready else None
 
 
+@read_only_file_observation_scope()
+@source_data_inventory_read_scope()
 def load_verified_robustness_arm_observations(
     run_root: Path, *, settings, robustness, project_root: Path | None = None,
 ) -> dict[str, Any] | None:
@@ -4178,6 +4181,17 @@ def load_verified_robustness_arm_observations(
     cannot invalidate a completed observation. Retained observations do not
     require transient training checkpoints or replay work directories.
     """
+    candidate = _read_json(run_root / MANIFEST_FILENAME)
+    candidate_contract = (candidate or {}).get("contract") if isinstance(candidate, dict) else None
+    if isinstance(candidate_contract, dict) and isinstance(candidate_contract.get("stochastic_arms"), list):
+        arms = candidate_contract["stochastic_arms"]
+        if arms and all(isinstance(raw, dict) and not robustness_arm_contract_matches_current(
+            settings=settings, robustness=robustness,
+            arm_id=str(raw.get("arm_id") or ""), pinned=raw,
+        ) for raw in arms):
+            # Necessary-condition rejection only. A matching version still
+            # requires every original signed observation and integrity gate.
+            return None
     inspected = inspect_completed_robustness_run(run_root)
     if not inspected.ready:
         return None
@@ -5777,7 +5791,7 @@ def run_multi_seed_robustness(
     strategy_only_arms = _strategy_only_benchmark_arms(tuple(stochastic_arms), tuple(model_arms))
     if _show_plan:
         print("\n[Robustness] 正在核對來源、各 Seed 與既有結果…", flush=True)
-    with source_data_inventory_read_scope():
+    with read_only_file_observation_scope(), source_data_inventory_read_scope():
         status = collect_artifact_status(settings=settings, include_seed_dependencies=cfg.benchmark_id is None)
         plan_text, plan = _render_robustness_execution_plan(
             cfg=cfg, settings=settings, status=status, fixed_arms=fixed_arms, stochastic_arms=stochastic_arms

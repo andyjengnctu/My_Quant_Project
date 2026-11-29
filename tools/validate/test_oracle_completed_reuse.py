@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import json
 from hashlib import sha256
 
@@ -35,6 +35,63 @@ _CANDIDATE_IMPLEMENTATION_4539330D = (
 
 
 class OracleCompletedReuseTests(TestCase):
+    def test_native_miss_memo_persists_only_negatives_and_observes_changed_arguments(self):
+        from services.audit.oracle_replay_inspection import _NativeMissMemo
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'derived.json'
+            memo = _NativeMissMemo('a' * 64, path)
+            context, identity = {'seed': 42}, {'target': 'synthetic'}
+            owner = Mock(return_value=False)
+            self.assertFalse(memo.match(context, identity, owner))
+            self.assertFalse(memo.match(context, identity, owner))
+            self.assertEqual(owner.call_count, 1)
+            memo.save()
+            warm = _NativeMissMemo('a' * 64, path)
+            positive_owner = Mock(return_value=True)
+            self.assertFalse(warm.match(context, identity, positive_owner))
+            positive_owner.assert_not_called()
+            context['seed'] = 43
+            self.assertTrue(warm.match(context, identity, positive_owner))
+            self.assertTrue(warm.match(context, identity, positive_owner))
+            self.assertEqual(positive_owner.call_count, 2)
+            changed_build = _NativeMissMemo('b' * 64, path)
+            self.assertTrue(changed_build.match({'seed': 42}, identity, positive_owner))
+
+    def test_native_miss_memo_does_not_cache_exceptions_or_accept_positive_cache_payloads(self):
+        from services.audit.oracle_replay_inspection import _NativeMissMemo
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'derived.json'
+            body = {'schema': 'oracle_native_miss_cache.v1', 'implementation': 'a' * 64,
+                    'negative_keys': [], 'positive_keys': ['b' * 64]}
+            path.write_text(json.dumps({**body, 'sha256': canonical_json_sha256(body)}), encoding='utf-8')
+            memo = _NativeMissMemo('a' * 64, path)
+            with self.assertRaisesRegex(ValueError, 'source invalid'):
+                memo.match({}, {}, Mock(side_effect=ValueError('source invalid')))
+            self.assertFalse(memo.keys)
+            owner = Mock(return_value=True)
+            self.assertTrue(memo.match({}, {}, owner))
+            self.assertTrue(memo.match({}, {}, owner))
+            self.assertEqual(owner.call_count, 2)
+
+    def test_cached_native_miss_cannot_hide_a_corrupt_signed_origin(self):
+        from services.audit.oracle_replay_inspection import (
+            OracleReplayInspectionIndex, oracle_replay_inspection_read_scope,
+        )
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            fixture = self._fixture(root)
+            recorded, identity, _observation = fixture[6]['T40']
+            current = {**self._current_context(recorded), 'param_sha256': 'c' * 64}
+            index = OracleReplayInspectionIndex(fixture[4])
+            with oracle_replay_inspection_read_scope(root, output_subdir=fixture[0].output_subdir) as memo:
+                self.assertEqual(index.inspect(current).decision, 'RUN')
+                self.assertTrue(memo.keys)
+                origin = fixture[4]._path(identity)
+                raw = json.loads(origin.read_text(encoding='utf-8'))
+                raw['observation']['romd'] += 1
+                origin.write_text(json.dumps(raw), encoding='utf-8')
+                self.assertEqual(index.inspect(current).decision, 'BLOCKED')
+
     def setUp(self):
         from services.audit import oracle_observation
         self.observation_owner = Path(oracle_observation.__file__).resolve()

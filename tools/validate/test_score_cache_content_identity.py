@@ -20,6 +20,29 @@ from services.breakout_quality import fitted_model_artifacts as fitted
 
 
 class ScoreCacheContentIdentityTests(unittest.TestCase):
+    def test_parallel_read_only_guard_rehashes_every_file_with_colliding_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [Path(tmp) / f'{index}.bin' for index in range(3)]
+            for path in paths:
+                path.write_bytes(b'before')
+            with patch.object(file_integrity, 'file_change_signature', return_value=('collision',)), \
+                 patch('config.runtime.READ_ONLY_CONTENT_HASH_WORKERS', 2):
+                with self.assertRaisesRegex(RuntimeError, 'read-only content observation'):
+                    with file_integrity.read_only_file_observation_scope():
+                        for path in paths:
+                            file_integrity.file_content_signature(path)
+                        paths[1].write_bytes(b'after!')
+
+    def test_read_only_signature_preserves_missing_file_contract(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'source.bin'
+            with file_integrity.read_only_file_observation_scope():
+                self.assertEqual(file_integrity.file_content_signature(path), ('missing',))
+                with self.assertRaises(FileNotFoundError):
+                    file_integrity.compute_observed_file_sha256(path)
+                path.write_bytes(b'now present')
+                self.assertNotEqual(file_integrity.file_content_signature(path), ('missing',))
+
     def test_read_only_view_checks_same_metadata_rewrite_before_returning(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "source.bin"

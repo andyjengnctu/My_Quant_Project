@@ -60,7 +60,7 @@ from core.breakout_quality_policy import (
     get_breakout_quality_workflow_settings,
 )
 from core.display_common import FixedProgressBlock, render_elapsed
-from core.file_integrity import load_json_object_or_none
+from core.file_integrity import load_json_object_or_none, read_only_file_observation_scope
 from core.training_progress import (
     read_trainer_epoch_progress,
     read_trainer_pit_progress,
@@ -3802,7 +3802,7 @@ def _run_configured_model_comparison(
     model_list = get_breakout_quality_model_test_settings().model_profiles
     _recover_pending_model_fit_repairs(model_list)
     rolling_mode = get_breakout_quality_rolling_test_mode("rolling") if rolling else None
-    with source_data_inventory_read_scope():
+    with read_only_file_observation_scope(), source_data_inventory_read_scope():
         planned = []
         display_rows = []
         blocked_model_ids = []
@@ -4087,6 +4087,14 @@ def _inspect_rolling_robustness_seed(
             str(settings.experiment_profile), seed=int(seed), rolling=True,
         )
     audit_path = pit_dir / SELECTION_POINT_IN_TIME_AUDIT_JSON_FILENAME
+    version_state, version_reason = published_fit_contract_version_state(
+        experiment_profile=str(settings.experiment_profile), publication_dir=pit_dir, rolling=True,
+    )
+    if version_state not in {"CURRENT", "MISSING"}:
+        return ModelRobustnessSeedSource(
+            int(seed), None, audit_path,
+            f"Rolling robustness FIT not reusable: {version_reason}",
+        )
     resolved = load_rolling_model_source(
         project_root=root,
         filter_id=str(settings.filter_id),
@@ -4711,7 +4719,7 @@ def _run_configured_model_robustness(
     if _show_plan:
         print("\n" + render_title(f"{mode_label} Robustness 模型測試"))
 
-    with source_data_inventory_read_scope():
+    with read_only_file_observation_scope(), source_data_inventory_read_scope():
         plans = []
         rows = []
         for model_id, profile_name in model_list:

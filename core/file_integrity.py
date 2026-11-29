@@ -102,18 +102,28 @@ def compute_file_sha256(path: str | Path, *, chunk_size: int = 1024 * 1024) -> s
     observation = _READ_ONLY_CONTENT_OBSERVATION.get()
     if observation is None:
         return _read_file_sha256(path, chunk_size=chunk_size)
+    revision, digest = _observe_read_only_file(path, observation, chunk_size=chunk_size)
+    if revision == ("missing",):
+        raise FileNotFoundError(path)
+    return digest
+
+
+def _observe_read_only_file(path, observation, *, chunk_size=1024 * 1024):
+    """One race hint per access; the outer view rechecks every actual byte."""
     resolved = Path(path).resolve()
     before = file_change_signature(resolved)
+    if before == ("missing",):
+        return before, None
     saved = observation.get(resolved)
     if saved is not None:
         if before != saved[0]:
             raise RuntimeError("File changed during read-only content observation")
-        return saved[1]
+        return saved
     digest = _read_file_sha256(resolved, chunk_size=chunk_size)
     if file_change_signature(resolved) != before:
         raise RuntimeError("File changed during SHA256 observation")
     observation[resolved] = (before, digest)
-    return digest
+    return before, digest
 
 
 def _read_file_sha256(path: str | Path, *, chunk_size: int) -> str:
@@ -146,10 +156,28 @@ def read_only_file_observation_scope():
         yield
     finally:
         _READ_ONLY_CONTENT_OBSERVATION.reset(token)
-    for path, (revision, digest) in observed.items():
-        if (file_change_signature(path) != revision
-                or compute_observed_file_sha256(path) != digest):
-            raise RuntimeError("File changed during read-only content observation")
+    def verify(item):
+        path, (revision, digest) = item
+        token = _READ_ONLY_CONTENT_OBSERVATION.set(None)
+        try:
+            if (file_change_signature(path) != revision
+                    or compute_observed_file_sha256(path) != digest):
+                raise RuntimeError("File changed during read-only content observation")
+        finally:
+            _READ_ONLY_CONTENT_OBSERVATION.reset(token)
+
+    from config.runtime import READ_ONLY_CONTENT_HASH_WORKERS
+    workers = int(READ_ONLY_CONTENT_HASH_WORKERS)
+    if workers < 1:
+        raise ValueError("READ_ONLY_CONTENT_HASH_WORKERS must be positive")
+    if workers == 1 or len(observed) < 2:
+        for item in observed.items():
+            verify(item)
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="content-check") as pool:
+            for _result in pool.map(verify, observed.items()):
+                pass
 
 
 def compute_observed_file_sha256(path: str | Path) -> str:
@@ -162,6 +190,8 @@ def compute_observed_file_sha256(path: str | Path) -> str:
     An explicit unpublished read-only view shares its initial observation and
     rechecks all bytes before returning; it never survives between requests.
     """
+    if _READ_ONLY_CONTENT_OBSERVATION.get() is not None:
+        return compute_file_sha256(path)
     resolved = Path(path).resolve()
     before = file_change_signature(resolved)
     if before == ("missing",):
@@ -174,6 +204,10 @@ def compute_observed_file_sha256(path: str | Path) -> str:
 
 def file_content_signature(path: str | Path) -> tuple:
     """Current content identity for caches; metadata alone cannot authorize a hit."""
+    observation = _READ_ONLY_CONTENT_OBSERVATION.get()
+    if observation is not None:
+        signature = _observe_read_only_file(path, observation)
+        return signature[0] if signature[0] == ("missing",) else signature
     revision = file_change_signature(path)
     if revision == ("missing",):
         return revision

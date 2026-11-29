@@ -15,7 +15,6 @@ from itertools import islice
 import json
 import logging
 from pathlib import Path
-import sys
 from typing import Any, Iterable
 
 import numpy as np
@@ -48,14 +47,8 @@ def _projection_implementation_sha256() -> str:
     invalidates it on any local implementation/config change, without maintaining
     a second, hand-written list of transitive numerical dependencies.
     """
-    root = Path(__file__).resolve().parents[2]
-    sources = {}
-    for package in sorted({"core", "filters", "services", "strategies", "config"}):
-        for path in sorted((root / package).rglob("*.py")):
-            sources[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
-    return canonical_json_sha256({
-        "sources":sources, "python":sys.version, "numpy":np.__version__, "pandas":pd.__version__,
-    })
+    from core.derived_cache_identity import runtime_cache_implementation_sha256
+    return runtime_cache_implementation_sha256()
 
 
 @contextmanager
