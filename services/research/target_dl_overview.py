@@ -50,6 +50,7 @@ from core.research_report_contract import (
     target_dl_summary_sort_columns,
 )
 from core.report_metrics import weighted_rolling_robustness_romd
+from core.model_public_identity import format_model_public_identity
 from core.console_report import render_table, render_title
 from core.report_style import best_worst_signals, full_column_extrema_only, styled_signal
 from core.strategy_compare_policy import (
@@ -1227,6 +1228,8 @@ def render_target_dl_overview(
             value = row.get(column.key)
             # A missing official artifact is a visually EMPTY cell, never zero.
             cell = "" if value is None else format_contract_value(column, value)
+            if value is not None and column.key in {"model", "positive_model"}:
+                cell = format_model_public_identity(value)
             if value is not None:
                 signal = column_signals.get(column.key, {}).get(str(i))
                 if signal:
@@ -1239,8 +1242,9 @@ def render_target_dl_overview(
     header.append(render_table(table.headers, formatted, alignments=table.alignments))
     holding = [row for row in rows if row.get("exit_model")]
     if holding:
-        header.append("持倉模型：" + "、".join(f"{row['strategy']}={row['exit_model']}" for row in holding)
-                      + "；RankDL／ρ 仍指進場 CO。持倉模型的成熟交易 validation 另存於模型 manifest；出場 Oracle 尚未定義。")
+        header.append("持倉模型：" + "、".join(
+            f"{row['strategy']}={format_model_public_identity(row['exit_model'])}" for row in holding
+        ) + "；RankDL／ρ 仍指進場模型。持倉模型的成熟交易 validation 另存於模型 manifest；出場 Oracle 尚未定義。")
     return "\n".join(header)
 
 

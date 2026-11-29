@@ -27,6 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from core.research_execution_resources import CPU_LANES_ENV, research_cpu_lanes
+from core.model_public_identity import format_model_public_identity
 from core.research_status_display import render_action_details, render_seed_status_matrix
 from filters.breakout_quality.torch_runtime import add_torch_execution_cli_arguments
 from core.breakout_quality_registry import (
@@ -1603,7 +1604,7 @@ def _print_artifact_status(
 
 
 def _model_display_id(profile_name: str) -> str:
-    """Return the user-facing MR identity for one continuous-ranker profile."""
+    """Return the canonical MR key; format aliases only at the display boundary."""
 
     return str(get_continuous_ranker_research_spec(str(profile_name)).model_research_id)
 
@@ -1649,7 +1650,7 @@ def _print_model_action_status(rows, *, seeds=(), seed_readiness=()) -> None:
             ):
                 details.append((action, f"表內 {action}（{unit_count} 格）", reason))
             else:
-                details.extend((action, f"{model_id} {'/'.join(labels)}", reason)
+                details.extend((action, f"{format_model_public_identity(model_id)} {'/'.join(labels)}", reason)
                                for model_id, labels in models.items())
         if details:
             print(render_action_details(details, title="模型狀態說明"))
@@ -1662,7 +1663,7 @@ def _print_model_action_status(rows, *, seeds=(), seed_readiness=()) -> None:
             styled_workflow_status(str(action)),
         ))
         if action != "REUSE" or reason not in {"", "READY"}:
-            details.append((action, str(model_id), reason))
+            details.append((action, format_model_public_identity(model_id), reason))
     print(render_table(
         ("模型", "動作"), styled_rows,
     ))
@@ -1696,7 +1697,7 @@ def _print_workflow_status(settings=None) -> None:
         ("Seed", settings.seed),
     ]
     if settings.is_continuous_ranker:
-        base_rows.insert(0, ("Model", _model_display_id(settings.experiment_profile)))
+        base_rows.insert(0, ("Model", format_model_public_identity(_model_display_id(settings.experiment_profile))))
 
     if settings.is_binary_classification:
         defaults = _train_defaults()
@@ -2140,7 +2141,7 @@ def _render_continuous_research_input_plan(settings, plan) -> None:
     print(
         render_key_values(
             (
-                ("Model", _model_display_id(settings.experiment_profile)),
+                ("Model", format_model_public_identity(_model_display_id(settings.experiment_profile))),
                 ("Profile", str(settings.experiment_profile)),
                 ("整體狀態", str(plan.overall_status)),
             )
@@ -2824,7 +2825,7 @@ def _run_continuous_pit_profile(
     print(
         "\n"
         + render_title(
-            f"Rolling OOS | {model_id} | {settings.experiment_profile}"
+            f"Rolling OOS | {format_model_public_identity(model_id)} | {settings.experiment_profile}"
         )
     )
     code = _prepare_continuous_research_inputs(program_name, settings)
@@ -3869,7 +3870,9 @@ def _run_configured_model_comparison(
         for issue in repair_blockers:
             print(f"[FIT BLOCKED] {issue.model_id}: {issue.reason}")
         if blocked_model_ids:
-            print("不可自動補建的Research資料依賴：" + "、".join(blocked_model_ids))
+            print("不可自動補建的Research資料依賴：" + "、".join(
+                format_model_public_identity(model_id) for model_id in blocked_model_ids
+            ))
         print("全模型前置檢查未通過；不修改模型工件或正式比較報表。")
         return 2
 
@@ -3890,7 +3893,7 @@ def _run_configured_model_comparison(
     affected_completed_models: set[int] = set()
     for model_id, settings, contract, payload, _reason in planned:
         if summary_output is not None and (contract is None or payload is None):
-            summary_output(f"[{len(completed) + 1}/{len(planned)}] {model_id} 補建 Rolling 結果")
+            summary_output(f"[{len(completed) + 1}/{len(planned)}] {format_model_public_identity(model_id)} 補建 Rolling 結果")
         if preceding_model_mutation:
             readiness = _resolve_continuous_model_readiness(
                 settings, rolling=rolling, mode=rolling_mode,
@@ -4642,7 +4645,7 @@ def _run_parallel_model_robustness_seeds(
                 progress.update(lines)
             elif force_log or now - last_log_at >= log_interval:
                 print(
-                    f"[ROBUSTNESS PROGRESS] {model_id} | DONE {len(seeds) - len(futures)}/{len(seeds)}"
+                    f"[ROBUSTNESS PROGRESS] {format_model_public_identity(model_id)} | DONE {len(seeds) - len(futures)}/{len(seeds)}"
                     f" | RUN {running_count} | WAIT {queued_count}",
                     flush=True,
                 )
@@ -4748,7 +4751,7 @@ def _run_configured_model_robustness(
         # Per-seed Min teacher sources cannot be prepared once with default
         # seed 42; each required seed is handled at its actual producer boundary.
         if summary_output is not None and readiness.evidence_refresh_required:
-            summary_output(f"[{len(completed) + 1}/{len(plans)}] {model_id} 補建 Robustness 結果")
+            summary_output(f"[{len(completed) + 1}/{len(plans)}] {format_model_public_identity(model_id)} 補建 Robustness 結果")
         inputs_prepared = bool(
             (force_rebuild or not rolling or readiness.score_build_required)
             and not _requires_formal_trade_path_inputs(settings)
@@ -5085,7 +5088,11 @@ def show_model_status() -> None:
 def main(argv=None) -> int:
     raw_argv = list(sys.argv if argv is None else argv)
     program_name = resolve_cli_program_name(raw_argv, "apps/research.py model")
-    args = raw_argv[1:]
+    # Public IDs are accepted only at this application boundary. Producers,
+    # paths and source manifests continue to receive canonical profile names.
+    from core.model_public_identity import normalize_model_reference_arguments
+
+    args = normalize_model_reference_arguments(raw_argv[1:])
 
     if not args:
         if is_interactive_console():

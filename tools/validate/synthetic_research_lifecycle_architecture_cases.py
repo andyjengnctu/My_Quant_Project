@@ -146,6 +146,9 @@ def validate_research_fit_lifecycle_architecture_case(_base_params):
     from .check_result_utils import run_unittest_capability_cases
     from .test_forward_publication import ForwardAdmissionTests, ForwardPublicationTests
     from .test_research_identity_reference import ResearchIdentityReferenceTests
+    from .test_model_public_identity import ModelPublicIdentityTests
+    from .test_model_public_identity_compatibility import ModelPublicIdentityCompatibilityTests
+    from .test_model_public_identity_rendering import ModelPublicIdentityRenderingTests
     from .synthetic_scientific_contract_version_cases import (
         ScientificVersionCases, SummaryRobustnessEvidenceCases,
     )
@@ -153,6 +156,7 @@ def validate_research_fit_lifecycle_architecture_case(_base_params):
         case_id, "meta_architecture_contract", (
             RealizedTargetFitIdentityCases, ForwardAdmissionTests, ForwardPublicationTests,
             ScientificVersionCases, SummaryRobustnessEvidenceCases, ResearchIdentityReferenceTests,
+            ModelPublicIdentityTests, ModelPublicIdentityCompatibilityTests, ModelPublicIdentityRenderingTests,
         ),
     )
     results.extend(fit_checks)

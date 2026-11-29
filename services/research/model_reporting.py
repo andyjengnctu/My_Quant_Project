@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from core.console_report import console_color_enabled, paint, render_section, render_table
+from core.model_public_identity import format_model_public_identity
 from core.research_report_contract import (
     format_contract_value, mode_extension_contract, section_contract, table_contract,
 )
@@ -497,7 +498,7 @@ def render_model_comparison(views: list[dict], *, target: str) -> str:
 def _model_identity_text(value: object, *, target: str = "console") -> str:
     """Render user-facing model identities in the shared light-blue palette."""
 
-    text = str(value)
+    text = format_model_public_identity(value)
     if target == "console":
         return paint(text, "cyan", enabled=console_color_enabled(), bold=True)
     return markdown_tone(text, "blue", bold=True)

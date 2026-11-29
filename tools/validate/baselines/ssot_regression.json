@@ -342,7 +342,7 @@
       "path": "tools/validate/synthetic_meta_cases.py"
     },
     {
-      "ast_sha256": "45acc6cafa2e45d3b23b9bb5dce1494b56f4b425ac3d8457e6ced067179b8088",
+      "ast_sha256": "2dd3de551b8fd754df3c21505f5b7811b89c2d992b8856fd141ac1326f7d7cce",
       "function": "validate_research_report_contract_freeze_case",
       "path": "tools/validate/synthetic_meta_cases.py"
     },

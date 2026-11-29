@@ -15,6 +15,7 @@ import json
 from statistics import fmean
 from typing import Any, Mapping, Sequence
 
+from core.model_public_identity import model_public_identity_contract_payload
 from core.report_contract_versions import active_report_contract_versions, validate_active_report_contract_versions
 
 
@@ -162,7 +163,7 @@ S = ReportSectionContract
 
 MODEL_STANDARD_SOP = PersistentReportContract(
     report_id="model.standard_sop",
-    version=12,
+    version=13,
     role="persistent_standard_model_sop_independent_price_evaluation_with_target_null_separation",
     menu_path=("Research", "模型訓練／驗證"),
     sections=(
@@ -240,7 +241,7 @@ def _model_comparison_sections() -> tuple[ReportSectionContract, ...]:
 
 MODEL_STANDARD_COMPARISON = PersistentReportContract(
     report_id="model.standard_comparison",
-    version=16,
+    version=17,
     role="persistent_multi_model_comparison_common_price_40d_cohort",
     menu_path=("Research", "模型訓練／驗證"),
     sections=_model_comparison_sections(),
@@ -811,10 +812,10 @@ STRATEGY_CONSISTENCY_METRIC_KEYS = (
     "expected_value_r", "avg_exposure_pct", "high_mfe_high_safety_pct", "high_mfe_total_pct",
 )
 
-# v15 adds the requested numeric Strategy ID ordering to the Summary menu.
+# v16 adds the approved public model identity presentation to the Summary menu.
 TARGET_DL_VALIDATION_OVERVIEW_REPORT = PersistentReportContract(
     report_id="research.target_dl_validation_overview",
-    version=15,
+    version=16,
     role="read_only_local_completed_report_summary",
     menu_path=("Research", "Summary"),
     sections=(
@@ -1154,8 +1155,13 @@ def mode_extension_contract(extension_id: str) -> ModelExtensionContract:
 
 def _persistent_schema_payload(contract: PersistentReportContract) -> dict:
     payload = asdict(contract)
-    # Since v13, model-specific comparisons belong solely to read-only Audit.
-    # The historical v11/v12 schema snapshots remain in versioned definition files.
+    # User-approved B2 names affect presentation only; FIT/Replay owners never
+    # consume this payload. Other report schemas retain their existing identity.
+    if contract.report_id in {
+        "model.standard_sop", "model.standard_comparison",
+        "research.target_dl_validation_overview",
+    }:
+        payload["model_public_identity"] = model_public_identity_contract_payload()
     return payload
 
 

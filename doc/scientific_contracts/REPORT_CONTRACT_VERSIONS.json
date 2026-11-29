@@ -154,6 +154,11 @@
           "contract_id": "model.standard_comparison@v16",
           "version": 16,
           "fingerprint": "2f6825caf69e4165"
+        },
+        {
+          "contract_id": "model.standard_comparison@v17",
+          "version": 17,
+          "fingerprint": "400d55289a84b522"
         }
       ]
     },
@@ -189,6 +194,11 @@
           "contract_id": "model.standard_sop@v12",
           "version": 12,
           "fingerprint": "c682c8ae5b5ac525"
+        },
+        {
+          "contract_id": "model.standard_sop@v13",
+          "version": 13,
+          "fingerprint": "45bb5a37b2a8f19e"
         }
       ]
     },
@@ -269,6 +279,11 @@
           "contract_id": "research.target_dl_validation_overview@v15",
           "version": 15,
           "fingerprint": "733159e35cb199fa"
+        },
+        {
+          "contract_id": "research.target_dl_validation_overview@v16",
+          "version": 16,
+          "fingerprint": "36100281cb3ada5e"
         }
       ]
     },
