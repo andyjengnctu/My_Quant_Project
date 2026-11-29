@@ -1201,7 +1201,12 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
         gate_commands.append((str(command), list(args), str(program_name)))
         return 23
 
+    # The fixture declares a missing publication.  Keep the canonical version
+    # probe inside that same fixture instead of reading a local older FIT,
+    # which correctly requires a different Force Rebuild failure contract.
     with (
+        tempfile.TemporaryDirectory() as model_gate_test_dir,
+        patch.object(research_app, "PROJECT_ROOT", Path(model_gate_test_dir)),
         patch.object(research_app, "_print_workflow_status"),
         patch.object(
             research_app, "_load_reusable_continuous_forward_contract",
