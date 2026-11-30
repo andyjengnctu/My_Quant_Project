@@ -4140,7 +4140,17 @@ def validate_debug_backtest_entry_cash_path_contract_case(_base_params):
     add_check(results, "meta_contract", case_id, "debug_backtest_passes_security_profile_to_entry_flow", True, "security_profile=resolved_security_profile" in debug_backtest_source)
     add_check(results, "meta_contract", case_id, "debug_entry_flow_signature_accepts_ticker", True, "ticker=None" in debug_entry_source)
     add_check(results, "meta_contract", case_id, "debug_entry_flow_signature_accepts_security_profile", True, "security_profile=None" in debug_entry_source)
-    add_check(results, "meta_contract", case_id, "debug_backtest_passes_trade_date_to_entry_flow", True, "trade_date=dates[j]" in debug_backtest_source)
+    # The market-session driver must pass its execution day, even when that day
+    # has no quote index. Inspect the call instead of requiring the old loop text.
+    entry_calls = [node for node in ast.walk(ast.parse(debug_backtest_source))
+                   if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                   and node.func.id == "process_debug_entry_for_day"]
+    uses_session_day = bool(entry_calls) and all(
+        any(keyword.arg == "trade_date" and isinstance(keyword.value, ast.Name)
+            and keyword.value.id == "current_date" for keyword in node.keywords)
+        for node in entry_calls
+    )
+    add_check(results, "meta_contract", case_id, "debug_backtest_passes_trade_date_to_entry_flow", True, uses_session_day)
     add_check(results, "meta_contract", case_id, "debug_entry_flow_signature_accepts_trade_date", True, "trade_date=None" in debug_entry_source)
     add_check(results, "meta_contract", case_id, "debug_entry_flow_threads_ticker_to_normal_signal_state", True, "create_signal_tracking_state(" in debug_entry_source and "buy_limit_prev" in debug_entry_source and "atr_prev" in debug_entry_source and "ticker=ticker" in debug_entry_source and "security_profile=security_profile" in debug_entry_source)
     add_check(results, "meta_contract", case_id, "debug_entry_flow_threads_ticker_to_normal_entry_plan", True, "build_normal_entry_plan(buy_limit_prev, atr_prev, sizing_cap, params, ticker=ticker, security_profile=security_profile, trade_date=effective_trade_date)" in debug_entry_source)
