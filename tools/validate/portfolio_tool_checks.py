@@ -123,8 +123,11 @@ def run_portfolio_sim_tool_check_for_dir(data_dir, params, *, max_positions, ena
     # Supply their declared market evidence at the public engine boundary; the
     # production policy, candidate/reservation, and outcome code still run.
     from services import portfolio_replay
-    from .synthetic_portfolio_market import with_synthetic_portfolio_market
-    with patch.object(portfolio_replay, "run_portfolio_timeline",
+    from .synthetic_portfolio_market import with_synthetic_portfolio_market, synthetic_frame_market_readers
+    from core.data_utils import discover_unique_csv_inputs
+    inputs, _ = discover_unique_csv_inputs(data_dir)
+    frames = {ticker: pd.read_csv(path) for ticker, path in inputs}
+    with synthetic_frame_market_readers(frames), patch.object(portfolio_replay, "run_portfolio_timeline",
                       with_synthetic_portfolio_market(portfolio_replay.run_portfolio_timeline)):
         result = suppress_tool_output(
             module.run_portfolio_simulation,
@@ -189,7 +192,7 @@ def run_portfolio_sim_tool_check(ticker, file_path, params, *, prepared_df=None,
     stats = _build_portfolio_stats_from_result(
         result,
         module_path,
-        sorted_dates=effective_sorted_dates[(effective_sorted_dates >= evaluation_start) & (effective_sorted_dates <= evaluation_end)],
+        sorted_dates=effective_sorted_dates[(effective_sorted_dates >= evaluation_start) & (effective_sorted_dates <= evaluation_end)].tolist(),
         start_year=int(min_year),
     )
     stats["market_calendar_evidence"] = calendar_identity

@@ -267,6 +267,7 @@ class PerfectDecisionReplayParityCases(TestCase):
         )
         from core.portfolio_engine import run_portfolio_timeline
         from tools.validate.synthetic_daily_trade40_oracle_cases import source_fixture
+        from tools.validate.synthetic_portfolio_market import declare_synthetic_frame_market
         days, frames, _, schedule = source_fixture()
         days = days[days <= pd.Timestamp('2021-01-29')]
         params = replace(schedule[0].params, use_breakout_buy=False,
@@ -277,7 +278,7 @@ class PerfectDecisionReplayParityCases(TestCase):
             for ticker, scale in (('2330', 1.), ('2317', .85), ('2454', 1.15)):
                 frame = frames['2330'].loc[days].copy()
                 frame.loc[:, ['Open', 'High', 'Low', 'Close']] *= scale
-                frame.attrs['ticker'] = ticker
+                declare_synthetic_frame_market({ticker: frame}, calendar=days)
                 prepared, standalone, _ = prep_optimizer_stock_data_bundle(
                     frame, params, ticker=ticker, include_trade_logs=True, include_pit_stats_index=False)
                 market[ticker] = merge_static_market_with_dynamic(pack_static_market_data(frame), prepared)

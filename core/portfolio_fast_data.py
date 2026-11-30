@@ -102,6 +102,10 @@ def pack_static_market_data(df):
         },
         'security_profile': df.attrs.get('security_profile'),
         'premarket_evidence': df.attrs.get('premarket_evidence'),
+        'exchange_calendar': df.attrs.get('exchange_calendar'),
+        'exchange_calendar_evidence': df.attrs.get('exchange_calendar_evidence'),
+        'execution_evaluation_start': df.attrs.get('execution_evaluation_start'),
+        'execution_evaluation_end': df.attrs.get('execution_evaluation_end'),
     }
     for field in FAST_STATIC_FLOAT_FIELDS:
         packed[field] = df[field].to_numpy(dtype=np.float64, copy=True)

@@ -3,6 +3,7 @@ from typing import Any
 
 import pandas as pd
 from core.portfolio_engine import run_portfolio_timeline
+from services.market_data.research_execution_context import research_execution_dates
 from core.portfolio_run_result import as_portfolio_training_result
 from core.buy_sort import BUY_LIMIT_OVERAGE_SORT_METHOD, ENTRY_TYPE_THEN_PROJ_COST_SORT_METHOD
 from core.config import get_buy_sort_method
@@ -357,7 +358,7 @@ def evaluate_prepared_train_score(session, *, ai_params, prep_result, search_sco
                 profile_stats=pf_profile,
                 verbose=False,
                 pit_stats_index=all_pit_stats_index,
-                trading_calendar=sorted(prep_result["master_dates"]),
+                trading_calendar=prep_result.get('trading_calendar') or research_execution_dates(prep_result['all_dfs_fast'])[0],
             )
         )
         normal_trade_count = portfolio_metrics.normal_trade_count
@@ -579,7 +580,7 @@ def evaluate_prepared_inner_validate_score(session, *, ai_params, prep_result, v
                 profile_stats=pf_profile,
                 verbose=False,
                 pit_stats_index=all_pit_stats_index,
-                trading_calendar=sorted(prep_result["master_dates"]),
+                trading_calendar=prep_result.get('trading_calendar') or research_execution_dates(prep_result['all_dfs_fast'])[0],
             )
         )
     min_full_year_return_pct = float(pf_profile.get("min_full_year_return_pct", 0.0))

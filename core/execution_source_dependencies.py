@@ -19,6 +19,7 @@ class ExecutionSourceCapability:
 
 _TRADE_NUMERICS = ('core/position_step.py',
  'core/market_data_premarket_policy.py',
+ 'core/market_data_execution_port.py',
  'core/position_management.py',
  'core/exit_priority.py',
  'core/entry_plans.py',
@@ -102,6 +103,8 @@ _DAILY_PRICES = ('filters/breakout_quality/daily_ranker_data.py',
  'config/market_data.py')
 
 _MINTRADE_TRUTH = ('services/audit/daily_trade40_oracle.py',
+ 'services/market_data/research_execution_context.py',
+ 'services/breakout_quality/__init__.py',
  'filters/breakout_quality/daily_trade40_target.py',
  'filters/breakout_quality/trade_path_label.py',
  'filters/breakout_quality/runtime.py',

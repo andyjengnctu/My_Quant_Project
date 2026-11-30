@@ -385,46 +385,13 @@ class OracleResearchCutoff2026Cases(TestCase):
 
 class OracleScoreParityContractCases(TestCase):
     def setUp(self):
-        # Historical 40D Daily score/portfolio fixtures are isolated from the
-        # live roster.  They still verify immutable raw-label, PIT and signed
-        # Replay behavior without reauthorizing the retired C119/C120 arms.
-        from config import research_summary as summary_cfg
-        retired = {"DailyUniversal_MinTrade40_NetR",
-                   "DailyUniversal_MinTrade40_NetR_Direct"}
-        old = tuple(row["oracle"] for row in summary_cfg.RESEARCH_SUMMARY_ROWS
-                    if not row.get("enabled", True) and row.get("oracle", {}).get("target") in retired)
-        self.assertEqual({row["target"] for row in old}, retired)
-        original = _ACTIVE_ORACLE_DEFINITION
-        historical_source = {
-            **original.source,
-            "historical_only_oracle_targets": {
-                k: v for k, v in original.source["historical_only_oracle_targets"].items()
-                if k not in retired},
-            "oracle_comparisons": (*original.source["oracle_comparisons"], *old),
-        }
-        fixture = replace(original, source=historical_source)
-        from services.audit import oracle_execution_policy as execution_policy
-        registry = execution_policy.AUDIT_REUSABLE_REPORTS
-        archival_registry = {**registry, "breakout_quality": {
-            **registry["breakout_quality"], "target_oracle_romd": {
-                **registry["breakout_quality"]["target_oracle_romd"],
-                "source": historical_source,
-            },
-        }}
-        for obj, attr, value in (
-            (execution_policy, "AUDIT_REUSABLE_REPORTS", archival_registry),
-            (sys.modules[__name__], "_ACTIVE_ORACLE_DEFINITION", fixture),
-            (summary_cfg, "RESEARCH_SUMMARY_ROWS", tuple(
-                {**group, "enabled": True}
-                if group.get("oracle", {}).get("target") in retired else group
-                for group in summary_cfg.RESEARCH_SUMMARY_ROWS)),
-            (oracle, "_ORACLE_DEFAULT_COMPARISONS", (*oracle._ORACLE_DEFAULT_COMPARISONS, *old)),
-            (oracle, "_ORACLE_RETIRED_TARGETS", frozenset(
-                name for name in oracle._ORACLE_RETIRED_TARGETS if name not in retired)),
-        ):
-            handle = patch.object(obj, attr, value)
-            handle.start()
-            self.addCleanup(handle.stop)
+        # AI: Canonical scoped selectors plus isolated historical recipes;
+        # retired model/strategy bindings remain disabled in every real registry.
+        from tools.validate.oracle_fixture_build import historical_mintrade40_oracle_definition
+        fixture = historical_mintrade40_oracle_definition(self)
+        source_definition = patch.object(sys.modules[__name__], "_ACTIVE_ORACLE_DEFINITION", fixture)
+        source_definition.start()
+        self.addCleanup(source_definition.stop)
         # Preserve the real callable fingerprint before individual tests
         # replace external panel loading. Both input checks see one fixture.
         source = patch.object(oracle, "_price_score_algorithm_sha256",
@@ -996,7 +963,7 @@ class OracleScoreParityContractCases(TestCase):
             "rank_policy": "average_zero_based_completed_net_r_censored_rank_last_no_r_imputation",
             "truth_source_sha256": daily_owner.truth_producer_fingerprint(),
             "dataset_summary_sha256": None,
-            "rank_sha256": "1"*64, "raw_label_sha256": "2"*64, "calendar_sha256": "3"*64,
+            "rank_sha256": daily_owner._ranked_score_sha(truth), "raw_label_sha256": "2"*64, "calendar_sha256": "3"*64,
             "mature_eligible_rows": len(truth), "settled_net_r_rows": len(truth),
             "censored_rank_last_rows": 0, "research_cutoff": "2026-03-02",
             "first_date": "2021-01-04", "last_date": "2025-12-22",
@@ -1062,7 +1029,7 @@ class OracleScoreParityContractCases(TestCase):
             "rank_policy": "average_zero_based_completed_net_r_censored_rank_last_no_r_imputation",
             "truth_source_sha256": daily_owner.truth_producer_fingerprint(),
             "dataset_summary_sha256": None,
-            "rank_sha256": "1"*64, "raw_label_sha256": "2"*64, "calendar_sha256": "3"*64,
+            "rank_sha256": daily_owner._ranked_score_sha(scores), "raw_label_sha256": "2"*64, "calendar_sha256": "3"*64,
             "mature_eligible_rows": len(scores), "settled_net_r_rows": len(scores),
             "censored_rank_last_rows": 0, "research_cutoff": "2026-03-02",
             "first_date": "2021-01-04", "last_date": "2025-12-22",

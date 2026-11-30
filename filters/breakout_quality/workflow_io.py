@@ -302,6 +302,15 @@ def load_validated_dataset_bundle(
             "目前 dataset policy 與 model manifest policy 不一致；不可用不同 feature/label/high_len 契約匯出同一模型分數"
         )
 
+    # AI: Execution evidence is independent of saved array bytes; recheck it
+    # on every read, including a warm validated-payload cache hit.
+    if str(policy.get("label_objective") or "") == TRADE_PATH_LABEL_OBJECTIVE:
+        from core.market_data_execution_port import research_market_execution_identity
+        trade_path_meta = summary.get("trade_path_label")
+        if (not isinstance(trade_path_meta, dict)
+                or trade_path_meta.get("market_execution_inputs") != research_market_execution_identity(PROJECT_ROOT)):
+            raise ValueError("trade-path execution evidence identity mismatch; canonical relabel required")
+
     if require_current_source:
         dataset_profile = str(summary.get("dataset") or "").strip().lower()
         stored_inventory = summary.get("source_data_inventory")
@@ -458,9 +467,6 @@ def _load_validated_dataset_payload(paths, revision: tuple, summary_json: str):
             trade_path_meta.get("label_contract_version", -1)
         ) != TRADE_PATH_LABEL_CONTRACT_VERSION:
             raise ValueError("dataset_summary.trade_path_label contract版本不一致")
-        from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
-        if trade_path_meta.get("market_execution_inputs") != premarket_execution_identity(PROJECT_ROOT):
-            raise ValueError("trade-path execution evidence identity mismatch; canonical relabel required")
         observed_status = events["label_status"].astype(str).str.strip()
         expected_status = pd.Series(
             np.where(

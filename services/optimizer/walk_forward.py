@@ -11,6 +11,7 @@ import pandas as pd
 from filters.breakout_quality import runtime as _breakout_quality_runtime_adapter
 
 from core.portfolio_engine import run_portfolio_timeline
+from services.market_data.research_execution_context import research_execution_dates
 from core.portfolio_run_result import as_portfolio_training_result
 from core.portfolio_stats import calc_plain_romd, calc_portfolio_score
 from core.runtime_utils import get_taipei_now
@@ -271,7 +272,7 @@ def evaluate_walk_forward(
     if holdout_period is not None:
         period_metrics = _evaluate_single_holdout_period(
             holdout_period=holdout_period,
-            trading_calendar=sorted_dates,
+            trading_calendar=research_execution_dates(all_dfs_fast)[0],
             all_dfs_fast=all_dfs_fast,
             all_trade_logs=all_trade_logs,
             params=params,

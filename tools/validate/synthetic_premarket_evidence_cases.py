@@ -17,27 +17,10 @@ from core.market_data_premarket_policy import (
     require_session_outcome, require_session_path, require_completed_prefix_gaps,
 )
 from .checks import bind_synthetic_case, raises_expected
+from .synthetic_market_evidence_fixtures import make_synthetic_premarket_evidence
 
 
-def make_synthetic_premarket_evidence(tickers, *, effective_from="1990-01-01", market="twse", instrument_kind="stock"):
-    """Explicit test evidence only; never imported by production consumers."""
-    return {
-        "schema_version": 1,
-        "sources": {"synthetic_original": {
-            "authority": "TWSE", "source_url": "https://www.twse.com.tw/synthetic-validation-only",
-            "source_sha256": "a" * 64, "kind": "historical_publication",
-            "original_published_at": "1989-12-31T12:00:00+08:00",
-            "original_publication_verified": True, "revision_review_complete": True,
-            "revision_conflict": False,
-        }},
-        "memberships": [dict(record_id=f"synthetic_membership_{ticker}", source_id="synthetic_original",
-                             stock_id=str(ticker), market=market, instrument_kind=instrument_kind,
-                             effective_from=effective_from, effective_through=None) for ticker in tickers],
-        "announcements": [], "outcomes": [],
-    }
-
-
-def validate_synthetic_premarket_evidence_case(base_params=None):
+def run_premarket_evidence_checks(base_params=None):
     results, summary, check, check_true = bind_synthetic_case("SYNTH_PREMARKET_EVIDENCE", "synthetic_premarket_evidence")
     calendar = ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"]
     payload = make_synthetic_premarket_evidence(["2330"])
@@ -240,6 +223,37 @@ def validate_synthetic_premarket_evidence_case(base_params=None):
     standalone.attrs.pop("execution_evaluation_end", None)
     bind_research_execution_context({"2330":standalone})
     check("direct_standalone_keeps_original_local_data_end_contract", False, "execution_evaluation_end" in standalone.attrs)
+    from services.market_data.research_execution_context import research_execution_dates
+    from core.portfolio_fast_data import pack_prepared_stock_data
+    from services import portfolio_replay as replay_service
+    all_sessions = tuple(pd.to_datetime(['2023-12-29','2024-01-02','2024-01-03','2024-01-04','2024-01-05']))
+    gap_frame = pd.DataFrame(dict(Open=[100.]*3,High=[102.]*3,Low=[98.]*3,Close=[100.]*3,
+                                 Volume=[1000.]*3,ATR=[2.]*3,buy_limit=[100.]*3,
+                                 is_setup=[True,False,False],ind_sell_signal=[False]*3),
+                             index=[all_sessions[0],all_sessions[1],all_sessions[3]])
+    gap_frame.attrs.update(exchange_calendar=[str(day.date()) for day in all_sessions],
+                           premarket_evidence=make_synthetic_premarket_evidence(['2330']))
+    gap_market = {'2330':pack_prepared_stock_data(gap_frame)}
+    full_calendar, bounded = research_execution_dates(gap_market)
+    check('packed_metadata_retains_full_calendar',all_sessions,full_calendar)
+    check('all_tickers_missing_session_remains_in_execution_grid',all_sessions[:4],bounded)
+    check_true('missing_global_session_blocks_held_outcome', raises_expected(MarketEvidenceBlocked,
+        lambda: replay_service.run_portfolio_simulation_prepared(gap_market,{},bounded,params,
+            max_positions=1,start_year=2024,benchmark_ticker='2330',verbose=False,
+            pit_stats_index={'2330':build_trade_stats_index([])})))
+    conflicting = gap_frame.copy()
+    conflicting.attrs['exchange_calendar'] = [str(day.date()) for day in all_sessions if day != all_sessions[2]]
+    check_true('conflicting_market_calendar_sources_block',raises_expected(MarketEvidenceBlocked,
+        lambda: research_execution_dates({'2330':gap_frame,'2317':conflicting})))
+    from tools.validate.synthetic_daily_trade40_cases import fixture as trade_fixture
+    from services.optimizer.trial_inputs import prepare_trial_inputs
+    trade_dates, raw_frame, trade_params, _period = trade_fixture(count=150)
+    raw_gap = raw_frame.drop(trade_dates[60])
+    prepared = prepare_trial_inputs({'2330':raw_gap},trade_params,default_max_workers=1,
+        executor_bundle={'executor_kind':'inline'},static_master_dates=set(raw_gap.index),
+        include_trade_logs=False,include_pit_stats_index=False)
+    check('trial_master_dates_use_canonical_grid_not_static_union',list(trade_dates),sorted(prepared['master_dates']))
+    check('trial_preserves_full_calendar_for_first_session',tuple(trade_dates),prepared['trading_calendar'])
     summary["scope"] = "synthetic evidence only; no frozen data or market execution"
     return results, summary
 

@@ -294,14 +294,14 @@ class DailyFullP20NetPnLContractCases(TestCase):
                         self.assertEqual(receipt["teacher"], evidence["teacher"])
                     # AI註: The inner durable truth cache must also reject a
                     # changed receipt/calendar, independently of outer replay IDs.
-                    from services.audit.daily_trade40_oracle import DailyTrade40TruthBuildRequired
                     original_execution = oracle.research_market_execution_identity(Path(tmp))
                     for changed_field in ("evidence_sha256", "exchange_calendar"):
                         changed_execution = dict(original_execution)
                         changed_execution[changed_field] = "changed-isolated-fixture"
-                        with patch.object(oracle, "research_market_execution_identity", return_value=changed_execution):
-                            with self.assertRaises(DailyTrade40TruthBuildRequired):
-                                _build_daily_truth(recipe, **args, allow_build=False)
+                        with (patch.object(oracle, "research_market_execution_identity", return_value=changed_execution),
+                              patch.object(oracle, "_run_stocks", side_effect=RuntimeError("expected changed-input cache miss"))):
+                            with self.assertRaisesRegex(RuntimeError, "expected changed-input cache miss"):
+                                _build_daily_truth(recipe, **args)
                     with self.assertRaisesRegex(FormalMinTrade40PITBlocked, "[Ss]eed"):
                         materialize_daily_full_p20_pit_labels(source, expected_seed=seed + 1,
                             frame=frame, positions=positions, ticker="2330", exchange_calendar=days, fit_cutoff=days[-1])

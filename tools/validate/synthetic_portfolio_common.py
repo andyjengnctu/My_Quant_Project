@@ -10,7 +10,7 @@ from core.portfolio_engine import run_portfolio_timeline
 from core.portfolio_fast_data import pack_prepared_stock_data, prep_stock_data_and_trades
 
 from .checks import add_check, build_portfolio_stats_payload, make_synthetic_validation_params
-from .synthetic_portfolio_market import with_synthetic_portfolio_market
+from .synthetic_portfolio_market import with_synthetic_portfolio_market, declare_synthetic_frame_market
 from .synthetic_fixtures import (
     build_synthetic_competing_candidates_case as fixture_build_synthetic_competing_candidates_case,
     build_synthetic_extended_miss_buy_case as fixture_build_synthetic_extended_miss_buy_case,
@@ -55,9 +55,11 @@ def run_portfolio_core_check_for_dir(data_dir, params, *, max_positions, enable_
     all_dfs_fast = {}
     all_trade_logs = {}
     master_dates = set()
+    raw_frames = {ticker: pd.read_csv(file_path) for ticker, file_path in csv_inputs}
+    declare_synthetic_frame_market(raw_frames)
 
     for ticker, file_path in csv_inputs:
-        raw_df = pd.read_csv(file_path)
+        raw_df = raw_frames[ticker]
         min_rows_needed = get_required_min_rows(params)
         df, _sanitize_stats = sanitize_ohlcv_dataframe(raw_df, ticker, min_rows=min_rows_needed)
         prep_df, standalone_logs = prep_stock_data_and_trades(df, params)

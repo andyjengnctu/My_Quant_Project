@@ -76,6 +76,10 @@ def bind_research_execution_context(frames, project_root=None, *, evaluation_end
             raise MarketEvidenceBlocked("BLOCKED: execution evaluation end must be a normalized local date")
     verified = None
     evidence = None
+    starts = [pd.Timestamp(frame.index[0]) for frame in frames.values() if not frame.empty]
+    starts.extend(pd.Timestamp(frame.attrs['execution_evaluation_start']) for frame in frames.values()
+                  if frame.attrs.get('execution_evaluation_start') is not None)
+    declared_start = min(starts) if declare_batch_end and starts else None
     for ticker, frame in frames.items():
         if "exchange_calendar" not in frame.attrs:
             if verified is None:
@@ -96,4 +100,57 @@ def bind_research_execution_context(frames, project_root=None, *, evaluation_end
             frame.attrs["premarket_evidence"] = evidence
         if declared_end is not None:
             frame.attrs["execution_evaluation_end"] = declared_end.strftime("%Y-%m-%d")
+        if declared_start is not None:
+            frame.attrs['execution_evaluation_start'] = declared_start.strftime('%Y-%m-%d')
     return frames
+
+
+def research_execution_dates(frames, *, start_date=None, end_date=None):
+    """Return the full declared calendar and its original input-scope grid.
+
+    Supports sanitized frames and packed market data. Quote endpoints establish
+    source bounds only; missing sessions inside those bounds remain in the grid.
+    """
+    calendar = None
+    starts, ends = [], []
+    for ticker, data in frames.items():
+        metadata = data.attrs if isinstance(data, pd.DataFrame) else data
+        dates = data.index if isinstance(data, pd.DataFrame) else data.get('dates', ())
+        if len(dates) == 0:
+            continue
+        raw_calendar = metadata.get('exchange_calendar')
+        if raw_calendar is None:
+            raise MarketEvidenceBlocked(f'BLOCKED: canonical exchange calendar missing for {ticker}')
+        declared = pd.DatetimeIndex(raw_calendar)
+        if (declared.empty or declared.hasnans or declared.has_duplicates
+                or not declared.is_monotonic_increasing or declared.tz is not None
+                or not declared.equals(declared.normalize())):
+            raise MarketEvidenceBlocked(f'BLOCKED: invalid canonical exchange calendar for {ticker}')
+        if calendar is not None and not calendar.equals(declared):
+            raise MarketEvidenceBlocked('BLOCKED: market inputs declare conflicting exchange calendars')
+        calendar = declared
+        starts.append(pd.Timestamp(metadata.get('execution_evaluation_start') or dates[0]))
+        ends.append(pd.Timestamp(metadata.get('execution_evaluation_end') or dates[-1]))
+    if calendar is None:
+        return (), ()
+    lower = min(starts) if start_date is None else pd.Timestamp(start_date)
+    upper = max(ends) if end_date is None else pd.Timestamp(end_date)
+    if lower > upper or lower < calendar[0] or upper > calendar[-1]:
+        raise MarketEvidenceBlocked('BLOCKED: canonical calendar does not cover original execution scope')
+    return tuple(calendar), tuple(calendar[(calendar >= lower) & (calendar <= upper)])
+
+
+# AI: The service owns all provider IO. Lower layers see only neutral callables.
+# Resolve the canonical functions at call time so injected tests use that owner.
+def _port_calendar_loader(project_root=None):
+    return load_research_exchange_calendar(project_root)
+
+
+def _port_identity_resolver(project_root=None):
+    return research_market_execution_identity(project_root)
+
+
+from core.market_data_execution_port import bind_market_data_execution_port
+bind_market_data_execution_port(
+    calendar_loader=_port_calendar_loader, identity_resolver=_port_identity_resolver,
+)

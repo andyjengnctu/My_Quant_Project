@@ -36,7 +36,7 @@ OLD_PROFILE = "daily_universal_counterfactual_mintrade40_netr_full_list_ndcg_pai
 
 
 def fixture(*, count=130, rising=True, start="2023-01-02"):
-    from tools.validate.synthetic_premarket_evidence_cases import make_synthetic_premarket_evidence
+    from tools.validate.synthetic_market_evidence_fixtures import make_synthetic_premarket_evidence
     days = pd.bdate_range(start, periods=count)
     price = 100.0 + (0.22 if rising else -0.15) * np.arange(count)
     frame = pd.DataFrame({
@@ -569,7 +569,7 @@ class FormalMinTrade40SyntheticCases(unittest.TestCase):
         np.testing.assert_allclose(paired.target_raw_r, batch.target_raw_r)
 
     def test_real_min_setup_and_hypothetical_override_use_same_ledger(self):
-        from tools.validate.synthetic_premarket_evidence_cases import make_synthetic_premarket_evidence
+        from tools.validate.synthetic_market_evidence_fixtures import make_synthetic_premarket_evidence
         params = V16StrategyParams(
             use_breakout_ema_filter=False, use_bb=False, use_kc=False,
             use_vol=False, use_breakout_return_filter=False,
@@ -680,7 +680,7 @@ class FormalMinRollingContextCases(unittest.TestCase):
             "Close": close, "Volume": np.full(len(days), 100_000.0),
         }, index=days)
         frame.attrs["ticker"] = "2330"
-        from tools.validate.synthetic_premarket_evidence_cases import make_synthetic_premarket_evidence
+        from tools.validate.synthetic_market_evidence_fixtures import make_synthetic_premarket_evidence
         frame.attrs["premarket_evidence"] = make_synthetic_premarket_evidence(("2330",))
         frame.attrs["exchange_calendar"] = days.strftime("%Y-%m-%d").tolist()
         params = V16StrategyParams(

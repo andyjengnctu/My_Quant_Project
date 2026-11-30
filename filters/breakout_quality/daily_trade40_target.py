@@ -207,7 +207,7 @@ def collect_canonical_exchange_sessions(
     source contract (also used by public synthetic fixtures), not its quote index.
     """
     from core.market_data_premarket_policy import MarketEvidenceBlocked
-    from services.market_data.research_execution_context import load_research_exchange_calendar
+    from core.market_data_execution_port import load_research_exchange_calendar
 
     if horizon_sessions is not None and (
             not isinstance(horizon_sessions, int) or isinstance(horizon_sessions, bool) or horizon_sessions <= 0):

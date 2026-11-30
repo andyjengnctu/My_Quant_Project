@@ -33,7 +33,8 @@ DAILY_TRUTH_CAPABILITIES = {
                             "compute_daily_filtered_mintrade_batch"),
         "pit_contract": {"asof_key": "daily_source_id", "cache_namespace": "daily_min_p21",
                          "cache_primitive": "filters/breakout_quality/daily_filtered_mintrade_target.py"},
-        "outcome_metric": "net_pnl", "calculation_revision": 2,
+        # AI: Q01 exact-session admission/outcomes; original P21 Target unchanged.
+        "outcome_metric": "net_pnl", "calculation_revision": 3,
         "entry_policy": "next_exchange_session_information_close_limit_v1",
         "positive_output": "netpnl_positive_probability_v1",
         "producer_module": "services.breakout_quality.daily_full_p20_training_source",
@@ -63,7 +64,8 @@ DAILY_TRUTH_CAPABILITIES = {
         "pit_materializer": "materialize_daily_full_p20_pit_labels",
         "target_kind": DAILY_FULL_P20_TRADE_PATH_KIND,
         "teacher_contract": DAILY_FULL_P20_TEACHER_CONTRACT,
-        "outcome_metric": "net_pnl", "calculation_revision": 4,
+        # AI: Q01 exact-session admission/outcomes; original P20 Target unchanged.
+        "outcome_metric": "net_pnl", "calculation_revision": 5,
         "entry_policy": "next_exchange_session_daily_full_p20_atr_limit_v1",
         "source_id": DAILY_FULL_P20_SOURCE_ID,
         "positive_output": "netpnl_positive_probability_v1",

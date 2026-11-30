@@ -15,6 +15,7 @@ from core.portfolio_fast_data import get_fast_dates, pack_static_market_data
 from core.signal_utils import OPTIMIZER_TRUE_RANGE_ATTR, tv_true_range
 from core.exact_accounting import infer_security_profile
 from services.optimizer.execution_settings import OptimizerExecutionSettings
+from services.market_data.research_execution_context import bind_research_execution_context, research_execution_dates
 
 
 def close_study_storage(study):
@@ -542,6 +543,7 @@ class OptimizerSession:
     ):
         self.close_trial_prep_executor()
         self.raw_data_cache = dict(raw_data_cache or {})
+        bind_research_execution_context(self.raw_data_cache, declare_batch_end=True)
         self._precompute_optimizer_true_range()
         self._precompute_optimizer_security_profiles()
         self.raw_data_cache_data_dir = data_dir
@@ -553,16 +555,14 @@ class OptimizerSession:
         if static_fast_cache is None:
             self.static_fast_cache = {ticker: pack_static_market_data(df) for ticker, df in self.raw_data_cache.items()}
         else:
-            self.static_fast_cache = dict(static_fast_cache)
+            self.static_fast_cache = {ticker: {**data, **{key: self.raw_data_cache[ticker].attrs.get(key)
+                for key in ('premarket_evidence', 'exchange_calendar', 'exchange_calendar_evidence',
+                            'execution_evaluation_start', 'execution_evaluation_end')}}
+                for ticker, data in static_fast_cache.items() if ticker in self.raw_data_cache}
 
-        if master_dates is None:
-            resolved_master_dates = set()
-            for fast_df in self.static_fast_cache.values():
-                resolved_master_dates.update(get_fast_dates(fast_df))
-        else:
-            resolved_master_dates = set(master_dates)
-        self.master_dates = resolved_master_dates
-        self.sorted_master_dates = list(sorted_master_dates) if sorted_master_dates is not None else sorted(resolved_master_dates)
+        self.trading_calendar, execution_dates = research_execution_dates(self.static_fast_cache)
+        self.master_dates = set(execution_dates)
+        self.sorted_master_dates = list(execution_dates)
 
     def load_raw_data(self, data_dir, *, load_all_raw_data, required_min_rows, verbose=True):
         if not callable(load_all_raw_data):
@@ -622,6 +622,7 @@ class OptimizerSession:
                 "all_trade_logs": cached["all_trade_logs"],
                 "all_pit_stats_index": cached["all_pit_stats_index"],
                 "master_dates": cached["master_dates"],
+                "trading_calendar": cached['trading_calendar'],
                 "prep_failures": cached["prep_failures"],
                 "prep_profile": {
                     "worker_total_sum_sec": 0.0,
@@ -666,6 +667,7 @@ class OptimizerSession:
                 "all_trade_logs": prep_result["all_trade_logs"],
                 "all_pit_stats_index": prep_result.get("all_pit_stats_index"),
                 "master_dates": prep_result["master_dates"],
+                "trading_calendar": prep_result.get('trading_calendar') or research_execution_dates(prep_result['all_dfs_fast'])[0],
                 "prep_failures": tuple(prep_result.get("prep_failures", ())),
                 "ok_count": int(prep_result.get("prep_profile", {}).get("ok_count", 0)),
                 "fail_count": int(prep_result.get("prep_profile", {}).get("fail_count", 0)),

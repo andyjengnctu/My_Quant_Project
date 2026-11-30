@@ -25,7 +25,8 @@ from core.portfolio_fast_data import build_trade_stats_index, get_pit_stats_from
 from services.scanner.stock_processor import process_prepared_stock
 from core.runtime_utils import PeakProcessMemoryTracker, parse_no_arg_cli, run_cli_entrypoint
 from tools.local_regression.common import PROJECT_ROOT, ensure_reduced_dataset, load_manifest, resolve_run_dir, write_csv, write_json, write_text
-from tools.local_regression.shared_prep_cache import load_shared_prep_cache_entry
+from tools.local_regression.shared_prep_cache import load_shared_prep_cache_entry, load_validation_source_frames
+from services.market_data.research_execution_context import research_execution_dates
 
 
 def _determine_chain_worker_count(total_items: int) -> int:
@@ -43,15 +44,14 @@ def _determine_chain_worker_count(total_items: int) -> int:
 
 
 def _prepare_market_context_entry(task):
-    ticker, file_path, min_rows, params = task
-    raw_df = pd.read_csv(file_path)
-    if len(raw_df) < min_rows:
+    ticker, source, min_rows, params = task
+    if source['clean_df'] is None:
         return {
             "ticker": ticker,
-            "skipped": {"ticker": ticker, "reason": f"原始資料列數不足 {len(raw_df)}"},
+            "skipped": {"ticker": ticker, "reason": f"原始資料列數不足 {source['raw_row_count']}"},
         }
 
-    df, sanitize_stats = sanitize_ohlcv_dataframe(raw_df, ticker, min_rows=min_rows)
+    df, sanitize_stats = source['clean_df'], source['sanitize_stats']
     prep_df, logs, single_stats = prep_stock_data_and_trades(df, params, return_stats=True)
     return {
         "ticker": ticker,
@@ -198,11 +198,17 @@ def load_market_context(params) -> Dict[str, Any]:
 
     worker_count = _determine_chain_worker_count(len(csv_inputs))
     ordered_entries = [None] * len(csv_inputs)
+    sources = load_validation_source_frames(csv_inputs, params, PROJECT_ROOT)
 
     cache_pending = []
     for idx, (ticker, file_path) in enumerate(csv_inputs):
         cache_entry = load_shared_prep_cache_entry(ticker)
-        if isinstance(cache_entry, dict) and cache_entry.get("status") == "ready" and os.path.abspath(str(file_path)) == str(cache_entry.get("file_path", "")):
+        source_frame = sources[ticker]['clean_df']
+        if (isinstance(cache_entry, dict) and cache_entry.get("status") == "ready"
+                and os.path.abspath(str(file_path)) == str(cache_entry.get("file_path", ""))
+                and source_frame is not None
+                and cache_entry['prepared_df'].attrs.get('execution_evaluation_end')
+                    == source_frame.attrs.get('execution_evaluation_end')):
             cache_hits += 1
             ordered_entries[idx] = {
                 "ticker": ticker,
@@ -219,12 +225,12 @@ def load_market_context(params) -> Dict[str, Any]:
 
     if worker_count <= 1:
         for idx, ticker, file_path in cache_pending:
-            ordered_entries[idx] = _prepare_market_context_entry((ticker, file_path, min_rows, params))
+            ordered_entries[idx] = _prepare_market_context_entry((ticker, sources[ticker], min_rows, params))
     else:
         with ThreadPoolExecutor(max_workers=worker_count, thread_name_prefix="chain_prep") as executor:
             future_to_idx = {}
             for idx, ticker, file_path in cache_pending:
-                future = executor.submit(_prepare_market_context_entry, (ticker, file_path, min_rows, params))
+                future = executor.submit(_prepare_market_context_entry, (ticker, sources[ticker], min_rows, params))
                 future_to_idx[future] = idx
 
             for future in as_completed(future_to_idx):
@@ -248,6 +254,8 @@ def load_market_context(params) -> Dict[str, Any]:
         master_dates.update(entry["dates"])
 
     discovered_tickers = sorted(prepared_frames.keys())
+    first_frame = next(iter(prepared_frames.values()), None)
+    trading_calendar, execution_dates = research_execution_dates(all_dfs_fast)
     return {
         "data_dir": str(data_dir),
         "csv_count": len(csv_inputs),
@@ -259,7 +267,9 @@ def load_market_context(params) -> Dict[str, Any]:
         "prepared_frames": prepared_frames,
         "sanitize_stats_map": sanitize_stats_map,
         "standalone_stats_map": standalone_stats_map,
-        "sorted_dates": sorted(master_dates),
+        "sorted_dates": list(execution_dates),
+        "trading_calendar": trading_calendar,
+        "premarket_evidence": first_frame.attrs['premarket_evidence'] if first_frame is not None else {},
         "shared_prep_cache_hits": cache_hits,
         "shared_prep_cache_misses": cache_misses,
     }
@@ -401,6 +411,8 @@ def _compute_chain_summary(*, manifest, dataset_info, context, params, start_yea
         profile_stats=portfolio_profile,
         verbose=False,
         replay_counts=replay_counts,
+        trading_calendar=context['trading_calendar'],
+        premarket_evidence_context=context['premarket_evidence'],
     )
     df_equity, df_trades = portfolio_result[0], portfolio_result[1]
     scanner_snapshot = _build_scanner_snapshot_from_context(context, params)

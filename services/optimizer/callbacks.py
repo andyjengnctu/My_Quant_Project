@@ -18,6 +18,7 @@ from core.params_io import build_params_from_mapping, load_params_from_json, par
 from core.portfolio_param_runtime import load_portfolio_param_source_from_json
 from core.active_param_ensemble import get_active_param_ensemble_policy, load_json_file
 from core.portfolio_engine import run_portfolio_timeline
+from services.market_data.research_execution_context import research_execution_dates
 from core.market_data_premarket_policy import MarketEvidenceBlocked
 from core.portfolio_run_result import (
     PortfolioReplayResult,
@@ -470,7 +471,7 @@ def _compute_reference_console_cache(session):
                 profile_stats=pf_profile,
                 verbose=False,
                 pit_stats_index=prep_result.get("all_pit_stats_index"),
-                trading_calendar=sorted(prep_result["master_dates"]),
+                trading_calendar=prep_result.get('trading_calendar') or research_execution_dates(prep_result['all_dfs_fast'])[0],
             )
         )
         cache = {

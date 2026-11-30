@@ -6869,6 +6869,8 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
         _np.asarray([False] * 6, dtype=bool),
         _np.asarray([_np.nan, _synth_limit, _np.nan, _np.nan, _np.nan, _np.nan], dtype=float),
     )
+    from .synthetic_portfolio_market import declare_synthetic_frame_market
+    declare_synthetic_frame_market({"2330": _history_df}, calendar=_history_dates)
     with tempfile.TemporaryDirectory(prefix="stock2_strategy_prefill_") as _history_tmp:
         _history_result = _run_debug_analysis(
             _history_df,

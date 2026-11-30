@@ -303,10 +303,14 @@ project/
 `data/market_evidence/premarket_receipt.json`，不得把 Audit 分類或目前身分回填成歷史資格。
 `core/portfolio_market_context.py` 只傳遞市場日曆與證據；Daily／Breakout 新訊號、
 延續候選、Exact／Direct 共用資格、排序與預留 owner，先凍結全部掛單與資金再查當日結果。
+`services/market_data/research_execution_context.py` 從已驗證的交易所日曆提供完整日曆與
+原資料批次起訖範圍內的執行日期；不得以個股日期聯集取代市場交易日，或因個股缺尾列提前結算。
+Filter 透過 `core/market_data_execution_port.py` 的唯讀介面取得同一日曆與執行身分，
+由 service composition 接線；未接線即 BLOCKED，不反向匯入 service 或複製第二個資料讀取 owner。
 已確認無成交不重新分配當日預留，必要行情結果未知即 BLOCKED；不改 sanitizer 或補造行情。
 零成交合法 bar 與已證明停牌缺 bar 均保留完成資訊的持倉／shadow 管理，後者不產生價格觸價事件。
 Optimizer、交易路徑 Teacher、Oracle 與 Trading 使用同一資格／結果契約；掛單效期、Target
-視窗與模型 FIT 母體依原科學契約獨立管理。交易工件身分包含執行契約及 receipt digest，
+視窗與模型 FIT 母體依原科學契約獨立管理。交易工件身分包含執行契約、receipt digest 與日曆內容 SHA，
 不將這項執行依賴注入無關的價格 Target FIT；舊交易結果缺此身分不得假 REUSE。
 
 Optimizer 的 execution settings 持有每次執行不可變的儲存路徑；main 在獨立 context 內傳遞至工作階段與發布 helper，同程序重跑、threads 或重用 worker 都不沿用前次路徑，也不暫時改寫 module globals。

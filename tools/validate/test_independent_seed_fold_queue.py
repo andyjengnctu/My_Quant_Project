@@ -113,15 +113,19 @@ class IndependentSeedFoldQueueTests(unittest.TestCase):
     def test_uncached_chain_preparation_stays_in_reserved_slot(self):
         from services.optimizer import outer_rolling_active_replay_runtime as replay
         import pandas as pd
+        from .synthetic_portfolio_market import declare_synthetic_frame_market
         record = {"params_signature": "same-contract", "params_obj": object(), "year": 2008}
         prepared = {"all_pit_stats_index": {"2330": []}, "all_dfs_fast": {}, "master_dates": [], "prep_mode": "inline"}
+        raw_fixture = pd.DataFrame(index=pd.to_datetime(["2008-01-02"]))
+        declare_synthetic_frame_market({"2330": raw_fixture}, calendar=raw_fixture.index)
+        prepared["trading_calendar"] = tuple(raw_fixture.index)
         with ExitStack() as stack:
             stack.enter_context(patch.object(queue, "_FOLD_TASK_ACTIVE", True))
             stack.enter_context(patch.object(replay, "_iter_active_replay_context_records", return_value=[record]))
             stack.enter_context(patch.object(replay, "is_optimizer_active_replay_use_prepared_cache_enabled", return_value=False))
             stack.enter_context(patch.object(replay, "is_optimizer_active_replay_write_prepared_cache_enabled", return_value=False))
             stack.enter_context(patch("core.data_utils.get_required_min_rows", return_value=1))
-            stack.enter_context(patch("services.optimizer.raw_cache.load_all_raw_data", return_value={"2330": pd.DataFrame(index=pd.to_datetime(["2008-01-02"]))}))
+            stack.enter_context(patch("services.optimizer.raw_cache.load_all_raw_data", return_value={"2330": raw_fixture}))
             stack.enter_context(patch("core.portfolio_fast_data.pack_static_market_data", return_value={}))
             nested = stack.enter_context(patch.object(replay, "_build_process_pool_executor", side_effect=AssertionError("nested pool")))
             prep = stack.enter_context(patch.object(replay, "prepare_trial_inputs", return_value=prepared))

@@ -26,9 +26,11 @@ from tools.validate.tool_adapters import (
 )
 from tools.local_regression.shared_prep_cache import load_shared_prep_cache_entry, resolve_shared_prep_cache_dir_from_env, _load_pickle
 from core.strategy_params import strategy_params_to_dict
+from services.market_data.research_execution_context import bind_research_execution_context, research_execution_dates
 
 
 def run_single_backtest_check(df, params):
+    bind_research_execution_context({str(df.attrs.get('ticker') or 'validation'): df})
     prep_df, standalone_logs, stats = prep_stock_data_and_trades(df.copy(), params, return_stats=True)
     return stats, standalone_logs, prep_df
 
@@ -39,8 +41,10 @@ def _build_consistency_params_snapshot(params):
 
 
 def build_single_ticker_portfolio_context(ticker, prep_df, standalone_logs):
+    bind_research_execution_context({ticker: prep_df})
     fast_data = pack_prepared_stock_data(prep_df)
-    sorted_dates = sorted(get_fast_dates(fast_data))
+    trading_calendar, execution_dates = research_execution_dates({ticker: fast_data})
+    sorted_dates = list(execution_dates)
     if not sorted_dates:
         raise ValueError(f"{ticker}: pack_prepared_stock_data 後沒有任何有效日期")
 
@@ -51,6 +55,8 @@ def build_single_ticker_portfolio_context(ticker, prep_df, standalone_logs):
         "start_year": start_year,
         "all_dfs_fast": {ticker: fast_data},
         "all_standalone_logs": {ticker: standalone_logs},
+        "trading_calendar": trading_calendar,
+        "premarket_evidence": prep_df.attrs['premarket_evidence'],
     }
 
 
@@ -74,6 +80,8 @@ def run_single_ticker_portfolio_check(ticker, prep_df, standalone_logs, params, 
         is_training=True,
         profile_stats=profile_stats,
         verbose=False,
+        trading_calendar=context["trading_calendar"],
+        premarket_evidence_context=context["premarket_evidence"],
     )
 
     expected_result_len = 23
@@ -179,6 +187,8 @@ def validate_one_ticker(project_root, data_dir, csv_map_getter, ticker, base_par
             "start_year": int(cache_entry["start_year"]),
             "all_dfs_fast": {ticker: cache_entry["fast_data"]},
             "all_standalone_logs": {ticker: list(cache_entry["standalone_logs"])},
+            "trading_calendar": tuple(pd.to_datetime(prep_df.attrs['exchange_calendar'])),
+            "premarket_evidence": prep_df.attrs['premarket_evidence'],
         }
     else:
         single_stats, standalone_logs, prep_df = run_single_backtest_check(df, params)

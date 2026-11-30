@@ -179,6 +179,52 @@ class DailySamplePipelineTests(unittest.TestCase):
                                                include_execution_evidence=True)
             receipt.assert_called_once()
 
+    def test_execution_port_dispatches_to_one_service_and_blocks_when_unbound(self):
+        from core import market_data_execution_port as port
+        from core.market_data_premarket_policy import MarketEvidenceBlocked
+        from services.market_data import research_execution_context as service
+        with patch.object(port, "_RUNTIME_PORT", None):
+            with self.assertRaises(MarketEvidenceBlocked):
+                port.load_research_exchange_calendar(Path("synthetic"))
+            with self.assertRaises(MarketEvidenceBlocked):
+                port.research_market_execution_identity(Path("synthetic"))
+        with (patch.object(service, "load_research_exchange_calendar", return_value=(["2021-01-04"], {"verified": True})) as calendar,
+              patch.object(service, "research_market_execution_identity", return_value={"evidence": "synthetic"}) as identity):
+            self.assertEqual(port.load_research_exchange_calendar(Path("synthetic")), (["2021-01-04"], {"verified": True}))
+            self.assertEqual(port.research_market_execution_identity(Path("synthetic")), {"evidence": "synthetic"})
+            calendar.assert_called_once_with(Path("synthetic"))
+            identity.assert_called_once_with(Path("synthetic"))
+        with self.assertRaises(RuntimeError):
+            port.bind_market_data_execution_port(calendar_loader=lambda root: (), identity_resolver=lambda root: {})
+
+    def test_warm_dataset_payload_cannot_hide_changed_execution_receipt(self):
+        from core import market_data_execution_port as port
+        from filters.breakout_quality import workflow_io as owner
+        # AI: Only the durable-array loader is stubbed as a warm cache; the
+        # public wrapper must independently recheck today's execution identity.
+        policy = {"label_objective": owner.TRADE_PATH_LABEL_OBJECTIVE}
+        summary = {"filter_id": "synthetic", "policy": policy, "label_policy": {"synthetic": True},
+                   "dataset_storage_schema_version": owner.DATASET_STORAGE_SCHEMA_VERSION,
+                   "dataset_storage_format": owner.DATASET_STORAGE_FORMAT,
+                   "feature_columns": list(owner.FEATURE_COLUMNS), "context_columns": list(owner.CONTEXT_COLUMNS),
+                   "dataset_artifacts": {}, "trade_path_label": {"market_execution_inputs": {"receipt": "original"}}}
+        paths = SimpleNamespace(summary=SimpleNamespace(is_file=lambda: True), feature_bank="features",
+                                event_group_index="groups", event_context="context", event_labels="labels")
+        with (patch.object(owner, "dataset_paths", return_value=paths),
+              patch.object(owner, "_dataset_bundle_revision", return_value=("unchanged arrays",)),
+              patch.object(owner, "read_json", return_value=summary),
+              patch.object(owner, "dataset_ingestion_reasons", return_value=[]),
+              patch.object(owner, "label_manifest_payload_from_policy_manifest", return_value={"synthetic": True}),
+              patch.object(owner, "dataset_artifact_metadata_reasons", return_value=[]),
+              patch.object(owner, "_load_validated_dataset_payload", return_value=pd.DataFrame()) as cached,
+              patch.object(owner, "load_npy", return_value=np.array([])),
+              patch.object(owner, "IndexedFeatureBank", return_value=object()),
+              patch.object(port, "research_market_execution_identity", side_effect=[{"receipt": "original"}, {"receipt": "changed"}])):
+            owner.load_validated_dataset_bundle("synthetic")
+            with self.assertRaisesRegex(ValueError, "execution evidence identity mismatch"):
+                owner.load_validated_dataset_bundle("synthetic")
+            self.assertEqual(cached.call_count, 1)
+
     def test_explicit_teacher_is_independent_of_callable_representation(self):
         architecture = SimpleNamespace(has_capability=lambda key: key == "trade_decision_context")
         teacher = object()

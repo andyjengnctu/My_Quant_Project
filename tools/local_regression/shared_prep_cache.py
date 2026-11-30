@@ -10,6 +10,9 @@ import pandas as pd
 from core.data_utils import discover_unique_csv_inputs, get_required_min_rows, sanitize_ohlcv_dataframe
 from core.portfolio_fast_data import get_fast_dates, pack_prepared_stock_data, prep_stock_data_and_trades
 from core.strategy_params import strategy_params_to_dict
+from services.market_data.research_execution_context import (
+    bind_research_execution_context, research_market_execution_identity, research_execution_dates,
+)
 
 LOCAL_REGRESSION_SHARED_PREP_CACHE_ENV = "LOCAL_REGRESSION_SHARED_PREP_CACHE_DIR"
 _CACHE_INDEX_NAME = "shared_prep_cache_index.pkl"
@@ -49,7 +52,26 @@ def load_shared_prep_cache_entry(ticker: str, *, cache_dir: Optional[Path] = Non
     payload = _load_pickle(entry_path)
     if not isinstance(payload, dict):
         return None
+    if payload.get('market_execution_identity') != research_market_execution_identity(Path(__file__).resolve().parents[2]):
+        # Old path results cannot supply PIT history under new evidence inputs.
+        return None
     return payload
+
+
+def load_validation_source_frames(csv_inputs, params, project_root):
+    """Load the declared validation batch before computing any trade history."""
+    minimum = get_required_min_rows(params)
+    records, frames = {}, {}
+    for ticker, file_path in csv_inputs:
+        raw = pd.read_csv(file_path)
+        if len(raw) < minimum:
+            records[ticker] = {'raw_row_count': len(raw), 'clean_df': None, 'sanitize_stats': None}
+            continue
+        clean, stats = sanitize_ohlcv_dataframe(raw, ticker, min_rows=minimum)
+        frames[ticker] = clean
+        records[ticker] = {'raw_row_count': len(raw), 'clean_df': clean, 'sanitize_stats': stats}
+    bind_research_execution_context(frames, project_root, declare_batch_end=True)
+    return records
 
 
 def _build_consistency_params_snapshot(params) -> Dict[str, Any]:
@@ -118,25 +140,26 @@ def build_shared_prep_cache(project_root: Path, data_dir: Path, params, cache_di
     validation_cache_ready_count = 0
     validation_cache_error_count = 0
     cache_members = []
+    sources = load_validation_source_frames(csv_inputs, params, project_root)
+    execution_identity = research_market_execution_identity(project_root)
 
     for ticker, file_path in csv_inputs:
-        raw_df = pd.read_csv(file_path)
-        if len(raw_df) < min_rows:
+        source = sources[ticker]
+        if source['clean_df'] is None:
             skipped_count += 1
             entry = {
                 "ticker": ticker,
                 "file_path": os.path.abspath(str(file_path)),
                 "status": "skipped_insufficient",
-                "raw_row_count": int(len(raw_df)),
+                "raw_row_count": int(source['raw_row_count']),
                 "min_rows": int(min_rows),
             }
         else:
-            clean_df, sanitize_stats = sanitize_ohlcv_dataframe(raw_df, ticker, min_rows=min_rows)
+            clean_df, sanitize_stats = source['clean_df'], source['sanitize_stats']
             prep_df, logs, single_stats = prep_stock_data_and_trades(clean_df, params, return_stats=True)
             fast_data = pack_prepared_stock_data(prep_df)
-            sorted_dates = sorted(get_fast_dates(fast_data))
-            if not sorted_dates:
-                sorted_dates = sorted(prep_df.index)
+            _calendar, execution_dates = research_execution_dates({ticker: fast_data})
+            sorted_dates = list(execution_dates)
             start_year = int(pd.Timestamp(sorted_dates[0]).year) if sorted_dates else int(pd.Timestamp(prep_df.index.min()).year)
             validation_consistency_cache = {
                 "status": "not_built",
@@ -179,6 +202,7 @@ def build_shared_prep_cache(project_root: Path, data_dir: Path, params, cache_di
             }
             prepared_count += 1
 
+        entry['market_execution_identity'] = execution_identity
         entry_path = _entry_path(cache_dir, ticker)
         _dump_pickle(entry_path, entry)
         cache_members.append(str(entry_path.name))

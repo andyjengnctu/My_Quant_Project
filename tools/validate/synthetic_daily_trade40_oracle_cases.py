@@ -192,7 +192,7 @@ def execute_synthetic_score_fixture(definition, *, price_scores, daily_scores, k
                 "average_zero_based_completed_net_pnl_censored_rank_last_no_pnl_imputation"
                 if outcome_metric == "net_pnl" else
                 "average_zero_based_completed_net_r_censored_rank_last_no_r_imputation"),
-            "rank_sha256": "1" * 64, "raw_label_sha256": "2" * 64, "calendar_sha256": "3" * 64,
+            "rank_sha256": daily_owner._ranked_score_sha(values), "raw_label_sha256": "2" * 64, "calendar_sha256": "3" * 64,
             "mature_eligible_rows": len(values),
             ("settled_net_pnl_rows" if outcome_metric == "net_pnl" else "settled_net_r_rows"): len(values),
             "censored_rank_last_rows": 0, "research_cutoff": str(settings.end_date),
@@ -826,7 +826,9 @@ class FormalMinDailyOracleCases(TestCase):
 
     def test_exact_direct_share_scores_but_not_selector(self):
         scores,evidence=run_source()
-        d=definition();plan=oracle._oracle_comparison_plan(d)
+        from tools.validate.oracle_fixture_build import historical_mintrade40_oracle_definition
+        d = historical_mintrade40_oracle_definition(self)
+        plan = oracle._oracle_comparison_plan(d)
         base={"fixed_risk":.025,"ranking_policy":"canonical"}
         evidence_sha=oracle._canonical_score_map_sha256(scores)
         contract={"reference_arm_id":"synthetic_authorized", "target_id":TARGET_ID}
@@ -1245,7 +1247,7 @@ class FormalMinReplayIntegrationCases(TestCase):
             source.side_effect=conflicting
             from services.research.oracle_artifact_contract import DAILY_CALCULATION_REVISIONS
             with patch("services.audit.daily_trade40_oracle.truth_producer_fingerprint",return_value="f"*64), \
-                 patch.dict(DAILY_CALCULATION_REVISIONS, {"daily_trade_path_net_r": 2}):
+                 patch.dict(DAILY_CALCULATION_REVISIONS, {"daily_trade_path_net_r": DAILY_CALCULATION_REVISIONS["daily_trade_path_net_r"] + 1}):
                 oracle.run_formal_audit(active,project_root=root,quiet=True)
             self.assertEqual(run.call_count,52,"only changed Min source replays need RUN")
             self.assertEqual(source.call_count,8)

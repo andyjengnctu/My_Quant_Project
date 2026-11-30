@@ -1126,6 +1126,8 @@ def _check_trading_tracking_evidence_is_opt_in(params, check, check_true):
     from core.backtest_core import run_v16_backtest
     from services.scanner.stock_processor import process_raw_stock_frame_actionable_detail
     frame = _frame(end="2026-09-17", periods=340)
+    from .synthetic_portfolio_market import declare_synthetic_frame_market
+    declare_synthetic_frame_market({"2330": frame}, calendar=pd.bdate_range(end="2026-09-17", periods=340))
     research_stats = run_v16_backtest(frame, params, ticker="2330")
     tracking_stats = run_v16_backtest(
         frame, params, ticker="2330", include_tracking_evidence=True

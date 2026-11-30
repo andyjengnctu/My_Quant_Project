@@ -179,7 +179,8 @@ def _evaluate_finalist_ensemble_oos_metrics(*, session, item: dict, policy_name:
             'all_dfs_fast': market, 'all_trade_logs': {},
             'all_pit_stats_index': {ticker: index for ticker, index in
                                     prep['all_pit_stats_index'].items() if ticker in market},
-            'sorted_dates': sorted({date for data in market.values() for date in data['dates']}),
+            'sorted_dates': sorted(prep['master_dates']),
+            'trading_calendar': prep['trading_calendar'],
         }
 
     result = run_portfolio_simulation_with_param_ensemble(

@@ -67,6 +67,39 @@ class OracleResultContractTests(TestCase):
                 self.assertEqual(changed, {"truth", "score", "replay", "observation"}
                                  if daily else {"replay", "observation"})
 
+    def test_q01_engineering_revisions_preserve_price_truth_and_reject_prior_execution(self):
+        from services.research.oracle_result_contract import oracle_component_revisions
+        current = oracle_component_revisions()
+        prior_daily = {"daily_trade_path_net_r": 2, "daily_trade_path_net_pnl": 2,
+                       "daily_trade_path_true_net_pnl": 3, "daily_trade_path_full_net_pnl": 2,
+                       "daily_trade_path_daily_min_p21_net_pnl": 2,
+                       "daily_trade_path_daily_full_p20_net_pnl": 4}
+        # AI: These are the pre-Q01 engineering revisions, not scientific IDs.
+        self.assertGreater(current["replay"], 2)
+        self.assertEqual(current["feature_universe"], 2)
+        for component, revision in current.items():
+            if component.startswith("price/"):
+                self.assertEqual(revision, 1)
+                before = execution_fixture(daily=False)
+                before["source_contract"].update(recipe=component.split("/", 1)[1],
+                                                 calculation_revision=revision, feature_universe_revision=2)
+                before["replay_calculation_revision"] = 2
+                after = deepcopy(before)
+                after["replay_calculation_revision"] = current["replay"]
+                left, right = stage_keys(before), stage_keys(after)
+                self.assertEqual({key for key in left if left[key] != right[key]}, {"replay", "observation"})
+        for recipe, revision in prior_daily.items():
+            with self.subTest(recipe=recipe):
+                self.assertGreater(current["daily/" + recipe], revision)
+                before = execution_fixture()
+                before["source_contract"].update(recipe=recipe, calculation_revision=revision, feature_universe_revision=2)
+                before["replay_calculation_revision"] = 2
+                after = deepcopy(before)
+                after["source_contract"]["calculation_revision"] = current["daily/" + recipe]
+                after["replay_calculation_revision"] = current["replay"]
+                left, right = stage_keys(before), stage_keys(after)
+                self.assertEqual({key for key in left if left[key] != right[key]}, set(left))
+
     def test_source_provenance_changes_do_not_change_any_result_stage(self):
         before = execution_fixture()
         after = deepcopy(before)

@@ -518,12 +518,12 @@ def validate_synthetic_setup_index_prev_day_only_case(base_params):
         check(f'{representation}_explicit_earlier_values', (40, 42, 39, 41, 400, 21),
               get_fast_entry_session_values(market, np.int64(3), np.int64(1)))
 
-    from .synthetic_premarket_evidence_cases import validate_synthetic_premarket_evidence_case
-    evidence_checks, _evidence_summary = validate_synthetic_premarket_evidence_case(base_params)
+    from .synthetic_premarket_evidence_cases import run_premarket_evidence_checks
+    evidence_checks, _evidence_summary = run_premarket_evidence_checks(base_params)
     results.extend(evidence_checks)
     summary["premarket_evidence_check_count"] = len(evidence_checks)
-    from .synthetic_portfolio_premarket_cases import validate_portfolio_premarket_separation_case
-    separation_checks, _separation_summary = validate_portfolio_premarket_separation_case(base_params)
+    from .synthetic_portfolio_premarket_cases import run_portfolio_premarket_separation_checks
+    separation_checks, _separation_summary = run_portfolio_premarket_separation_checks(base_params)
     results.extend(separation_checks)
     summary["premarket_separation_check_count"] = len(separation_checks)
     summary["scheduled_dates"] = [dt.strftime("%Y-%m-%d") for dt in packed_index.keys()]

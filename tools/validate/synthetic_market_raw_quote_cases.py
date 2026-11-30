@@ -39,13 +39,14 @@ from services.trading.order_form_constraints import list_trading_pending_order_d
 
 
 class _FixtureMarketView:
-    def __init__(self, raw_rows):
+    def __init__(self, raw_rows, *, sessions=None):
         self.rows = list(raw_rows)
+        self.sessions = list(sessions) if sessions is not None else [row['date'] for row in self.rows]
 
     def read_dataset_frame(self, dataset, *, columns, data_id=None, start_date=None, end_date=None, **_kwargs):
         if dataset == "TaiwanStockTradingDate":
             return pd.DataFrame(
-                [{"date": row["date"]} for row in self.rows if not end_date or row["date"] <= end_date],
+                [{"date": day} for day in self.sessions if not end_date or day <= end_date],
                 columns=columns,
             )
         if dataset != "TaiwanStockPrice":
@@ -89,19 +90,24 @@ class SharedRawMarketQuoteTests(unittest.TestCase):
         self.assertEqual(invalid_count, 2)
 
     def test_trading_fill_options_match_validation_but_order_dates_remain(self):
+        from .trading_premarket_fixtures import publish_trading_premarket_fixture
         dates = ["2026-09-10", "2026-09-11", "2026-09-12", "2026-09-13"]
         view = _FixtureMarketView([
             {"date": dates[0], "stock_id": "2330", "max": 101, "min": 99, "Trading_Volume": 100},
             {"date": dates[1], "stock_id": "2330", "max": 0, "min": 0, "Trading_Volume": 100},
             {"date": dates[2], "stock_id": "2330", "max": 101, "min": 99, "Trading_Volume": 0},
             {"date": dates[3], "stock_id": "2330", "max": 110, "min": 109, "Trading_Volume": 100},
-        ])
+        ], sessions=["2026-09-09", *dates])
         args = {"project_root": Path("."), "ticker": "2330", "market_view": view, "today": "2026-09-15"}
         self.assertEqual(list_trading_actual_fill_dates(**args), (dates[0], dates[3]))
         self.assertEqual(list_trading_positive_volume_dates(**args), (dates[0], dates[1], dates[3]))
-        self.assertEqual(list_trading_pending_order_dates(
-            Path("."), ticker="2330", market_view=view, latest_finalized_date="2026-09-15",
-        ), (dates[0], dates[1], dates[3]))
+        with TemporaryDirectory() as temp:
+            publish_trading_premarket_fixture(Path(temp), tickers=["2330"], effective_from="2026-09-09")
+            # A same-day missing quote or zero volume cannot retrospectively
+            # remove a date that was eligible at the declared premarket cutoff.
+            self.assertEqual(list_trading_pending_order_dates(
+                Path(temp), ticker="2330", market_view=view, latest_finalized_date="2026-09-15",
+            ), tuple(dates))
         with self.assertRaisesRegex(ValueError, "raw 高低價資料不合法"):
             load_trading_actual_fill_market_evidence(
                 Path("."), ticker="2330", trade_date=dates[1], market_view=view,

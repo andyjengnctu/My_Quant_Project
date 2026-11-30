@@ -17,6 +17,7 @@ from core.price_utils import adjust_long_sell_fill_price, calc_net_sell_price
 from core.portfolio_fast_data import calc_mark_to_market_equity, pack_prepared_stock_data, prep_stock_data_and_trades
 from core.portfolio_engine import run_portfolio_timeline
 from .synthetic_frame_utils import build_synthetic_baseline_frame, set_synthetic_bar
+from .synthetic_portfolio_market import declare_synthetic_frame_market
 
 from .checks import bind_synthetic_case, bind_checks, add_check, build_expected_scanner_payload, make_synthetic_validation_params, run_scanner_reference_check
 from .synthetic_fixtures import write_synthetic_csv_bundle
@@ -250,6 +251,7 @@ def validate_synthetic_fee_tax_net_equity_case(base_params):
         add_portfolio_stats_equality_checks(results, "synthetic_fee_tax_net_equity", case_id, core_stats, sim_stats)
 
         raw_df = pd.read_csv(primary_path)
+        declare_synthetic_frame_market({"9821": raw_df}, calendar=df["Date"])
         clean_df, _sanitize_stats = sanitize_ohlcv_dataframe(raw_df, "9821", min_rows=get_required_min_rows(params))
         prep_df, standalone_logs = prep_stock_data_and_trades(clean_df, params)
         fast_df = pack_prepared_stock_data(prep_df)
@@ -325,6 +327,8 @@ def validate_synthetic_fee_tax_net_equity_case(base_params):
             is_training=False,
             profile_stats={},
             verbose=False,
+            trading_calendar=clean_df.attrs["exchange_calendar"],
+            premarket_evidence_context=clean_df.attrs["premarket_evidence"],
         )
         df_equity = timeline_result[0]
         df_trades = timeline_result[1]
@@ -377,6 +381,7 @@ def validate_synthetic_missed_sell_accounting_case(base_params):
 
         primary_path = os.path.join(temp_dir, "9851.csv")
         raw_df = pd.read_csv(primary_path)
+        declare_synthetic_frame_market({"9851": raw_df}, calendar=df["Date"])
         debug_input_df, _debug_sanitize_stats = sanitize_ohlcv_dataframe(
             raw_df,
             "9851",
@@ -427,6 +432,7 @@ def validate_synthetic_half_tp_full_year_case(base_params):
 
         primary_path = os.path.join(temp_dir, f"{case['primary_ticker']}.csv")
         debug_raw_df = pd.read_csv(primary_path)
+        declare_synthetic_frame_market({case["primary_ticker"]: debug_raw_df}, calendar=case["frames"][case["primary_ticker"]]["Date"])
         debug_input_df, _debug_sanitize_stats = sanitize_ohlcv_dataframe(
             debug_raw_df,
             case["primary_ticker"],
@@ -486,6 +492,7 @@ def validate_synthetic_unexecutable_half_tp_case(base_params):
         primary_ticker = case["primary_ticker"]
         primary_path = os.path.join(temp_dir, f"{primary_ticker}.csv")
         debug_raw_df = pd.read_csv(primary_path)
+        declare_synthetic_frame_market({primary_ticker: debug_raw_df}, calendar=case["frames"][primary_ticker]["Date"])
         debug_input_df, _debug_sanitize_stats = sanitize_ohlcv_dataframe(
             debug_raw_df,
             primary_ticker,
@@ -509,7 +516,9 @@ def validate_synthetic_unexecutable_half_tp_case(base_params):
         write_synthetic_csv_bundle(temp_dir, scanner_case["frames"])
         scanner_ticker = scanner_case["primary_ticker"]
         scanner_path = os.path.join(temp_dir, f"{scanner_ticker}.csv")
-        scanner_ref_stats = run_scanner_reference_check(scanner_ticker, scanner_path, scanner_case["params"])
+        scanner_raw = pd.read_csv(scanner_path)
+        declare_synthetic_frame_market({scanner_ticker: scanner_raw}, calendar=scanner_case["frames"][scanner_ticker]["Date"])
+        scanner_ref_stats = run_scanner_reference_check(scanner_ticker, scanner_path, scanner_case["params"], raw_df=scanner_raw)
         scanner_result, _scanner_module_path = run_scanner_tool_check(
             scanner_ticker,
             scanner_path,

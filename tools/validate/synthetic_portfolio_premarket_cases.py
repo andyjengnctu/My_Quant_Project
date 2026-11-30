@@ -18,7 +18,7 @@ from .checks import bind_synthetic_case, make_synthetic_validation_params, raise
 from .synthetic_premarket_evidence_cases import make_synthetic_premarket_evidence
 
 
-def validate_portfolio_premarket_separation_case(base_params):
+def run_portfolio_premarket_separation_checks(base_params):
     results, summary, check, _ = bind_synthetic_case('SYNTH_PORTFOLIO_PREMARKET_SEPARATION', 'premarket_separation')
     params = make_synthetic_validation_params(base_params, tp_percent=0.0)
     calendar = tuple(pd.to_datetime(['2023-12-29', '2024-01-02', '2024-01-03']))
@@ -115,6 +115,23 @@ def validate_portfolio_premarket_separation_case(base_params):
                    params,0,[],[],True,0,0,0)
     check('halt_consumes_completed_high_without_fabricated_bar',expected['sl_milli'],held['2330']['sl_milli'])
     check('halt_no_invented_exit_or_cash',(10,0),(held['2330']['qty'],result[0]))
+    # Reference fields survive the new outcome seam. A real zero-volume Close
+    # remains observable; a proven halt without a quote must display no Close.
+    for label, observed, receipt, expected_close in (
+        ('zero_volume', mgmt, evidence, 100.), ('known_halt', halted, stopped, None),
+    ):
+        history = []
+        held = {'2330': deepcopy(position)}
+        held['2330'].update(pending_exit_action='STOP', pending_exit_trigger_price=90.)
+        with portfolio_market_context(calendar, receipt):
+            settle_portfolio_positions(held, set(), {'2330': pack_prepared_stock_data(observed)},
+                today, params, 0, [], history, False, 0, 0, 0)
+        misses = [row for row in history if row['Type'] == '錯失賣出']
+        check(label + '_missed_sell_recorded', 1, len(misses))
+        record = misses[0] if misses else {}
+        check(label + '_missed_sell_reference_close', expected_close, record.get('參考收盤價'))
+        check(label + '_missed_sell_preserves_qty_and_no_fill', (10, None),
+              (record.get('股數'), record.get('成交價')))
     # No stock exists in the middle session: its market decision still occurs.
     empty_market=pack_prepared_stock_data(base.drop(today).assign(is_setup=False))
     profile={'capture_equity_curve':True,'_timing_enabled':False}

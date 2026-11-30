@@ -288,6 +288,8 @@ def _portfolio_training_result_exact(left, right):
 
 
 def _run_compiled_signal_equivalence_path(df, params, *, compiled_enabled):
+    from .synthetic_portfolio_market import declare_synthetic_frame_market
+    declare_synthetic_frame_market({"2330": df}, calendar=df.index)
     with (
         patch(
             "core.portfolio_fast_data.is_optimizer_compiled_signal_kernels_enabled",

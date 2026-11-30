@@ -60,6 +60,7 @@ from services.trade_analysis.exit_flow import append_debug_forced_closeout
 from .checks import bind_synthetic_case, bind_checks, add_check, run_bound_checks, make_synthetic_validation_params, run_scanner_reference_check, run_scanner_reference_check_on_clean_df
 from .synthetic_case_builders import build_synthetic_competing_candidates_case
 from .synthetic_frame_utils import write_synthetic_csv_bundle
+from .synthetic_portfolio_market import declare_synthetic_frame_market, synthetic_frame_market_readers
 from . import module_loader as module_loader_module
 from .module_loader import build_project_absolute_path, normalize_project_relative_path
 from .tool_adapters import (
@@ -1729,7 +1730,8 @@ def validate_portfolio_sim_prepared_tool_contract_case(base_params):
             start_year=case["start_year"],
             benchmark_ticker=ticker,
         )
-        prepared_stats = run_portfolio_sim_tool_check(ticker, file_path, case["params"])
+        with synthetic_frame_market_readers({ticker: frame}):
+            prepared_stats = run_portfolio_sim_tool_check(ticker, file_path, case["params"])
 
     metric_names = [
         "trade_count",
@@ -1763,7 +1765,8 @@ def validate_scanner_prepared_tool_contract_case(base_params):
     with tempfile.TemporaryDirectory(prefix="scanner_prepared_tool_") as temp_dir:
         write_synthetic_csv_bundle(temp_dir, {ticker: frame})
         file_path = str(Path(temp_dir) / f"{ticker}.csv")
-        legacy_result, legacy_module_path = run_scanner_tool_check(ticker, file_path, case["params"])
+        with synthetic_frame_market_readers({ticker: frame}):
+            legacy_result, legacy_module_path = run_scanner_tool_check(ticker, file_path, case["params"])
         min_rows_needed = get_required_min_rows(case["params"])
         clean_df, sanitize_stats = sanitize_ohlcv_dataframe(frame.copy(), ticker, min_rows=min_rows_needed)
         prepared_df, _standalone_logs, prepared_stats = prep_stock_data_and_trades(clean_df.copy(), case["params"], return_stats=True)
@@ -1872,51 +1875,52 @@ def validate_single_ticker_compounding_parity_contract_case(base_params):
         patch("core.price_utils._NATIVE_HOTPATH_ENABLED", False),
     ):
         for scenario in scenarios:
-            single_stats, standalone_logs = run_v16_backtest(
-                scenario["df"].copy(),
-                params,
-                return_logs=True,
-                precomputed_signals=scenario["precomputed_signals"],
-            )
-            prepared_df = scenario["df"].copy()
-            prepared_df["ATR"] = scenario["precomputed_signals"][0]
-            prepared_df["is_setup"] = scenario["precomputed_signals"][1]
-            prepared_df["ind_sell_signal"] = scenario["precomputed_signals"][2]
-            prepared_df["buy_limit"] = scenario["precomputed_signals"][3]
+            with synthetic_frame_market_readers({ticker: scenario["df"]}, calendar=scenario["df"].index):
+                single_stats, standalone_logs = run_v16_backtest(
+                    scenario["df"].copy(),
+                    params,
+                    return_logs=True,
+                    precomputed_signals=scenario["precomputed_signals"],
+                )
+                prepared_df = scenario["df"].copy()
+                prepared_df["ATR"] = scenario["precomputed_signals"][0]
+                prepared_df["is_setup"] = scenario["precomputed_signals"][1]
+                prepared_df["ind_sell_signal"] = scenario["precomputed_signals"][2]
+                prepared_df["buy_limit"] = scenario["precomputed_signals"][3]
 
-            parity_params = build_consistency_parity_params(params)
-            portfolio_context = build_single_ticker_portfolio_context(ticker, prepared_df, standalone_logs)
-            portfolio_stats = run_single_ticker_portfolio_check(
-                ticker,
-                prepared_df,
-                standalone_logs,
-                parity_params,
-                portfolio_context=portfolio_context,
-            )
-            portfolio_sim_stats = run_portfolio_sim_tool_check(
-                ticker,
-                f"{ticker}.csv",
-                parity_params,
-                prepared_df=prepared_df,
-                standalone_logs=standalone_logs,
-                packed_fast_data=portfolio_context["fast_data"],
-                sorted_dates=portfolio_context["sorted_dates"],
-                start_year=portfolio_context["start_year"],
-            )
+                parity_params = build_consistency_parity_params(params)
+                portfolio_context = build_single_ticker_portfolio_context(ticker, prepared_df, standalone_logs)
+                portfolio_stats = run_single_ticker_portfolio_check(
+                    ticker,
+                    prepared_df,
+                    standalone_logs,
+                    parity_params,
+                    portfolio_context=portfolio_context,
+                )
+                portfolio_sim_stats = run_portfolio_sim_tool_check(
+                    ticker,
+                    f"{ticker}.csv",
+                    parity_params,
+                    prepared_df=prepared_df,
+                    standalone_logs=standalone_logs,
+                    packed_fast_data=portfolio_context["fast_data"],
+                    sorted_dates=portfolio_context["sorted_dates"],
+                    start_year=portfolio_context["start_year"],
+                )
 
-            metric_prefix = f"single_ticker_compounding_{scenario['name']}"
-            check(f"{metric_prefix}_params_keep_compounding_enabled", True, bool(parity_params.use_compounding))
-            check(f"{metric_prefix}_single_backtest_trade_count", 2, int(single_stats["trade_count"]))
-            check(f"{metric_prefix}_single_backtest_final_equity_uses_compounding", scenario["expected_final_eq"], params.initial_capital * (1.0 + float(single_stats["asset_growth"]) / 100.0))
-            check(f"{metric_prefix}_single_backtest_total_return_uses_compounding", scenario["expected_total_return"], float(single_stats["asset_growth"]))
-            check(f"{metric_prefix}_portfolio_total_return_matches_single_backtest", float(single_stats["asset_growth"]), float(portfolio_stats["total_return"]))
-            check(f"{metric_prefix}_portfolio_final_equity_matches_single_backtest", scenario["expected_final_eq"], float(portfolio_stats["final_eq"]))
-            check(f"{metric_prefix}_portfolio_sim_total_return_matches_single_backtest", float(single_stats["asset_growth"]), float(portfolio_sim_stats["total_return"]))
-            check(f"{metric_prefix}_portfolio_sim_final_equity_matches_single_backtest", scenario["expected_final_eq"], float(portfolio_sim_stats["final_eq"]))
+                metric_prefix = f"single_ticker_compounding_{scenario['name']}"
+                check(f"{metric_prefix}_params_keep_compounding_enabled", True, bool(parity_params.use_compounding))
+                check(f"{metric_prefix}_single_backtest_trade_count", 2, int(single_stats["trade_count"]))
+                check(f"{metric_prefix}_single_backtest_final_equity_uses_compounding", scenario["expected_final_eq"], params.initial_capital * (1.0 + float(single_stats["asset_growth"]) / 100.0))
+                check(f"{metric_prefix}_single_backtest_total_return_uses_compounding", scenario["expected_total_return"], float(single_stats["asset_growth"]))
+                check(f"{metric_prefix}_portfolio_total_return_matches_single_backtest", float(single_stats["asset_growth"]), float(portfolio_stats["total_return"]))
+                check(f"{metric_prefix}_portfolio_final_equity_matches_single_backtest", scenario["expected_final_eq"], float(portfolio_stats["final_eq"]))
+                check(f"{metric_prefix}_portfolio_sim_total_return_matches_single_backtest", float(single_stats["asset_growth"]), float(portfolio_sim_stats["total_return"]))
+                check(f"{metric_prefix}_portfolio_sim_final_equity_matches_single_backtest", scenario["expected_final_eq"], float(portfolio_sim_stats["final_eq"]))
 
-            summary[f"single_asset_growth_{scenario['name']}"] = float(single_stats["asset_growth"])
-            summary[f"portfolio_total_return_{scenario['name']}"] = float(portfolio_stats["total_return"])
-            summary[f"portfolio_sim_total_return_{scenario['name']}"] = float(portfolio_sim_stats["total_return"])
+                summary[f"single_asset_growth_{scenario['name']}"] = float(single_stats["asset_growth"])
+                summary[f"portfolio_total_return_{scenario['name']}"] = float(portfolio_stats["total_return"])
+                summary[f"portfolio_sim_total_return_{scenario['name']}"] = float(portfolio_sim_stats["total_return"])
     return results, summary
 
 
@@ -1979,7 +1983,8 @@ def validate_scanner_reference_clean_df_contract_case(base_params):
     with tempfile.TemporaryDirectory(prefix="scanner_reference_clean_df_") as temp_dir:
         write_synthetic_csv_bundle(temp_dir, {ticker: frame})
         file_path = str(Path(temp_dir) / f"{ticker}.csv")
-        legacy_stats = run_scanner_reference_check(ticker, file_path, case["params"])
+        with synthetic_frame_market_readers({ticker: frame}):
+            legacy_stats = run_scanner_reference_check(ticker, file_path, case["params"])
         min_rows_needed = get_required_min_rows(case["params"])
         clean_df, _sanitize_stats = sanitize_ohlcv_dataframe(frame.copy(), ticker, min_rows=min_rows_needed)
         clean_df_stats = run_scanner_reference_check_on_clean_df(ticker, clean_df, case["params"])
@@ -2546,12 +2551,15 @@ def validate_gui_extended_preview_continuity_contract_case(base_params):
         {
             "Open": [10.10, 10.20, 10.46, 10.44, 10.40, 10.36, 10.32],
             "High": [10.20, 10.35, 10.58, 10.55, 10.51, 10.47, 10.42],
-            "Low": [10.00, 10.08, 10.45, 10.41, 10.37, 10.33, 10.29],
+            # Construct lawful observations: this visual continuity fixture
+            # never intended Close below Low to represent an unknown outcome.
+            "Low": [10.00, 10.08, 10.43, 10.39, 10.35, 10.31, 10.27],
             "Close": [10.12, 10.30, 10.44, 10.40, 10.36, 10.32, 10.28],
             "Volume": [1000, 1000, 1000, 1000, 1000, 1000, 1000],
         },
         index=signal_dates,
     )
+    declare_synthetic_frame_market({"2330": frame}, calendar=signal_dates)
     precomputed_signals = (
         np.array([0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30], dtype=np.float64),
         np.array([False, True, False, False, False, False, False], dtype=bool),
@@ -3068,7 +3076,7 @@ def validate_gui_trade_count_and_sidebar_sync_contract_case(base_params):
 
     check("portfolio_buy_rows_keep_reserved_and_actual_capital_separate", True, "'預留總金額': milli_to_money(reserved_cost_milli)" in portfolio_entries_source and '"reserved_capital": None if pd.isna(reserved_capital) else float(reserved_capital)' in portfolio_inspector_source and '"reserved_capital": reserved_capital' in charting_source and '"預留總金額", "投入總金額"' in portfolio_reporting_source)
     check("portfolio_missed_buy_rows_keep_qty_reserved_and_zero_actual_spend", True, "'股數': chosen_entry_plan['qty']" in portfolio_entries_source and "'預留總金額': milli_to_money(reserved_cost_milli)" in portfolio_entries_source and "'投入總金額': 0.0" in portfolio_entries_source)
-    check("portfolio_missed_sell_rows_keep_reference_fields", True, "'停損價': pos.get('trailing_stop', pos.get('initial_stop'))" in portfolio_exits_source and "'參考收盤價': get_fast_close(fast_df, pos=t_pos)" in portfolio_exits_source and "'股數': pos.get('qty')" in portfolio_exits_source)
+    check("portfolio_missed_sell_rows_keep_reference_fields", True, "'停損價': pos.get('trailing_stop', pos.get('initial_stop'))" in portfolio_exits_source and "'參考收盤價': t_close" in portfolio_exits_source and "'股數': pos.get('qty')" in portfolio_exits_source)
     # AI: The canonical UI contract is ticker | official name | source; ranking statistics
     # remain available to sorting/sidebar but are not dropdown display fields.
     from services.workbench_ui.portfolio_backtest_inspector import PortfolioBacktestInspectorPanel
@@ -3197,6 +3205,7 @@ def validate_gui_chart_margin_and_latest_extended_preview_contract_case(base_par
         },
         index=signal_dates,
     )
+    declare_synthetic_frame_market({"2330": frame}, calendar=signal_dates)
     precomputed_signals = (
         np.array([0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30], dtype=np.float64),
         np.array([False, True, False, False, False, False, False], dtype=bool),
@@ -3381,6 +3390,7 @@ def validate_gui_chart_recent_view_signal_overlay_contract_case(base_params):
         },
         index=signal_dates,
     )
+    declare_synthetic_frame_market({"2330": signal_frame}, calendar=signal_dates)
     precomputed_signals = (
         np.array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0], dtype=np.float64),
         np.array([False, True, False, False, False, False], dtype=bool),

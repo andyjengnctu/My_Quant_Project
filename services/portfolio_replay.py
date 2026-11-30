@@ -38,6 +38,7 @@ from core.active_param_ensemble import (
 from filters.breakout_quality import runtime as _breakout_quality_runtime_adapter
 
 from core.portfolio_engine import run_portfolio_timeline
+from services.market_data.research_execution_context import research_execution_dates
 from core.portfolio_entry_policy import (
     resolve_portfolio_execution_contract, daily_execution_uses_common_filters,
 )
@@ -389,18 +390,18 @@ def _load_contexts_for_active_ensemble_schedule(
 
 
 def _merge_context_market_dates_from_ensemble(contexts_by_effective_date):
-    market_dates = set()
-    for contexts in contexts_by_effective_date.values():
-        for context in contexts:
-            market_dates.update(context.get("sorted_dates") or [])
-    return sorted(market_dates)
+    contexts = [context for group in contexts_by_effective_date.values() for context in group]
+    return list(_context_execution_dates(contexts)[1])
 
 
 def _merge_context_market_dates(contexts_by_effective_date):
-    market_dates = set()
-    for context in contexts_by_effective_date.values():
-        market_dates.update(context.get("sorted_dates") or [])
-    return sorted(market_dates)
+    return list(_context_execution_dates(contexts_by_effective_date.values())[1])
+
+
+def _context_execution_dates(contexts):
+    return research_execution_dates({(index, ticker): data
+        for index, context in enumerate(contexts)
+        for ticker, data in (context.get('all_dfs_fast') or {}).items()})
 
 def _collect_dataset_market_dates(data_dir: str):
     csv_inputs, _ = discover_unique_csv_inputs(data_dir)
@@ -552,7 +553,7 @@ def _load_portfolio_prepared_cache(cache_paths):
         return None
     if not isinstance(payload, dict):
         return None
-    if not payload.get("all_dfs_fast") or not payload.get("sorted_dates"):
+    if not payload.get("all_dfs_fast") or not payload.get("sorted_dates") or not payload.get('trading_calendar'):
         return None
     return payload
 
@@ -604,6 +605,7 @@ def _save_portfolio_prepared_cache(cache_paths, context):
         "all_trade_logs": (context.get("all_trade_logs") or {}) if bool((cache_paths.get("meta") or {}).get("include_trade_logs")) else {},
         "all_pit_stats_index": context.get("all_pit_stats_index") or {},
         "sorted_dates": context.get("sorted_dates") or [],
+        "trading_calendar": context.get('trading_calendar') or (),
     }
     meta = dict(cache_paths["meta"])
     meta["ticker_count"] = int(len(payload["all_dfs_fast"]))
@@ -648,7 +650,7 @@ def _prepare_portfolio_context_from_raw_sequential(raw_data_cache, params, *, ve
         if verbose:
             print(*args, **kwargs)
 
-    all_dfs_fast, all_trade_logs, all_pit_stats_index, master_dates = {}, {}, {}, set()
+    all_dfs_fast, all_trade_logs, all_pit_stats_index = {}, {}, {}
     prep_issue_lines = []
     total_files = len(raw_data_cache)
     vprint(f"{C_CYAN}📦 正在建立投組快取：標的={total_files}｜workers=1｜PIT history 直接建索引...{C_RESET}")
@@ -666,7 +668,6 @@ def _prepare_portfolio_context_from_raw_sequential(raw_data_cache, params, *, ve
             all_dfs_fast[ticker] = merge_static_market_with_dynamic(pack_static_market_data(df), dynamic_data)
             all_trade_logs[ticker] = logs
             all_pit_stats_index[ticker] = pit_stats_index
-            master_dates.update(df.index)
         except MarketEvidenceBlocked:
             # A necessary missing outcome aborts preparation; it is not a
             # deficient ticker that may be removed from the execution pool.
@@ -693,11 +694,13 @@ def _prepare_portfolio_context_from_raw_sequential(raw_data_cache, params, *, ve
     if not all_dfs_fast:
         raise RuntimeError("未能成功建立任何 portfolio sim 快取標的！")
     vprint(f"\n{C_GREEN}✅ 預處理完成！共載入 {len(all_dfs_fast)} 檔標的。{C_RESET}\n")
+    trading_calendar, execution_dates = research_execution_dates(all_dfs_fast)
     return {
         "all_dfs_fast": all_dfs_fast,
         "all_trade_logs": all_trade_logs,
         "all_pit_stats_index": all_pit_stats_index,
-        "sorted_dates": sorted(master_dates),
+        "sorted_dates": list(execution_dates),
+        "trading_calendar": trading_calendar,
         "prep_wall_sec": 0.0,
         "prep_mode": "sequential",
     }
@@ -729,7 +732,7 @@ def _build_in_memory_raw_context_source(data_dir, params_list, *, verbose=True, 
     return {
         "raw_data_cache": raw_data_cache,
         "static_fast_cache": {ticker: pack_static_market_data(df) for ticker, df in raw_data_cache.items()},
-        "static_master_dates": set().union(*(set(df.index) for df in raw_data_cache.values())),
+        "static_master_dates": set(research_execution_dates(raw_data_cache)[1]),
         "prep_workers": _resolve_portfolio_prep_workers(len(raw_data_cache)),
     }
 
@@ -762,6 +765,7 @@ def _prepare_portfolio_context_from_in_memory_source(source, params, *, verbose=
         "all_trade_logs": (prep_result.get("all_trade_logs") or {}) if include_trade_logs else {},
         "all_pit_stats_index": prep_result.get("all_pit_stats_index") or {},
         "sorted_dates": sorted(prep_result.get("master_dates") or []),
+        "trading_calendar": prep_result['trading_calendar'],
         "prep_wall_sec": float(prep_result.get("prep_wall_sec", 0.0) or 0.0),
         "prep_mode": f"in_memory_{prep_result.get('prep_mode')}",
     }
@@ -879,6 +883,7 @@ def load_portfolio_market_context(
         "all_trade_logs": (prep_result.get("all_trade_logs") or {}) if include_trade_logs else {},
         "all_pit_stats_index": prep_result.get("all_pit_stats_index") or {},
         "sorted_dates": sorted_dates,
+        "trading_calendar": prep_result['trading_calendar'],
         "prep_wall_sec": float(prep_result.get("prep_wall_sec", 0.0)),
         "prep_mode": prep_result.get("prep_mode"),
     }
@@ -888,6 +893,7 @@ def load_portfolio_market_context(
 
 
 def run_portfolio_simulation_prepared(all_dfs_fast, all_trade_logs, sorted_dates, params, max_positions=5, enable_rotation=False, start_year=None, end_year=None, start_date=None, end_date=None, benchmark_ticker=PORTFOLIO_DEFAULT_BENCHMARK_TICKER, verbose=True, pit_stats_index=None, replay_counts=None, replay_execution_rows=None, replay_selector_trace_rows=None, execution_contract=None):
+    trading_calendar, _source_dates = research_execution_dates(all_dfs_fast)
     execution_contract = resolve_portfolio_execution_contract(execution_contract)
     resolved_start_year = resolve_default_portfolio_start_year() if start_year is None else int(start_year)
     if start_date is not None or end_date is not None:
@@ -917,7 +923,7 @@ def run_portfolio_simulation_prepared(all_dfs_fast, all_trade_logs, sorted_dates
         replay_execution_rows=replay_execution_rows,
         replay_selector_trace_rows=replay_selector_trace_rows,
         execution_contract=execution_contract,
-        trading_calendar=sorted_dates,
+        trading_calendar=trading_calendar,
     )
     return append_portfolio_replay_profile(result, pf_profile)
 
@@ -1050,7 +1056,7 @@ def run_portfolio_simulation_with_param_schedule(
         pit_stats_index=base_context.get("all_pit_stats_index"),
         active_params_resolver=active_params_resolver,
         active_context_resolver=active_context_resolver,
-        trading_calendar=merged_dates,
+        trading_calendar=_context_execution_dates(contexts_by_effective_date.values())[0],
         replay_counts=replay_counts,
         replay_execution_rows=replay_execution_rows,
         replay_selector_trace_rows=replay_selector_trace_rows,
@@ -1238,7 +1244,7 @@ def run_portfolio_simulation_with_param_ensemble(
         pit_stats_index=base_context.get("all_pit_stats_index"),
         active_param_ensemble_resolver=active_param_ensemble_resolver,
         active_context_ensemble_resolver=active_context_ensemble_resolver,
-        trading_calendar=merged_dates,
+        trading_calendar=_context_execution_dates(context for group in contexts_by_effective_date.values() for context in group)[0],
         ensemble_min_agree=int(policy["min_agree"]),
         replay_counts=replay_counts,
         replay_execution_rows=replay_execution_rows,

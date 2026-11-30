@@ -809,7 +809,9 @@ def validate_synthetic_candidate_order_fill_layer_separation_case(base_params):
         write_synthetic_csv_bundle(temp_dir, candidate_case["frames"])
         ticker = candidate_case["primary_ticker"]
         file_path = os.path.join(temp_dir, f"{ticker}.csv")
-        scanner_result, _scanner_module_path = run_scanner_tool_check(ticker, file_path, candidate_case["params"])
+        from .synthetic_portfolio_market import synthetic_frame_market_readers
+        with synthetic_frame_market_readers(candidate_case["frames"]):
+            scanner_result, _scanner_module_path = run_scanner_tool_check(ticker, file_path, candidate_case["params"])
 
     filled_outcome = _run_entry_layer_outcome_case(params, low_on_entry_day=99.5, volume_on_entry_day=1000.0)
     missed_outcome = _run_entry_layer_outcome_case(params, low_on_entry_day=100.5, volume_on_entry_day=1000.0)
@@ -904,6 +906,8 @@ def validate_synthetic_same_day_buy_sell_forbidden_case(base_params):
 
 def validate_synthetic_extended_miss_buy_case(base_params):
     case = build_synthetic_extended_miss_buy_case(base_params)
+    from .synthetic_portfolio_market import declare_synthetic_frame_market
+    declare_synthetic_frame_market(case["frames"])
     results = []
     summary = {"ticker": case["case_id"], "synthetic": True}
 
@@ -917,7 +921,8 @@ def validate_synthetic_extended_miss_buy_case(base_params):
 
         primary_ticker = case["primary_ticker"]
         primary_path = os.path.join(temp_dir, f"{primary_ticker}.csv")
-        scanner_ref_stats = run_scanner_reference_check(primary_ticker, primary_path, case["params"])
+        scanner_ref_stats = run_scanner_reference_check(primary_ticker, primary_path, case["params"],
+                                                       raw_df=case["frames"][primary_ticker])
         scanner_result, _scanner_module_path = run_scanner_tool_check(
             primary_ticker,
             primary_path,

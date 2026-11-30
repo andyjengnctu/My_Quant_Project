@@ -54,10 +54,13 @@ def build_synthetic_competing_candidates_case(base_params, make_params):
         set_synthetic_bar(df, 59, open_price=105.8, high_price=106.3, low_price=105.6, close_price=106.0)
         return df
 
+    frames = {"9401": build_frame(), "9402": build_frame()}
+    from .synthetic_portfolio_market import declare_synthetic_frame_market
+    declare_synthetic_frame_market(frames)
     return {
         "case_id": "SYNTH_COMPETING_CANDIDATES",
         "params": params,
-        "frames": {"9401": build_frame(), "9402": build_frame()},
+        "frames": frames,
         "benchmark_ticker": "9401",
         "max_positions": 1,
         "enable_rotation": False,

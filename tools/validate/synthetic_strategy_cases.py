@@ -1163,6 +1163,7 @@ def validate_strategy_reporting_schema_compatibility_case(base_params):
 
 
 def _build_fake_prepare_result(*, master_dates):
+    from .synthetic_market_evidence_fixtures import make_synthetic_premarket_evidence
     return {
         "prep_mode": "parallel",
         "pool_start_method": "spawn",
@@ -1181,6 +1182,8 @@ def _build_fake_prepare_result(*, master_dates):
             "prep_total_sum_sec": 0.36,
         },
         "master_dates": list(master_dates),
+        "trading_calendar": list(master_dates),
+        "premarket_evidence_context": make_synthetic_premarket_evidence(["0050"]),
         "all_dfs_fast": {"0050": object()},
         "all_trade_logs": {},
         "all_pit_stats_index": {},
