@@ -3189,7 +3189,7 @@ def validate_gui_chart_margin_and_latest_extended_preview_contract_case(base_par
 
     check("single_stock_chart_tightens_left_bottom_margins_for_more_candle_space", True, 'MATPLOTLIB_SUBPLOT_LEFT = 0.046' in charting_source and 'MATPLOTLIB_SUBPLOT_BOTTOM = 0.058' in charting_source and 'axis_price.tick_params(axis="y", colors=MATPLOTLIB_TEXT_COLOR, labelsize=11, pad=6)' in charting_source)
     check("single_stock_legend_keeps_small_inset_gap_from_top_left_boundary", True, 'bbox_to_anchor=(0.012, 1.012)' in charting_source and 'MATPLOTLIB_SUBPLOT_TOP = 0.986' in charting_source)
-    check("single_stock_latest_extended_candidate_uses_future_preview_helper", True, 'build_extended_candidate_plan_from_signal(' in backtest_source and 'latest_extended_preview = build_extended_candidate_plan_from_signal(' in backtest_source and 'security_profile=resolved_security_profile' in backtest_source and 'trade_date=dates[-1]' in backtest_source and '_apply_chart_future_preview_from_plan(chart_context, latest_extended_preview)' in backtest_source)
+    check("single_stock_latest_extended_candidate_uses_future_preview_helper", True, 'build_extended_candidate_plan_from_signal(' in backtest_source and 'latest_extended_preview = build_extended_candidate_plan_from_signal(' in backtest_source and 'security_profile=resolved_security_profile' in backtest_source and 'trade_date=dates[terminal_pos]' in backtest_source and '_apply_chart_future_preview_from_plan(chart_context, latest_extended_preview)' in backtest_source)
 
     params = make_synthetic_validation_params(base_params)
     params.initial_capital = 2_000_000.0
@@ -3714,6 +3714,11 @@ def validate_debug_trade_log_prepared_tool_contract_case(base_params):
 
     add_check(results, "output_contract", case_id, "debug_prepared_module_path", legacy_module_path, prepared_module_path)
     add_check(results, "output_contract", case_id, "debug_prepared_payload", legacy_records, prepared_records)
+    from .check_result_utils import run_unittest_capability_cases
+    from .test_debug_premarket_report import DebugPremarketReportTests
+    evidence_rows, evidence_summary = run_unittest_capability_cases(case_id, 'output_contract', [DebugPremarketReportTests])
+    results.extend(evidence_rows)
+    summary['premarket_report_parity'] = evidence_summary
     return results, summary
 
 

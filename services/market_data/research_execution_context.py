@@ -81,6 +81,10 @@ def bind_research_execution_context(frames, project_root=None, *, evaluation_end
                   if frame.attrs.get('execution_evaluation_start') is not None)
     declared_start = min(starts) if declare_batch_end and starts else None
     for ticker, frame in frames.items():
+        # No price prefix means no execution decision or outcome to establish.
+        # Preserve existing empty-result/chart behavior without provider IO.
+        if frame.empty:
+            continue
         if "exchange_calendar" not in frame.attrs:
             if verified is None:
                 verified = load_research_exchange_calendar(root)

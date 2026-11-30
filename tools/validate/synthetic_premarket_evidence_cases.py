@@ -97,6 +97,15 @@ def run_premarket_evidence_checks(base_params=None):
     duplicate = pd.concat([frame, frame.iloc[-1:]])
     check_true("ambiguous_duplicate_quote_blocked", raises_expected(MarketEvidenceBlocked, lambda: require_session_outcome(stock_id="2330", session=calendar[1], frame=duplicate)))
     check("missing_quote_known_full_stop", "NO_EXECUTION", require_session_outcome(stock_id="2330", session=calendar[1], frame=frame.iloc[:1], context=stopped).status)
+    check("late_stop_only_resolves_outcome_not_premarket", ("ALLOW", "NO_EXECUTION"),
+          (decision(late), require_session_outcome(stock_id="2330", session=calendar[1],
+                                                  frame=frame.iloc[:1], context=late).status))
+    after_prefix = deepcopy(late)
+    after_prefix["sources"]["stop_source"]["original_published_at"] = "2024-01-04T08:30:01+08:00"
+    check_true("later_stop_cannot_rewrite_next_premarket_prefix", raises_expected(
+        MarketEvidenceBlocked, lambda: require_session_outcome(
+            stock_id="2330", session=calendar[1], frame=frame.iloc[:1], context=after_prefix,
+            known_at=premarket_decision_time(calendar[2]))))
     check_true("positive_quote_conflicts_with_stop", raises_expected(MarketEvidenceBlocked, lambda: require_session_outcome(stock_id="2330", session=calendar[1], frame=frame, context=stopped)))
     check("attrs_context_same_identity", PremarketEvidenceContext.from_payload(payload).fingerprint, get_premarket_evidence_context(frame).fingerprint)
     check_true("missing_p1_raises_common_block", raises_expected(MarketEvidenceBlocked, lambda: require_premarket_eligibility(**arguments)))
@@ -223,6 +232,14 @@ def run_premarket_evidence_checks(base_params=None):
     standalone.attrs.pop("execution_evaluation_end", None)
     bind_research_execution_context({"2330":standalone})
     check("direct_standalone_keeps_original_local_data_end_contract", False, "execution_evaluation_end" in standalone.attrs)
+    empty = standalone.iloc[:0].copy()
+    empty.attrs.clear()
+    with patch('services.market_data.research_execution_context.load_research_exchange_calendar',
+               side_effect=AssertionError('empty execution must not read provider data')), \
+         patch('services.market_data.research_execution_context.load_premarket_evidence_context',
+               side_effect=AssertionError('empty execution must not request admission')):
+        bind_research_execution_context({'EMPTY': empty}, declare_batch_end=True)
+    check('empty_execution_has_no_fabricated_evidence', {}, empty.attrs)
     from services.market_data.research_execution_context import research_execution_dates
     from core.portfolio_fast_data import pack_prepared_stock_data
     from services import portfolio_replay as replay_service

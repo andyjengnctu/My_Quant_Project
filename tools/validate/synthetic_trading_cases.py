@@ -8453,6 +8453,16 @@ def validate_trading_live_reentry_broker_truth_contract_case(base_params):
         "Open": [100.0, 101.0], "High": [102.0, 103.0], "Low": [99.0, 100.0],
         "Close": [101.0, 102.0], "Volume": [1000.0, 1000.0],
     }, index=pd.to_datetime(["2026-09-10", "2026-09-11"]))
+    from core.market_data_premarket_policy import PremarketEvidenceContext
+    from services.trading.premarket_context import TradingPremarketContext
+    from .synthetic_market_evidence_fixtures import make_synthetic_premarket_evidence
+    from .synthetic_live_reentry_premarket_cases import SyntheticReentryMarketView, run_live_reentry_premarket_checks
+    fixture_calendar = ("2026-09-10", "2026-09-11", "2026-09-14")
+    fixture_premarket = TradingPremarketContext(
+        "2026-09-11", "2026-09-14", fixture_calendar,
+        PremarketEvidenceContext.from_payload(make_synthetic_premarket_evidence(["2330"])),
+    )
+    fixture_view = SyntheticReentryMarketView(fake_frame, fixture_calendar)
     plan = {
         "limit_price": 101.0, "init_sl": 95.0, "init_trail": 95.0, "target_price": 110.0,
         "entry_atr": 2.0, "entry_source": "reentry", "source_entry_order_id": "ENTRY-1",
@@ -8464,7 +8474,8 @@ def validate_trading_live_reentry_broker_truth_contract_case(base_params):
         "signal_date": "2026-09-11",
     }
     with patch.object(live_reentry, "build_trading_live_reentry_watch_records", return_value=[candidate_watch]), patch.object(
-        live_reentry, "open_trading_v2_consumer_view", return_value=object()
+        live_reentry, "open_trading_v2_consumer_view", return_value=fixture_view
+    ), patch.object(live_reentry, "resolve_trading_premarket_context", return_value=fixture_premarket
     ), patch.object(live_reentry, "load_trading_v2_sanitized_ohlcv_frame", return_value=fake_frame), patch.object(
         live_reentry, "_replay_member_reentry_signal", return_value=({"source": "reentry"}, plan, True)
     ), patch.object(live_reentry, "run_v16_backtest", return_value={}), patch.object(
@@ -8504,7 +8515,8 @@ def validate_trading_live_reentry_broker_truth_contract_case(base_params):
         }
 
     with patch.object(live_reentry, "build_trading_live_reentry_watch_records", return_value=[candidate_watch]), patch.object(
-        live_reentry, "open_trading_v2_consumer_view", return_value=object()
+        live_reentry, "open_trading_v2_consumer_view", return_value=fixture_view
+    ), patch.object(live_reentry, "resolve_trading_premarket_context", return_value=fixture_premarket
     ), patch.object(live_reentry, "load_trading_v2_sanitized_ohlcv_frame", return_value=fake_frame), patch.object(
         live_reentry, "_replay_member_reentry_signal", side_effect=_different_reclaim_dates
     ), patch.object(live_reentry, "run_v16_backtest", return_value={}), patch.object(
@@ -8629,6 +8641,7 @@ def validate_trading_live_reentry_broker_truth_contract_case(base_params):
     check("market_data_consumer_has_no_hardcoded_active_strategy_identity", False, 'get_trading_data_dependency_spec("full_rule_based_no_dl")' in consumer_source)
     check_true("market_data_consumer_uses_canonical_trading_strategy_identity", "get_trading_strategy_profile().strategy_id" in consumer_source)
 
+    run_live_reentry_premarket_checks(check, check_true)
     summary["checks"] = len(results)
     return results, summary
 

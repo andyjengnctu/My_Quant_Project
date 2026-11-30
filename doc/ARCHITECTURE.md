@@ -308,6 +308,8 @@ project/
 Filter 透過 `core/market_data_execution_port.py` 的唯讀介面取得同一日曆與執行身分，
 由 service composition 接線；未接線即 BLOCKED，不反向匯入 service 或複製第二個資料讀取 owner。
 已確認無成交不重新分配當日預留，必要行情結果未知即 BLOCKED；不改 sanitizer 或補造行情。
+08:30 後發布的合法全日停牌證據可用於核對當日結果，不得回改已凍結的盤前資格；
+若結果會成為下一次盤前延續判斷的輸入，仍須證明該證據當時已發布。
 零成交合法 bar 與已證明停牌缺 bar 均保留完成資訊的持倉／shadow 管理，後者不產生價格觸價事件。
 Optimizer、交易路徑 Teacher、Oracle 與 Trading 使用同一資格／結果契約；掛單效期、Target
 視窗與模型 FIT 母體依原科學契約獨立管理。交易工件身分包含執行契約、receipt digest 與日曆內容 SHA，

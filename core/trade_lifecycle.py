@@ -642,6 +642,8 @@ def build_prefill_lifecycle_timeline_from_plans(
     sell_signals: Sequence[Any] | None,
     plans: Sequence[Mapping[str, Any]],
     params: Any,
+    session_frame=None,
+    session_evidence=None,
 ) -> dict[int, dict[str, Any]]:
     """Build one non-overlapping pre-fill timeline from historical signal plans.
 
@@ -652,8 +654,9 @@ def build_prefill_lifecycle_timeline_from_plans(
     candidate lifecycle while remaining independent from any Research or Trading
     fill source.
     """
-    merged: dict[int, dict[str, Any]] = {}
+    merged = PrefillLifecycleTimeline()
     owner_key: dict[int, tuple[str, int]] = {}
+    session_owner = {}
     for sequence, raw_plan in enumerate(list(plans or [])):
         if not isinstance(raw_plan, Mapping):
             continue
@@ -669,6 +672,8 @@ def build_prefill_lifecycle_timeline_from_plans(
             sell_signals=sell_signals,
             plan=plan,
             params=params,
+            session_frame=session_frame,
+            session_evidence=session_evidence,
         )
         signal_key = str(_date_text(plan.get("signal_date")) or _date_text(plan.get("information_date")) or "")
         key = (signal_key, int(sequence))
@@ -676,6 +681,10 @@ def build_prefill_lifecycle_timeline_from_plans(
             if idx not in owner_key or key >= owner_key[idx]:
                 merged[int(idx)] = deepcopy(dict(row))
                 owner_key[int(idx)] = key
+        for day, row in getattr(timeline, 'completed_session_rows', {}).items():
+            if day not in session_owner or key >= session_owner[day]:
+                merged.completed_session_rows[day] = deepcopy(dict(row))
+                session_owner[day] = key
     return merged
 
 

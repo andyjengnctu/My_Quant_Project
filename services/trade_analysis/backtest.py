@@ -9,6 +9,10 @@ from core.capital_policy import resolve_single_backtest_sizing_capital
 from core.entry_plans import build_normal_candidate_plan, build_normal_entry_plan
 from core.extended_signals import build_extended_candidate_plan_from_signal
 from core.history_filters import evaluate_history_candidate_metrics
+from core.market_data_premarket_policy import (
+    SessionPathEvidence, get_premarket_evidence_context, require_completed_prefix_gaps,
+    require_premarket_eligibility, require_session_outcome,
+)
 from core.exact_accounting import (
     build_sell_ledger_from_price,
     calc_entry_total_cost,
@@ -75,7 +79,7 @@ def _apply_chart_future_preview_from_plan(chart_context, preview_plan):
     if has_shadow_state and dates is not None and len(dates) > 0:
         record_shadow_active_levels(
             chart_context,
-            current_date=dates[-1],
+            current_date=chart_context.get('execution_preview_date', dates[-1]),
             stop_price=stop_price,
             tp_half_price=tp_half_price,
             limit_price=limit_price,
@@ -153,7 +157,7 @@ def _record_buy_signal_annotation(*, chart_context, signal_date, signal_low, ent
     )
 
 
-def _finalize_strategy_prefill_lifecycle(chart_context, *, dates, o, h, l, c, v, atr_main, sell_condition, params):
+def _finalize_strategy_prefill_lifecycle(chart_context, *, dates, o, h, l, c, v, atr_main, sell_condition, params, session_frame=None, session_evidence=None):
     if chart_context is None:
         return
     plans = [dict(row) for row in list(chart_context.get("strategy_prefill_plans") or []) if isinstance(row, dict)]
@@ -168,6 +172,8 @@ def _finalize_strategy_prefill_lifecycle(chart_context, *, dates, o, h, l, c, v,
         sell_signals=sell_condition,
         plans=plans,
         params=params,
+        session_frame=session_frame,
+        session_evidence=session_evidence,
     )
 
 
@@ -303,9 +309,9 @@ def _apply_chart_sidebars(*, chart_context, stats_dict, sell_condition, trade_lo
 
 
 def run_debug_analysis(df, ticker, params, output_dir, colors, export_excel=True, export_chart=True, return_chart_payload=False, verbose=True, precomputed_signals=None):
+    """以正式核心邏輯為準，輸出可讀交易明細與 K 線圖 artifact。"""
     from services.market_data.research_execution_context import bind_research_execution_context
     bind_research_execution_context({ticker: df})
-    """以正式核心邏輯為準，輸出可讀交易明細與 K 線圖 artifact。"""
     h = df['High'].to_numpy(dtype=np.float64, copy=False)
     l = df['Low'].to_numpy(dtype=np.float64, copy=False)
     c = df['Close'].to_numpy(dtype=np.float64, copy=False)
@@ -337,68 +343,99 @@ def run_debug_analysis(df, ticker, params, output_dir, colors, export_excel=True
             "sell_signal": np.asarray(sell_condition, dtype=bool).copy(),
             "buy_limit": np.asarray(buy_limits, dtype=np.float64).copy(),
         }
-    for j in range(1, len(c)):
-        current_rebate_month_key = (int(dates[j].year), int(dates[j].month))
+    # The chart keeps observed candles only; execution and management use the
+    # same declared market sessions as the canonical standalone replay.
+    calendar = pd.DatetimeIndex(df.attrs.get('exchange_calendar', ()))
+    evidence = get_premarket_evidence_context(df)
+    evaluation_end = pd.Timestamp(df.attrs.get('execution_evaluation_end', dates[-1])) if dates else None
+    sessions = tuple(calendar[(calendar >= dates[0]) & (calendar <= evaluation_end)]) if dates else ()
+    quote_index = pd.DatetimeIndex(dates)
+    session_evidence = SessionPathEvidence(tuple(calendar), df, evidence, str(evaluation_end)[:10]) if dates else None
+    for session_index in range(1, len(sessions)):
+        current_date = sessions[session_index]
+        completed_pos = int(quote_index.searchsorted(current_date, side='left')) - 1
+        quote_pos = int(quote_index.get_indexer([current_date])[0])
+        signal_date = dates[completed_pos]
+        exact_information_bar = signal_date == sessions[session_index - 1]
+        setup_previous = bool(buy_condition[completed_pos]) and exact_information_bar
+        t_open, t_high, t_low, t_close, t_volume = (
+            (o[quote_pos], h[quote_pos], l[quote_pos], c[quote_pos], v[quote_pos])
+            if quote_pos >= 0 else (None, None, None, None, None)
+        )
+        day_chart_context = chart_context if quote_pos >= 0 else None
+        execution_unavailable_reason = None
+        current_rebate_month_key = (int(current_date.year), int(current_date.month))
         if rebate_month_key is None:
             rebate_month_key = current_rebate_month_key
         elif current_rebate_month_key != rebate_month_key:
             current_capital += milli_to_money(settle_fee_rebate(fee_rebate_state))
             rebate_month_key = current_rebate_month_key
-        if np.isnan(atr_main[j - 1]):
+        if np.isnan(atr_main[completed_pos]):
             continue
         pos_qty_start_of_bar = position['qty']
-        signal_date = dates[j - 1]
+        if not exact_information_bar and (pos_qty_start_of_bar > 0 or active_extended_signal is not None or active_reentry_watchlist):
+            require_completed_prefix_gaps(stock_id=ticker, frame=df, information_date=signal_date,
+                                         execution_date=current_date, trading_dates=calendar, context=evidence)
+        admission = False
+        if pos_qty_start_of_bar == 0 and (setup_previous or active_extended_signal is not None):
+            admission = require_premarket_eligibility(stock_id=ticker,
+                information_date=sessions[session_index - 1], execution_date=current_date,
+                trading_dates=calendar, context=evidence, original_etf_allowed=True)
         signal_history_snapshot = _build_pit_history_snapshot(stats_index, signal_date, params, current_capital, stats_dict.get('max_drawdown', 0.0))
-        if chart_context is not None and buy_condition[j - 1] and pos_qty_start_of_bar == 0:
+        if chart_context is not None and setup_previous and pos_qty_start_of_bar == 0 and admission:
             sizing_cap = resolve_single_backtest_sizing_capital(params, current_capital)
             entry_plan_preview = build_normal_entry_plan(
-                buy_limits[j - 1],
-                atr_main[j - 1],
+                buy_limits[completed_pos],
+                atr_main[completed_pos],
                 sizing_cap,
                 params,
                 ticker=ticker,
                 security_profile=resolved_security_profile,
-                trade_date=dates[j],
+                trade_date=current_date,
             )
             _record_buy_signal_annotation(
                 chart_context=chart_context,
                 signal_date=signal_date,
-                signal_low=l[j - 1],
+                signal_low=l[completed_pos],
                 entry_plan=entry_plan_preview,
                 history_snapshot=signal_history_snapshot,
                 params=params,
             )
-        if chart_context is not None and pos_qty_start_of_bar > 0 and sell_condition[j - 1]:
+        if chart_context is not None and pos_qty_start_of_bar > 0 and exact_information_bar and sell_condition[completed_pos]:
             _record_sell_signal_annotation(
                 chart_context=chart_context,
                 signal_date=signal_date,
-                signal_low=l[j - 1],
-                signal_close=c[j - 1],
+                signal_low=l[completed_pos],
+                signal_close=c[completed_pos],
                 position=position,
                 history_snapshot=signal_history_snapshot,
                 params=params,
             )
         if pos_qty_start_of_bar > 0:
+            outcome = require_session_outcome(stock_id=ticker, session=current_date, frame=df, context=evidence)
+            if outcome.quote_position is None:
+                execution_unavailable_reason = outcome.reason
             position, freed_cash, reentry_watch_state = process_debug_position_step(
                 position=position,
-                atr_prev=atr_main[j - 1],
-                sell_condition_prev=sell_condition[j - 1],
-                close_prev=c[j - 1],
-                high_prev=h[j - 1],
-                t_open=o[j],
-                t_high=h[j],
-                t_low=l[j],
-                t_close=c[j],
-                t_volume=v[j],
-                current_date=dates[j],
+                atr_prev=atr_main[completed_pos],
+                sell_condition_prev=sell_condition[completed_pos],
+                close_prev=c[completed_pos],
+                high_prev=h[completed_pos],
+                t_open=t_open,
+                t_high=t_high,
+                t_low=t_low,
+                t_close=t_close,
+                t_volume=t_volume,
+                current_date=current_date,
                 params=params,
                 trade_logs=trade_logs,
-                chart_context=chart_context,
+                chart_context=day_chart_context,
                 history_snapshot=signal_history_snapshot,
                 stats_index=stats_index,
                 current_capital_before_event=current_capital,
                 overall_max_drawdown=stats_dict.get('max_drawdown', 0.0),
                 fee_rebate_state=fee_rebate_state,
+                execution_unavailable_reason=execution_unavailable_reason,
             )
             if reentry_watch_state is not None:
                 active_reentry_watchlist[ticker] = reentry_watch_state
@@ -406,19 +443,19 @@ def run_debug_analysis(df, ticker, params, output_dir, colors, export_excel=True
         if pos_qty_start_of_bar == 0 and active_extended_signal is None and active_reentry_watchlist:
             state = active_reentry_watchlist.get(ticker)
             if isinstance(state, dict):
-                last_checked_date = dates[j - 1]
+                last_checked_date = signal_date
                 last_checked_key = last_checked_date.strftime('%Y-%m-%d') if hasattr(last_checked_date, 'strftime') else str(last_checked_date)
                 if state.get('last_checked_date') != last_checked_key:
                     state['last_checked_date'] = last_checked_key
                     state['bars_checked'] = int(state.get('bars_checked', 0) or 0) + 1
                     active_reentry_signal = create_breakout_reentry_signal_state(
                         state,
-                        close_price=c[j - 1],
-                        atr=atr_main[j - 1],
+                        close_price=c[completed_pos],
+                        atr=atr_main[completed_pos],
                         params=params,
                         ticker=ticker,
                         security_profile=resolved_security_profile,
-                        signal_date=dates[j - 1],
+                        signal_date=signal_date,
                     )
                     if active_reentry_signal is not None:
                         active_extended_signal = active_reentry_signal
@@ -430,67 +467,79 @@ def run_debug_analysis(df, ticker, params, output_dir, colors, export_excel=True
             else:
                 active_reentry_watchlist.pop(ticker, None)
 
+        if pos_qty_start_of_bar == 0 and (setup_previous or active_extended_signal is not None):
+            admission = require_premarket_eligibility(stock_id=ticker,
+                information_date=sessions[session_index - 1], execution_date=current_date,
+                trading_dates=calendar, context=evidence, original_etf_allowed=True)
+            outcome = require_session_outcome(stock_id=ticker, session=current_date, frame=df, context=evidence)
+            if outcome.quote_position is None:
+                execution_unavailable_reason = outcome.reason
         sizing_cap = resolve_single_backtest_sizing_capital(params, current_capital)
         previous_extended_signal = active_extended_signal
         position, active_extended_signal, spent_cash = process_debug_entry_for_day(
             position=position,
             pos_qty_start_of_bar=pos_qty_start_of_bar,
             active_extended_signal=active_extended_signal,
-            buy_condition_prev=buy_condition[j - 1],
-            buy_limit_prev=buy_limits[j - 1],
-            atr_prev=atr_main[j - 1],
-            close_prev=c[j - 1],
-            high_prev=h[j - 1],
-            sell_condition_prev=sell_condition[j - 1],
+            buy_condition_prev=setup_previous,
+            buy_limit_prev=buy_limits[completed_pos],
+            atr_prev=atr_main[completed_pos],
+            close_prev=c[completed_pos],
+            high_prev=h[completed_pos],
+            sell_condition_prev=sell_condition[completed_pos],
             sizing_cap=sizing_cap,
-            t_open=o[j],
-            t_high=h[j],
-            t_low=l[j],
-            t_close=c[j],
-            t_volume=v[j],
-            current_date=dates[j],
+            t_open=t_open,
+            t_high=t_high,
+            t_low=t_low,
+            t_close=t_close,
+            t_volume=t_volume,
+            current_date=current_date,
             params=params,
             trade_logs=trade_logs,
-            chart_context=chart_context,
+            chart_context=day_chart_context,
             current_capital=current_capital,
             ticker=ticker,
             security_profile=resolved_security_profile,
-            trade_date=dates[j],
+            trade_date=current_date,
             signal_date=signal_date,
             fee_rebate_state=fee_rebate_state,
+            admission_allowed=admission,
+            execution_unavailable_reason=execution_unavailable_reason,
         )
-        if buy_condition[j - 1] and pos_qty_start_of_bar == 0 and active_extended_signal is not previous_extended_signal:
+        if setup_previous and pos_qty_start_of_bar == 0 and active_extended_signal is not previous_extended_signal:
             active_reentry_watchlist.pop(ticker, None)
         current_capital -= spent_cash
-        if chart_context is not None and position['qty'] > 0:
+        if day_chart_context is not None and position['qty'] > 0:
             record_active_levels(
                 chart_context,
-                current_date=dates[j],
+                current_date=current_date,
                 stop_price=position.get('sl', np.nan),
                 tp_half_price=_resolve_chart_tp_line(position),
                 limit_price=position.get('limit_price', np.nan),
                 entry_price=position.get('pure_buy_price', np.nan),
             )
             tp_half_value = position.get('tp_half', np.nan)
-            if position.get('qty', 0) > 0 and not pd.isna(tp_half_value) and h[j] >= tp_half_value:
+            if position.get('qty', 0) > 0 and not pd.isna(tp_half_value) and t_high is not None and t_high >= tp_half_value:
                 position['_debug_tp_preview_done'] = True
+    terminal_pos = int(quote_index.searchsorted(evaluation_end, side="right")) - 1 if dates else -1
     if len(c) > 0:
-        latest_history_snapshot = _build_pit_history_snapshot(stats_index, dates[-1], params, current_capital, stats_dict.get('max_drawdown', 0.0))
-        if chart_context is not None and position.get('qty', 0) == 0 and bool(buy_condition[-1]):
+        if chart_context is not None:
+            chart_context['execution_preview_date'] = dates[terminal_pos]
+        latest_history_snapshot = _build_pit_history_snapshot(stats_index, dates[terminal_pos], params, current_capital, stats_dict.get('max_drawdown', 0.0))
+        if chart_context is not None and position.get('qty', 0) == 0 and bool(buy_condition[terminal_pos]):
             latest_sizing_cap = resolve_single_backtest_sizing_capital(params, current_capital)
             latest_entry_plan_preview = build_normal_candidate_plan(
-                buy_limits[-1],
-                atr_main[-1],
+                buy_limits[terminal_pos],
+                atr_main[terminal_pos],
                 latest_sizing_cap,
                 params,
                 ticker=ticker,
                 security_profile=resolved_security_profile,
-                trade_date=dates[-1],
-            ) if not np.isnan(atr_main[-1]) else None
+                trade_date=dates[terminal_pos],
+            ) if not np.isnan(atr_main[terminal_pos]) else None
             _record_buy_signal_annotation(
                 chart_context=chart_context,
-                signal_date=dates[-1],
-                signal_low=l[-1],
+                signal_date=dates[terminal_pos],
+                signal_low=l[terminal_pos],
                 entry_plan=latest_entry_plan_preview,
                 history_snapshot=latest_history_snapshot,
                 params=params,
@@ -505,16 +554,16 @@ def run_debug_analysis(df, ticker, params, output_dir, colors, export_excel=True
                 params,
                 ticker=ticker,
                 security_profile=resolved_security_profile,
-                trade_date=dates[-1],
+                trade_date=dates[terminal_pos],
             )
             if latest_history_snapshot.get('is_candidate', False):
                 _apply_chart_future_preview_from_plan(chart_context, latest_extended_preview)
-        if chart_context is not None and position.get('qty', 0) > 0 and bool(sell_condition[-1]):
+        if chart_context is not None and position.get('qty', 0) > 0 and bool(sell_condition[terminal_pos]):
             _record_sell_signal_annotation(
                 chart_context=chart_context,
-                signal_date=dates[-1],
-                signal_low=l[-1],
-                signal_close=c[-1],
+                signal_date=dates[terminal_pos],
+                signal_low=l[terminal_pos],
+                signal_close=c[terminal_pos],
                 position=position,
                 history_snapshot=latest_history_snapshot,
                 params=params,
@@ -530,13 +579,15 @@ def run_debug_analysis(df, ticker, params, output_dir, colors, export_excel=True
         atr_main=atr_main,
         sell_condition=sell_condition,
         params=params,
+        session_frame=df,
+        session_evidence=session_evidence,
     )
     if position['qty'] > 0:
-        position['close_price'] = c[-1]
+        position['close_price'] = c[terminal_pos]
         append_debug_forced_closeout(
             position=position,
-            current_date=dates[-1],
-            atr_last=atr_main[-1] if len(atr_main) > 0 else np.nan,
+            current_date=dates[terminal_pos],
+            atr_last=atr_main[terminal_pos] if len(atr_main) > 0 else np.nan,
             params=params,
             trade_logs=trade_logs,
             chart_context=chart_context,
@@ -545,7 +596,7 @@ def run_debug_analysis(df, ticker, params, output_dir, colors, export_excel=True
             overall_max_drawdown=stats_dict.get('max_drawdown', 0.0),
             fee_rebate_state=fee_rebate_state,
         )
-    _apply_chart_sidebars(chart_context=chart_context, stats_dict=stats_dict, sell_condition=sell_condition, trade_logs=trade_logs)
+    _apply_chart_sidebars(chart_context=chart_context, stats_dict=stats_dict, sell_condition=sell_condition[:terminal_pos + 1], trade_logs=trade_logs)
     return finalize_debug_analysis(
         trade_logs=trade_logs,
         ticker=ticker,

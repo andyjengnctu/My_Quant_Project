@@ -32,6 +32,9 @@ from core.extended_signals import (
     should_clear_extended_signal,
 )
 from core.params_io import build_params_from_mapping
+from core.market_data_premarket_policy import (
+    MarketEvidenceBlocked, premarket_decision_time, require_session_path,
+)
 from core.portfolio_ensemble import aggregate_ensemble_candidate_rows, annotate_ensemble_candidate
 from core.portfolio_param_runtime import build_portfolio_params_signature
 from core.signal_utils import generate_signals
@@ -49,6 +52,9 @@ from services.scanner.stock_processor import build_extended_scanner_row_from_pla
 from services.trading.account_state import load_trading_account_state
 from services.trading.market_data_consumer import load_trading_v2_sanitized_ohlcv_frame, open_trading_v2_consumer_view
 from services.trading.order_state import load_trading_order_state
+from services.trading.premarket_context import (
+    bind_trading_session_path_evidence, resolve_trading_premarket_context,
+)
 
 
 _STOP_PURPOSES = {
@@ -193,7 +199,21 @@ def _replay_member_reentry_signal(
     stop_record: Mapping[str, Any],
     params,
     quality_rank: Mapping[str, Any] | None,
+    premarket_context,
 ):
+    # A broker STOP watch needs every completed session through the requested
+    # information day. An old last quote is not evidence that a gap was a halt.
+    information = pd.Timestamp(information_date).strftime("%Y-%m-%d")
+    sessions = tuple(premarket_context.trading_dates)
+    later = tuple(day for day in sessions if day > information)
+    if (premarket_context.information_date != information or information not in sessions
+            or not later or premarket_context.execution_date != later[0]):
+        raise MarketEvidenceBlocked(f"{ticker}: LIVE_REENTRY_INFORMATION_CONTEXT_MISMATCH")
+    require_session_path(
+        stock_id=ticker, frame=frame, start_date=stop_record["stop_trade_date"],
+        through_date=information,
+        known_at=premarket_decision_time(premarket_context.execution_date),
+    )
     atr, buy_condition, sell_condition, _buy_limits = generate_signals(frame, params, ticker=ticker)
     dates = pd.DatetimeIndex(frame.index)
     stop_date = pd.Timestamp(str(stop_record["stop_trade_date"]))
@@ -278,7 +298,7 @@ def _replay_member_reentry_signal(
             params,
             ticker=ticker,
             security_profile=frame.attrs.get("security_profile"),
-            trade_date=dates[info_idx],
+            trade_date=information,
         )
         orderable = has_extended_tbd_orderable_context_for_day(
             signal,
@@ -294,7 +314,7 @@ def _replay_member_reentry_signal(
             params,
             ticker=ticker,
             security_profile=frame.attrs.get("security_profile"),
-            trade_date=dates[info_idx],
+            trade_date=information,
         )
         orderable = has_extended_signal_orderable_context_for_day(
             signal,
@@ -320,6 +340,7 @@ def build_trading_live_reentry_candidate_rows(
     if not records:
         return []
     view = open_trading_v2_consumer_view(root)
+    premarket = resolve_trading_premarket_context(root, view=view, information_date=information_date)
     aggregated_rows: list[dict[str, Any]] = []
 
     for record in records:
@@ -347,6 +368,11 @@ def build_trading_live_reentry_candidate_rows(
                 continue
             raise
 
+        bind_trading_session_path_evidence(
+            root, view=view, ticker=ticker, frame=frame, through_date=information_date,
+            context=premarket.evidence,
+        )
+
         member_rows: list[dict[str, Any]] = []
         for member_key in record["member_keys"]:
             params = member_params[member_key]
@@ -360,10 +386,14 @@ def build_trading_live_reentry_candidate_rows(
                 stop_record=record,
                 params=params,
                 quality_rank=quality_rank,
+                premarket_context=premarket,
             )
             if signal is None or plan is None:
                 continue
-            stats = run_v16_backtest(frame, params, ticker=ticker)
+            stats = run_v16_backtest(
+                frame, params, ticker=ticker, trading_calendar=premarket.trading_dates,
+                premarket_evidence_context=premarket.evidence, evaluation_end_date=information_date,
+            )
             row = build_extended_scanner_row_from_plan(
                 ticker=ticker,
                 stats=stats,

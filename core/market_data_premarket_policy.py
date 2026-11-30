@@ -363,11 +363,15 @@ def require_session_outcome(*, stock_id, session, frame, context=None, known_at=
         information_cutoff = None if known_at is None else pd.Timestamp(known_at)
         if information_cutoff is not None and (information_cutoff.tzinfo is None or _day(information_cutoff) <= day):
             raise MarketEvidenceBlocked(f"{sid} {day}: COMPLETED_OUTCOME_INFORMATION_TIME_REQUIRED")
-        stop = _known_full_session_stop(payload, sid, day, information_cutoff or _cutoff(day))
+        # Outcomes may use verified later publications. Only a decision-prefix
+        # caller constrains knowledge time here; premarket eligibility has its
+        # separate immutable 08:30 cutoff above.
+        outcome_cutoff = information_cutoff or pd.Timestamp.max.tz_localize("UTC")
+        stop = _known_full_session_stop(payload, sid, day, outcome_cutoff)
         observed = [r for r in payload["outcomes"] if str(r.get("stock_id")) == sid
                     and _day(r.get("session")) == day and r.get("status") == "NO_EXECUTION"
                     and r.get("full_session") is True
-                    and _source_status(payload, r.get("source_id"), information_cutoff or pd.Timestamp.max.tz_localize("UTC")) == "READY"]
+                    and _source_status(payload, r.get("source_id"), outcome_cutoff) == "READY"]
         no_execution = (stop is not None and stop.status == "EXCLUDE") or bool(observed)
         if valid and volume > 0:
             if no_execution:
@@ -406,7 +410,7 @@ def require_completed_prefix_gaps(*, stock_id, frame, information_date,
         raise MarketEvidenceBlocked(f"{stock_id}: INVALID_COMPLETED_PREFIX_EVIDENCE") from exc
 
 
-def require_session_path(*, stock_id, frame, start_date, through_date, evidence=None) -> None:
+def require_session_path(*, stock_id, frame, start_date, through_date, evidence=None, known_at=None) -> None:
     """Validate needed sessions before existing lifecycle code mutates state.
 
     The caller retains its original expiry, target and holding clocks. A known
@@ -424,15 +428,16 @@ def require_session_path(*, stock_id, frame, start_date, through_date, evidence=
             raise MarketEvidenceBlocked(f"{stock_id}: REQUIRED_SESSION_PATH_BOUNDS_UNVERIFIED")
         for session in dates[bisect_left(dates, start):bisect_left(dates, through) + 1]:
             outcome = require_session_outcome(stock_id=stock_id, session=session,
-                                              frame=evidence.outcome_frame, context=evidence.context)
+                                              frame=evidence.outcome_frame, context=evidence.context,
+                                              known_at=known_at)
             if outcome.status == "QUOTE":
                 canonical = require_session_outcome(stock_id=stock_id, session=session,
-                                                     frame=frame, context=evidence.context)
+                                                     frame=frame, context=evidence.context, known_at=known_at)
                 if canonical.status != "QUOTE":
                     raise MarketEvidenceBlocked(f"{stock_id} {session}: RAW_AND_CANONICAL_EXECUTION_CONFLICT")
             elif _exact_row(frame, session)[0] is not None:
                 canonical = require_session_outcome(stock_id=stock_id, session=session,
-                                                     frame=frame, context=evidence.context)
+                                                     frame=frame, context=evidence.context, known_at=known_at)
                 if canonical.status != "NO_EXECUTION":
                     raise MarketEvidenceBlocked(f"{stock_id} {session}: RAW_AND_CANONICAL_EXECUTION_CONFLICT")
     except (ValueError, TypeError, KeyError, IndexError) as exc:

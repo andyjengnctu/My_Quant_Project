@@ -1,6 +1,6 @@
 import numpy as np
 
-from core.entry_plans import build_normal_candidate_plan, build_normal_entry_plan, execute_pre_market_entry_plan
+from core.entry_plans import build_normal_candidate_plan, build_normal_entry_plan, execute_pre_market_entry_plan, should_count_miss_buy
 from core.extended_signals import (
     build_extended_candidate_plan_from_signal,
     build_extended_entry_plan_from_signal,
@@ -131,6 +131,17 @@ def _format_extended_entry_action(base_action, entry_source):
     return f"{base_action}(延續候選)"
 
 
+def _execute_debug_entry_plan(*, execution_unavailable_reason=None, **kwargs):
+    if execution_unavailable_reason is None:
+        return execute_pre_market_entry_plan(**kwargs)
+    # The shared evidence owner has confirmed no execution for this session.
+    # Preserve an admitted order as missed without constructing a price/bar.
+    plan = kwargs.get('entry_plan')
+    return {'filled': False, 'count_as_missed_buy': should_count_miss_buy(None if plan is None else plan['qty']),
+            'is_worse_than_initial_stop': False, 'is_locked_limit_up': False,
+            'buy_price': np.nan, 'position': None}
+
+
 def process_debug_entry_for_day(
     *,
     position,
@@ -158,6 +169,8 @@ def process_debug_entry_for_day(
     trade_date=None,
     signal_date=None,
     fee_rebate_state=None,
+    admission_allowed=True,
+    execution_unavailable_reason=None,
 ):
     buy_triggered = False
     spent_cash = 0.0
@@ -179,8 +192,9 @@ def process_debug_entry_for_day(
 
         preview_candidate_plan = build_normal_candidate_plan(buy_limit_prev, atr_prev, sizing_cap, params, ticker=ticker, security_profile=security_profile, trade_date=effective_trade_date)
         _record_entry_plan_preview_levels(chart_context, current_date=current_date, entry_plan=preview_candidate_plan)
-        entry_plan = build_normal_entry_plan(buy_limit_prev, atr_prev, sizing_cap, params, ticker=ticker, security_profile=security_profile, trade_date=effective_trade_date)
-        entry_result = execute_pre_market_entry_plan(
+        entry_plan = build_normal_entry_plan(buy_limit_prev, atr_prev, sizing_cap, params, ticker=ticker, security_profile=security_profile, trade_date=effective_trade_date) if admission_allowed else None
+        entry_result = _execute_debug_entry_plan(
+            execution_unavailable_reason=execution_unavailable_reason,
             entry_plan=entry_plan,
             t_open=t_open,
             t_high=t_high,
@@ -292,8 +306,9 @@ def process_debug_entry_for_day(
             ticker=ticker,
             security_profile=security_profile,
             trade_date=effective_trade_date,
-        )
-        entry_result = execute_pre_market_entry_plan(
+        ) if admission_allowed else None
+        entry_result = _execute_debug_entry_plan(
+            execution_unavailable_reason=execution_unavailable_reason,
             entry_plan=entry_plan,
             t_open=t_open,
             t_high=t_high,
@@ -408,6 +423,7 @@ def process_debug_entry_for_day(
             sizing_capital=sizing_cap,
             current_date=current_date,
             params=params,
+            execution_unavailable_reason=execution_unavailable_reason,
         )
         if should_clear_signal:
             active_extended_signal = None

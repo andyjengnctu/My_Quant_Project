@@ -167,6 +167,7 @@ def process_debug_position_step(
     current_capital_before_event=None,
     overall_max_drawdown=0.0,
     fee_rebate_state=None,
+    execution_unavailable_reason=None,
 ):
     prev_qty = position['qty']
     prev_realized = position.get('realized_pnl', 0.0)
@@ -187,6 +188,7 @@ def process_debug_position_step(
         y_high=high_prev,
         fee_rebate_state=fee_rebate_state,
         settlement_basis=SETTLEMENT_BASIS_BROKER_CASH,
+        execution_unavailable_reason=execution_unavailable_reason,
     )
 
     _economic_freed_cash_milli, pnl_realized_milli = sum_last_exec_contexts_milli(position)
