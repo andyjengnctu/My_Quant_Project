@@ -68,6 +68,12 @@ Summary 僅投影 canonical owner 驗證的完整模型／個別 arm×seed obser
 
 Q01（當日行情存在性與盤前資格）維持 `CONTRACT_UNRESOLVED`。現有 reduced 價格檔已確認存在前一 session 有資料、下一 session 缺列的片段，但缺公告時間／盤前資格及資料 vintage 證據，不能據此判定停牌或漏資料，也不能自行移除既有 quote-adjacency 契約。此項尚未形成候選語意變更或市場績效驗收。
 
+### 2026-11-30 現行模型、策略與 Target 四 Seed 原契約重驗（已完成）
+
+使用者後續授權依 Seed42 Rolling RoMD 次序，由外部調度逐批執行既有 Robustness 與 Target 驗證。沿用原 frozen 行情、2021-01-01～2026-03-02、`end_to_end_v1`；四個新 Seed 為 `693545351、2014432738、104504529、762252050`。15 個現行模型共 60 份六折來源、33 個現行策略共 132 個 arm×seed，以及 24 個已登錄 Oracle Target 加 4 個控制組共 112 個 target×seed，均由原正式 owner 完整發布並驗證可重用。MR-0008／MR-0016 保留 48 份原 FIT 權重並重算分數；其餘 13 模型實際建立 312 份 FIT，不因公開改號或純重構追加重訓。
+
+目前研究狀態為 `RESULT_AVAILABLE_PENDING_REVIEW / NO_TRADING_PROMOTION`。個別模型品質 Gate 的負面結果保留，不把完整來源或流程完成視為品質通過。Daily Oracle 控制必須採原 arm 的 Daily entry strategy；舊錯用 Breakout 控制的 Daily 對照不具現行證據資格，本次使用更正後的 C179／C168，原始錯誤結果保留。實測數字及限制見 Experiment Log 同日增補；完整正式 Summary 證據為 `outputs/audit/robustness_target_execution_20261130/canonical_summary_final.json`。既有 MR／SC／C、FIT／Replay／報表版本及 Training Model／Trading anchor 維持；未啟動八 Seed、歷史模型或 Trading promotion。Q01 仍為 `CONTRACT_UNRESOLVED`，C103 尚無登錄 Oracle 定義，不自行補造映射。
+
 ### 2026-11-29 T40 Breakout-to-Breakout pair supervision（MR-13DU／C215／C216；前置 Audit 更正後撤回）
 
 **目前狀態：`BLOCKED_PIT_AUDIT / INITIAL_GO_RETRACTED / IMPLEMENTATION_WITHDRAWN / ROLLING_ABORTED / NO_VALID_MARKET_RESULT / STRATEGY_NOT_RUN / FOUR_SEED_NOT_RUN / HISTORICAL_ID_RESERVED / NO_TRADING`。** 初步 Audit 只證明候選訊號與 cohort 自身成熟，漏查百分位來源；補核發現六折 inner-train percentile pool 各有 `[84,49,58,22,48,25]` 筆在 validation start 仍未成熟的同日標籤。合法 train gains 與 candidate pair 正規化權重因此有實際差異，前置 GO 撤回。發現後立即停止 Rolling（02:23:43，台灣時間），只發布 1/6 Fold；沒有完整模型 SOP、新策略績效或 Contrast。DU 專屬 profile／spec／source／arms／Summary／contrasts、pair-membership composition／adapter 及專用測試全數實際移除；共用既有 pair-partition primitive 保留，Training Model 恢復 CJ。原 CJ 及 DT 歷史數據／模型不更改，不能把此問題當作新假說的負績效結果，也不聲稱 outer OOS labels 被用於 FIT。中止工件保留；已在中間工程 commit 使用的 MR-13DU／C215／C216 永久保留，不回收。證據：同目錄 `percentile_maturity_proof.json`、`interrupted_rolling_evidence.json` 及更正後 `result.md`。以下是當時已授權但因前置檢查不完整而錯誤啟動的設計，僅作歷史定義。
