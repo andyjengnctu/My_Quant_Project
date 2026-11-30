@@ -790,7 +790,7 @@ class CleanupTest(unittest.TestCase):
             for filename, data in contents.items():
                 self.write(pair / filename, data)
             integrity = build_completed_pair_file_integrity({"baseline": pair})
-            report = {"status": "COMPLETED", "config_fingerprint": "0123456789ab",
+            report = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"}, "status": "COMPLETED", "config_fingerprint": "0123456789ab",
                       "pairs": {"baseline": payload}, "pair_file_integrity": integrity,
                       "settings": dict(settings.as_dict(), arms={off_arm.arm_id: off_arm.as_dict()}),
                       "pair_execution": {off_arm.arm_id: {
@@ -801,7 +801,7 @@ class CleanupTest(unittest.TestCase):
             self.write(run / "manifest.json", {"config_fingerprint": report["config_fingerprint"],
                        "pair_file_integrity": integrity, "pair_execution": report["pair_execution"]})
             pairs.append(pair)
-        status = {"comparison_period": period,
+        status = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"}, "comparison_period": period,
                   "resolved_arm_parameter_identities": {off_arm.arm_id: {"sha256": "synthetic-param-sha"}}}
         kwargs = dict(comparison_mode="score-ranking", expected_dataset=metadata["dataset"],
             expected_params_sha256=metadata["params_file_sha256"], expected_param_policy=metadata["requested_param_policy"],

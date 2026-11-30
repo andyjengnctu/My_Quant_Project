@@ -5,6 +5,8 @@ from core.display import C_CYAN, C_GRAY, C_GREEN, C_RED, C_RESET, C_YELLOW, prin
 from core.output_paths import build_output_dir
 from core.runtime_utils import get_taipei_now
 from core.walk_forward_policy import build_optimizer_effective_policy_fingerprint
+from core.file_integrity import canonical_json_sha256
+from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
 from config.runtime import (
     ENABLE_OPTIMIZER_PROFILING,
     ENABLE_OPTIMIZER_PROFILE_CONSOLE_PRINT,
@@ -85,9 +87,20 @@ def _is_legacy_parent_horizon_only_fold_resume(*, existing_snapshot, current_sna
     return existing is not None and current is not None and existing == current
 
 
-def ensure_study_effective_policy_compatible(*, study, walk_forward_policy: dict):
+def ensure_study_effective_policy_compatible(*, study, walk_forward_policy: dict, project_root=None):
     if not hasattr(study, "user_attrs") or not hasattr(study, "set_user_attr"):
         return
+    # AI註: Execution evidence is a separate compatibility boundary; it does
+    # not change the registered parameter profile or the DL FIT identity.
+    execution_identity = premarket_execution_identity(PROJECT_ROOT if project_root is None else project_root)
+    execution_key = "optimizer_market_execution_identity"
+    existing_execution = dict(getattr(study, "user_attrs", {}) or {}).get(execution_key)
+    if existing_execution != execution_identity and list(getattr(study, "trials", []) or []):
+        raise RuntimeError(
+            "NON_RETRYABLE_RUNTIME_IDENTITY_ERROR: Optimizer study has missing or incompatible market execution evidence"
+        )
+    if existing_execution != execution_identity:
+        study.set_user_attr(execution_key, execution_identity)
     contract = build_optimizer_effective_policy_fingerprint(walk_forward_policy)
     fingerprint_key = "optimizer_effective_policy_fingerprint_sha256"
     snapshot_key = "optimizer_effective_policy_snapshot"
@@ -216,6 +229,10 @@ def build_optimizer_session(
         if bool(train_enable_rotation) != bool(resolved_rotation):
             raise ValueError("Optimizer session rotation 與 injected scientific contract 不一致")
     objective_mode = str(walk_forward_policy.get("objective_mode", "split_train_romd"))
+    if runtime_cache_identity is None:
+        # AI註: Direct Optimizer sessions also reject caches from the old
+        # execution semantics when no producer-specific identity is supplied.
+        runtime_cache_identity = canonical_json_sha256(premarket_execution_identity(PROJECT_ROOT))
     return OptimizerSession(
         output_dir=OUTPUT_DIR if output_dir is None else output_dir,
         session_ts=session_ts,

@@ -29,10 +29,11 @@ from core.exact_accounting import (
 from core.trading_identity import normalize_trading_date, normalize_trading_ticker
 from services.trading.actual_fill_validation import (
     list_trading_actual_fill_dates,
-    list_trading_positive_volume_dates,
     load_trading_actual_fill_market_evidence,
 )
 from services.trading.market_data_v2_view import TradingMarketDataV2View
+from core.market_data_premarket_policy import MarketEvidenceBlocked, load_premarket_evidence_context
+from services.trading.premarket_context import TradingPremarketContext
 
 
 ORDER_FORM_DATE_KIND_PENDING = "pending_order"
@@ -109,11 +110,10 @@ def list_trading_pending_order_dates(
 ) -> tuple[str, ...]:
     """Return historical dates eligible for a backfilled pending order.
 
-    A selectable order date must be a canonical Trading session, must not be
-    later than the latest finalized date, and must have positive-volume raw
-    evidence for this ticker.  The order-date calendar is separate from the
-    stricter actual-fill calendar; missing published OHLC is not grounds for
-    deleting a historical market session or for synthesizing a fill price.
+    A selectable order date needs canonical calendar and premarket membership
+    evidence. Same-day quote existence and volume are outcomes, never evidence
+    that an order could have been selected before the session. Unknown dates
+    remain unavailable; explicit submission reports their evidence blocker.
     """
 
     root = Path(project_root).resolve()
@@ -123,22 +123,25 @@ def list_trading_pending_order_dates(
         allow_none=False,
     )
     view = market_view or TradingMarketDataV2View.open(root)
-    calendar_dates = set(
+    calendar_dates = tuple(
         _calendar_dates_through(
             root,
             latest_finalized_date=latest,
             market_view=view,
         )
     )
-    evidence_dates = set(
-        list_trading_positive_volume_dates(
-            root,
-            ticker=ticker,
-            market_view=view,
-            latest_date=latest,
-        )
-    )
-    return tuple(sorted(calendar_dates.intersection(evidence_dates)))
+    evidence = load_premarket_evidence_context(root)
+    allowed, blocked = [], []
+    for index, session in enumerate(calendar_dates[1:], start=1):
+        context = TradingPremarketContext(calendar_dates[index - 1], session, calendar_dates, evidence)
+        try:
+            if context.permits(str(ticker)):
+                allowed.append(session)
+        except MarketEvidenceBlocked as exc:
+            blocked.append(str(exc))
+    if not allowed and blocked:
+        raise MarketEvidenceBlocked(blocked[-1])
+    return tuple(allowed)
 
 
 def resolve_preferred_pending_order_date(
@@ -170,15 +173,15 @@ def validate_pending_order_trade_date(
     market_view: TradingMarketDataV2View | None = None,
 ) -> str:
     planned = normalize_trading_date(planned_trade_date, field_name="planned_trade_date", allow_none=False)
-    allowed = set(
-        list_trading_pending_order_dates(
-            project_root,
-            ticker=ticker,
-            latest_finalized_date=latest_finalized_date,
-            market_view=market_view,
-        )
-    )
-    if planned not in allowed:
+    view = market_view or TradingMarketDataV2View.open(Path(project_root).resolve())
+    dates = _calendar_dates_through(project_root, latest_finalized_date=latest_finalized_date, market_view=view)
+    eligible = False
+    if planned in dates and dates.index(planned) > 0:
+        index = dates.index(planned)
+        eligible = TradingPremarketContext(
+            dates[index - 1], planned, dates, load_premarket_evidence_context(project_root),
+        ).permits(str(ticker))
+    if not eligible:
         latest = normalize_trading_date(latest_finalized_date, allow_none=False)
         ticker_key = normalize_trading_ticker(ticker)
         raise ValueError(

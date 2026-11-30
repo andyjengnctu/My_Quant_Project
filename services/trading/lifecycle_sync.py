@@ -89,11 +89,23 @@ def _latest_shadow_state(
     )
     if frame.empty:
         raise RuntimeError(f"{ticker} 沒有可用 Trading adjusted 日K")
+    from services.trading.premarket_context import bind_trading_session_path_evidence
+    plan = build_pending_prefill_plan(entry)
+    bind_trading_session_path_evidence(
+        project_root, view=view, ticker=ticker, frame=frame,
+        through_date=latest_finalized_date,
+        context=getattr(lifecycle_context, "market_evidence", None),
+    )
     timeline = build_prefill_lifecycle_from_frame(
-        frame=frame, plan=build_pending_prefill_plan(entry), params=params,
+        frame=frame, plan=plan, params=params,
     )
     if not timeline:
         return None, None
+    dated_rows = getattr(timeline, "completed_session_rows", {})
+    if dated_rows:
+        row_date = max(dated_rows)
+        row = dict(dated_rows[row_date])
+        return row, row.get("prefill_terminated_date") or row_date
     latest_index = max(timeline)
     row = dict(timeline[latest_index])
     row_date = pd.Timestamp(frame.index[int(latest_index)]).strftime("%Y-%m-%d")

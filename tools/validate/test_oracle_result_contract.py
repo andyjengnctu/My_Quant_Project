@@ -52,6 +52,21 @@ def stage_keys(execution):
 
 
 class OracleResultContractTests(TestCase):
+    def test_premarket_policy_changes_trade_truth_but_not_price_truth(self):
+        for daily in (False, True):
+            with self.subTest(daily=daily):
+                before = execution_fixture(daily=daily)
+                after = deepcopy(before)
+                after["market_execution_inputs"] = {
+                    "contract": {"unknown_outcome": "BLOCKED"}, "evidence_sha256": "8" * 64,
+                }
+                if daily:
+                    after["source_contract"]["market_execution_inputs"] = after["market_execution_inputs"]
+                left, right = stage_keys(before), stage_keys(after)
+                changed = {name for name in left if left[name] != right[name]}
+                self.assertEqual(changed, {"truth", "score", "replay", "observation"}
+                                 if daily else {"replay", "observation"})
+
     def test_source_provenance_changes_do_not_change_any_result_stage(self):
         before = execution_fixture()
         after = deepcopy(before)

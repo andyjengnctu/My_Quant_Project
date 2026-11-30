@@ -353,6 +353,7 @@ def _pair_cache_fingerprint_from_payload(
     engine_schema_version: int,
     parameter_evaluation_sha256: str | None = None,
     dataset_generation_identity: dict[str, Any] | None = None,
+    market_execution_inputs: dict[str, Any] | None = None,
 ) -> str:
     param_source = str(on_arm_payload.get("param_source") or "")
     dl_id = str(on_arm_payload.get("dl_id") or "")
@@ -519,6 +520,8 @@ def _pair_cache_fingerprint_from_payload(
     }
     if isinstance(dataset_generation_identity, dict) and dataset_generation_identity:
         payload["research_dataset_generation_identity"] = dict(dataset_generation_identity)
+    if market_execution_inputs:
+        payload["market_execution_inputs"] = dict(market_execution_inputs)
     return canonical_json_sha256(payload, length=16)
 
 def _arm_parameter_evaluation_sha256(
@@ -550,6 +553,7 @@ def _current_pair_cache_fingerprint(
         dataset_generation_identity=(
             dict(status.get("research_dataset_generation_identity") or {}) or None
         ),
+        market_execution_inputs=dict(status.get("market_execution_inputs") or {}),
     )
 
 def _pair_cache_required_files(
@@ -789,6 +793,16 @@ def _research_dataset_generation_identity_matches_current(
         return False
     return stored_identity == current_identity
 
+def _market_execution_inputs_match(*, status, run_payload):
+    """AI註: economic reuse requires the same approved execution evidence.
+
+    This gate is deliberately separate from FIT and frozen-score reuse.
+    """
+    current = status.get("market_execution_inputs")
+    stored = (run_payload or {}).get("market_execution_inputs")
+    return bool(current) and isinstance(stored, dict) and current == stored
+
+
 def _versioned_replay_sources_pending(
     *, settings: StrategyComparisonSettings, status: dict[str, Any],
     on_arm: StrategyComparisonArm,
@@ -877,6 +891,8 @@ def _find_reusable_pair_with_archived_source(
     for run_dir in run_dirs:
         run_payload = _read_json(run_dir / "strategy_comparison.json")
         if not isinstance(run_payload, dict) or str(run_payload.get("status") or "") != "COMPLETED":
+            continue
+        if not _market_execution_inputs_match(status=status, run_payload=run_payload):
             continue
         if not _research_dataset_generation_identity_matches_current(
             status=status, run_payload=run_payload
@@ -977,6 +993,7 @@ def _find_reusable_pair_with_archived_source(
                 dataset_generation_identity=(
                     dict(run_payload.get("research_dataset_generation_identity") or {}) or None
                 ),
+                market_execution_inputs=dict(run_payload.get("market_execution_inputs") or {}),
             )
         except (TypeError, ValueError):
             continue
@@ -1211,6 +1228,8 @@ def _find_reusable_pair(
             continue
         if str(run_payload.get("status") or "") != "COMPLETED":
             continue
+        if not _market_execution_inputs_match(status=status, run_payload=run_payload):
+            continue
         if not _research_dataset_generation_identity_matches_current(
             status=status, run_payload=run_payload
         ):
@@ -1268,6 +1287,7 @@ def _find_reusable_pair(
                 dataset_generation_identity=(
                     dict(run_payload.get("research_dataset_generation_identity") or {}) or None
                 ),
+                market_execution_inputs=dict(run_payload.get("market_execution_inputs") or {}),
             )
         except (TypeError, ValueError):
             continue
@@ -2158,6 +2178,8 @@ def _find_reusable_baseline_source(
         # Archived roots may contain interrupted runs with pair-local files but
         # no completed run-level publication.  Never treat those as reusable.
         if not isinstance(run_payload, dict) or str(run_payload.get("status") or "") != "COMPLETED":
+            continue
+        if not _market_execution_inputs_match(status=status, run_payload=run_payload):
             continue
         if not _research_dataset_generation_identity_matches_current(
             status=status,

@@ -7,7 +7,10 @@ from core.exact_accounting import (
 from core.portfolio_entry_plans import (
     _build_cash_capped_entry_plan_for_candidate,
     _resolve_training_entry_plan,
+    reserve_entry_plans_for_day,
 )
+from core.portfolio_market_context import portfolio_session_outcome
+from core.portfolio_fast_access import get_fast_extended_day_market_values
 from core.portfolio_fast_data import (
     get_fast_dates,
     get_fast_entry_session_values,
@@ -84,6 +87,7 @@ def execute_reserved_entries_for_day(
     replay_execution_rows=None,
     fee_rebate_state=None,
     extended_day_market_cache=None,
+    reserved_entry_plans=None,
 ):
     pre_market_occupied = len(portfolio) + len(sold_today)
     cash_template = cash
@@ -92,16 +96,20 @@ def execute_reserved_entries_for_day(
 
     compact_training_execution = bool(is_training and replay_execution_rows is None)
 
-    for cand in orderable_candidates_today:
-        if pre_market_occupied >= max_positions:
-            break
+    if reserved_entry_plans is None:
+        reserved_entry_plans = reserve_entry_plans_for_day(
+            orderable_candidates_today, available_cash=available_cash,
+            sizing_equity=sizing_equity, pre_market_occupied=pre_market_occupied,
+            max_positions=max_positions, params=params,
+            compact_training=compact_training_execution,
+        )
+    for cand, chosen_entry_plan, candidate_params, reserved_budget in reserved_entry_plans:
         origin_context = get_portfolio_origin_context(cand)
-        candidate_params = origin_context.params if origin_context is not None else (cand.get('params_obj') or params)
         # Portfolio entry budget is the currently available broker cash. Keep the
         # canonical milli-money value end-to-end; only the rare cash-cap fallback
         # needs a display-money conversion.
         effective_entry_budget = None
-        effective_entry_budget_milli = int(available_cash_milli)
+        effective_entry_budget_milli = int(reserved_budget)
 
         if cand.get('is_orderable') is False:
             continue
@@ -116,22 +124,6 @@ def execute_reserved_entries_for_day(
             candidate_kind_label = _candidate_kind_label(cand.get('type'))
             signal_date_value = _format_candidate_date(cand.get('signal_date'))
             candidate_date_value = _format_candidate_date(cand.get('candidate_date') or cand.get('trade_date') or today)
-
-        if compact_training_execution:
-            chosen_entry_plan = _resolve_training_entry_plan(
-                cand, effective_entry_budget_milli, candidate_params, sizing_equity
-            )
-        else:
-            chosen_entry_plan = _build_cash_capped_entry_plan_for_candidate(
-                cand,
-                effective_entry_budget,
-                effective_entry_budget_milli,
-                candidate_params,
-                sizing_equity,
-                copy_shadow_position=False,
-            )
-        if chosen_entry_plan is None:
-            continue
 
         execution_snapshot = None
         if replay_execution_rows is not None:
@@ -170,12 +162,15 @@ def execute_reserved_entries_for_day(
         if candidate_all_dfs_fast is None:
             candidate_all_dfs_fast = all_dfs_fast
         fast_df = candidate_all_dfs_fast[cand['ticker']]
-        t_pos = cand['today_pos']
+        outcome = portfolio_session_outcome(cand['ticker'], today, fast_df)
+        no_execution = outcome.status == 'NO_EXECUTION'
+        t_pos = outcome.quote_position
         y_pos = cand['yesterday_pos']
-        t_open, t_high, t_low, t_close, t_volume, y_close = (
-            get_fast_entry_session_values(fast_df, t_pos, y_pos)
-        )
-        if extended_day_market_cache is not None:
+        if not no_execution:
+            t_open, t_high, t_low, t_close, t_volume, y_close = (
+                get_fast_entry_session_values(fast_df, t_pos, y_pos)
+            )
+        if extended_day_market_cache is not None and not no_execution:
             if candidate_all_dfs_fast is not all_dfs_fast:
                 extended_day_market_cache[("__meta__", "has_origin_market_override")] = True
             cached_day_market = extended_day_market_cache.get(cand['ticker'])
@@ -208,7 +203,12 @@ def execute_reserved_entries_for_day(
         available_cash_milli -= reserved_cost_milli
         pre_market_occupied += 1
 
-        if compact_training_execution:
+        if no_execution:
+            entry_filled = False
+            filled_position = None
+            count_as_missed_buy = True
+            entry_fill_price = None
+        elif compact_training_execution:
             filled_position, count_as_missed_buy = execute_pre_market_entry_plan_training(
                 entry_plan=chosen_entry_plan,
                 t_open=t_open,
@@ -412,6 +412,49 @@ def cleanup_extended_signals_for_day(
     )
     if sorted_tickers is None:
         sorted_tickers = sorted(active_extended_signals)
+    # AI註: validate exact-session outcomes before either Python or native
+    # cleanup can dereference the premarket planned position. A known halt is
+    # no shadow execution; an unknown outcome may not silently preserve state.
+    quote_tickers = []
+    for ticker in sorted_tickers:
+        signal_state = active_extended_signals.get(ticker)
+        if signal_state is None or ticker in portfolio:
+            quote_tickers.append(ticker)
+            continue
+        signal_market = resolve_portfolio_origin_market_data(signal_state, all_dfs_fast)
+        fast_df = signal_market.get(ticker)
+        outcome = portfolio_session_outcome(ticker, today, fast_df)
+        if outcome.status == 'NO_EXECUTION' and outcome.quote_position is None:
+            shadow = resolve_extended_tbd_shadow_position(signal_state)
+            if shadow is not None:
+                _, previous, _, _, _ = get_fast_extended_day_market_values(fast_df, today)
+                if previous is None:
+                    from core.market_data_premarket_policy import MarketEvidenceBlocked
+                    raise MarketEvidenceBlocked(f'BLOCKED: continuation has no completed information: {ticker} {today}')
+                y_atr, y_ind_sell, y_close, y_high = previous
+                origin = get_portfolio_origin_context(signal_state)
+                signal_params = origin.params if origin is not None else (signal_state.get('_params_obj') or params)
+                if should_clear_live_extended_signal_without_accounting(
+                    signal_state, shadow_position=shadow, t_low=None, t_high=None,
+                    t_open=None, t_close=None, t_volume=None, y_close=y_close,
+                    y_high=y_high, y_atr=y_atr, y_ind_sell=y_ind_sell,
+                    params=signal_params, execution_unavailable_reason=outcome.reason,
+                ):
+                    del active_extended_signals[ticker]
+            continue
+        if outcome.quote_position <= 0:
+            from core.market_data_premarket_policy import MarketEvidenceBlocked
+            raise MarketEvidenceBlocked(f'BLOCKED: continuation has no prior quote: {ticker} {today}')
+        quote_tickers.append(ticker)
+        if extended_day_market_cache is not None:
+            old = extended_day_market_cache.get(ticker)
+            t_pos = outcome.quote_position
+            extended_day_market_cache[ticker] = (
+                t_pos, get_fast_previous_management_values(fast_df, t_pos),
+                get_fast_dates(fast_df)[t_pos - 1], get_fast_security_profile(fast_df),
+                old[4] if old is not None and old[0] == t_pos else None,
+            )
+    sorted_tickers = tuple(quote_tickers)
     native_live_items = (
         [] if training_fast_path and _NATIVE_LIVE_SHADOW_BATCH_ENABLED else None
     )
@@ -457,10 +500,7 @@ def cleanup_extended_signals_for_day(
             None if extended_day_market_cache is None
             else extended_day_market_cache.get(ticker)
         )
-        if cached_day_market is not None:
-            t_pos = int(cached_day_market[0])
-        else:
-            t_pos = get_fast_pos(fast_df, today)
+        t_pos = get_fast_pos(fast_df, today)
         if t_pos <= 0:
             continue
         cached_previous = (

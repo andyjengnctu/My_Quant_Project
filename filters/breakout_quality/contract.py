@@ -208,10 +208,12 @@ DEFAULT_LABEL_POLICY = BreakoutQualityLabelPolicy()
 
 
 def trade_path_label_policy_payload() -> dict:
+    from core.market_data_premarket_policy import premarket_execution_contract
     payload = DEFAULT_LABEL_POLICY.as_manifest_payload()
     payload.update(
         {
             "label_objective": TRADE_PATH_LABEL_OBJECTIVE,
+            "market_execution_contract": premarket_execution_contract(),
             "teacher_param_policy": "a2_dl_off_trained_point_in_time",
             "event_scope": "original_breakout_lifecycle",
             "feature_snapshot": "original_signal_date",

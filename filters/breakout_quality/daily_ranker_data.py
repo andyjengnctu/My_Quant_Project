@@ -1249,14 +1249,22 @@ def _eligible_daily_stock_positions(
 
 def _eligible_real_path_materialization_positions(
     positions: np.ndarray, frame_dates: pd.DatetimeIndex, *,
-    first_effective_date: str, sample_end: pd.Timestamp,
+    first_effective_date: str, sample_end: pd.Timestamp, exchange_calendar: pd.DatetimeIndex,
 ) -> np.ndarray:
     """Use the exact same next-executable-day teacher gate in both passes."""
-    next_positions = np.minimum(positions + 1, len(frame_dates) - 1)
+    from core.market_data_premarket_policy import MarketEvidenceBlocked
+    calendar = pd.DatetimeIndex(exchange_calendar).normalize()
+    if calendar.empty or calendar.has_duplicates or not calendar.is_monotonic_increasing:
+        raise MarketEvidenceBlocked("Real-path materialization requires the canonical market calendar")
+    information_positions = calendar.get_indexer(frame_dates.take(positions))
+    if (information_positions < 0).any():
+        raise MarketEvidenceBlocked("Real-path information date lacks verified market coverage")
+    next_positions = information_positions + 1
+    next_dates = calendar.take(np.minimum(next_positions, len(calendar) - 1))
     return (
-        (positions + 1 < len(frame_dates))
-        & (frame_dates.take(next_positions) >= pd.Timestamp(first_effective_date))
-        & (frame_dates.take(next_positions) <= sample_end)
+        (next_positions < len(calendar))
+        & (next_dates >= pd.Timestamp(first_effective_date))
+        & (next_dates <= sample_end)
     )
 
 
@@ -1287,10 +1295,11 @@ class _PreparedRealPathTicker:
     exclusion: DailyTickerExclusion | None = None
 
 
-def _read_daily_ticker(ticker: str, path: Path, *, min_rows: int) -> _PreparedRealPathTicker:
+def _read_daily_ticker(ticker: str, path: Path, *, min_rows: int, include_execution_evidence: bool = False) -> _PreparedRealPathTicker:
     """Preserve the existing skip policy while retaining its original cause."""
     try:
-        return _PreparedRealPathTicker(frame=load_dataset_frame(path, ticker, min_rows=min_rows))
+        kwargs = {"include_execution_evidence": True} if include_execution_evidence else {}
+        return _PreparedRealPathTicker(frame=load_dataset_frame(path, ticker, min_rows=min_rows, **kwargs))
     except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
         return _PreparedRealPathTicker(
             frame=None,
@@ -1323,7 +1332,7 @@ def _prepare_real_path_ticker(
     read and materializer call would otherwise repeat all source parsing,
     eligibility, teacher preflight and cache hash checks for every ticker.
     """
-    prepared = _read_daily_ticker(ticker, path, min_rows=min_rows)
+    prepared = _read_daily_ticker(ticker, path, min_rows=min_rows, include_execution_evidence=True)
     frame = prepared.frame
     if frame is None:
         return prepared
@@ -1337,7 +1346,7 @@ def _prepare_real_path_ticker(
     if len(positions):
         eligible = _eligible_real_path_materialization_positions(
             positions, frame_dates, first_effective_date=first_effective_date,
-            sample_end=sample_end,
+            sample_end=sample_end, exchange_calendar=exchange_calendar,
         )
         if np.any(eligible):
             completed = target_materializer(
@@ -1621,7 +1630,7 @@ def load_daily_universal_ranker_data(
         processed_tickers += 1
         prepared = None if prepared_stocks is None else prepared_stocks.pop(input_index)
         if prepared is None:
-            read_outcome = _read_daily_ticker(ticker, path, min_rows=min_rows)
+            read_outcome = _read_daily_ticker(ticker, path, min_rows=min_rows, include_execution_evidence=trade_path_mode)
         else:
             read_outcome = prepared
         frame = read_outcome.frame
@@ -1695,7 +1704,7 @@ def load_daily_universal_ranker_data(
             eligible = _eligible_real_path_materialization_positions(
                 local_positions, frame_dates,
                 first_effective_date=str(target_lineage["first_effective_date"]),
-                sample_end=sample_end,
+                sample_end=sample_end, exchange_calendar=exchange_calendar,
             )
             if eligible.any():
                 if prepared is not None:

@@ -116,6 +116,8 @@ def load_debug_price_frame(ticker, *, dataset_profile_key=DEFAULT_DATASET_PROFIL
     resolved_params = load_params(verbose=False) if params is None else params
     min_rows_needed = get_required_min_rows(resolved_params)
     clean_df, sanitize_stats = sanitize_ohlcv_dataframe(raw_df, ticker, min_rows=min_rows_needed)
+    from services.market_data.research_execution_context import bind_research_execution_context
+    bind_research_execution_context({ticker: clean_df})
     return {
         "ticker": ticker,
         "params": resolved_params,

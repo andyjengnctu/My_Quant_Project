@@ -664,6 +664,12 @@ def validate_breakout_quality_binary_dl_param_adaptation_contract_case(_base_par
 
 
 def validate_breakout_quality_trade_path_label_contract_case(_base_params):
+    from tools.validate.synthetic_premarket_evidence_cases import make_synthetic_premarket_evidence
+
+    def attach_execution_evidence(frame):
+        frame.attrs["premarket_evidence"] = make_synthetic_premarket_evidence(("2330",))
+        frame.attrs["exchange_calendar"] = frame.index.strftime("%Y-%m-%d").tolist()
+
     case_id = "BREAKOUT_QUALITY_TRADE_PATH_LABEL"
     results = []
     summary = {"ticker": case_id, "synthetic": True}
@@ -831,6 +837,7 @@ def validate_breakout_quality_trade_path_label_contract_case(_base_params):
         index=dates,
     )
     frame.attrs["ticker"] = "2330"
+    attach_execution_evidence(frame)
     atr = np.full(len(frame), 2.0, dtype=np.float64)
     buy_condition = np.array([False, False, True, False, False, False, False])
     sell_condition = np.array([False, False, False, False, True, False, False])
@@ -909,6 +916,7 @@ def validate_breakout_quality_trade_path_label_contract_case(_base_params):
         index=pd.date_range("2020-04-01", periods=7, freq="B"),
     )
     partial_tp_frame.attrs["ticker"] = "2330"
+    attach_execution_evidence(partial_tp_frame)
     partial_tp_atr = np.full(len(partial_tp_frame), 5.0, dtype=np.float64)
     partial_tp_buy = np.array([False, False, True, False, False, False, False])
     partial_tp_sell = np.array([False, False, False, False, True, False, False])
@@ -972,6 +980,7 @@ def validate_breakout_quality_trade_path_label_contract_case(_base_params):
         index=pd.date_range("2020-02-03", periods=5, freq="B"),
     )
     reject_frame.attrs["ticker"] = "2330"
+    attach_execution_evidence(reject_frame)
     reject_atr = np.full(len(reject_frame), 2.0, dtype=np.float64)
     reject_buy = np.array([False, False, True, False, False])
     reject_sell = np.zeros(len(reject_frame), dtype=bool)
@@ -1023,6 +1032,7 @@ def validate_breakout_quality_trade_path_label_contract_case(_base_params):
         index=pd.date_range("2020-03-02", periods=5, freq="B"),
     )
     data_end_frame.attrs["ticker"] = "2330"
+    attach_execution_evidence(data_end_frame)
     data_end_atr = np.full(len(data_end_frame), 2.0, dtype=np.float64)
     data_end_buy = np.array([False, False, True, False, False])
     data_end_sell = np.zeros(len(data_end_frame), dtype=bool)
@@ -1100,6 +1110,7 @@ def validate_breakout_quality_trade_path_label_contract_case(_base_params):
         [106.0, 107.0, 105.0, 106.0],
     ]
     unfilled_frame.attrs["ticker"] = "2330"
+    attach_execution_evidence(unfilled_frame)
     unfilled_result = simulate_realized_trade_path_label(
         unfilled_frame,
         ticker="2330",

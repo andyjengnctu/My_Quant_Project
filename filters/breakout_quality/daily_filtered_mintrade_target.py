@@ -52,12 +52,14 @@ def compute_daily_filtered_mintrade_batch(
     maturity = np.full(n, np.datetime64("NaT"), dtype="datetime64[D]")
     reasons = ["daily_filter_rejected"] * n
     admitted_rows, by_signature = [], {}
+    market_positions = calendar.get_indexer(dates.take(positions))
     with daily_signal_execution_context(DAILY_EXECUTION_CLOSE_FILTERS):
         for row, pos in enumerate(positions):
-            if pos + 1 >= len(dates):
+            market_pos = int(market_positions[row])
+            if market_pos + 1 >= len(calendar):
                 reasons[row] = "no_future_executable_research_session"
                 continue
-            period = resolve_historical_min_period(schedule, dates[pos + 1])
+            period = resolve_historical_min_period(schedule, calendar[market_pos + 1])
             if period is None:
                 reasons[row] = "no_historical_effective_Min_param"
                 continue

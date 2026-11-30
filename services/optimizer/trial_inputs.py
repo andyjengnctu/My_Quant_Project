@@ -11,6 +11,7 @@ import pandas as pd
 from filters.breakout_quality import runtime as _breakout_quality_runtime_adapter
 
 from core.data_utils import get_required_min_rows
+from core.market_data_premarket_policy import MarketEvidenceBlocked
 from core.portfolio_entry_policy import resolve_portfolio_execution_contract
 from core.training_performance import resolve_optimizer_feature_bank_max_items_default
 from core.feature_bank import FeatureBank
@@ -41,6 +42,8 @@ def _build_optimizer_feature_bank():
 
 
 def init_worker_raw_data_cache(raw_data_cache):
+    from services.market_data.research_execution_context import bind_research_execution_context
+    bind_research_execution_context(raw_data_cache, declare_batch_end=True)
     global _WORKER_RAW_DATA_CACHE, _WORKER_FEATURE_BANK
     _WORKER_RAW_DATA_CACHE = raw_data_cache
     _WORKER_FEATURE_BANK = _build_optimizer_feature_bank()
@@ -141,6 +144,10 @@ def worker_prep_data(ticker, df, params, include_trade_logs=True, include_pit_st
             "pit_stats_index": pit_stats_index,
             "profile": worker_profile,
         }
+    except MarketEvidenceBlocked:
+        # AI註: Unknown necessary execution evidence aborts the trial/study;
+        # it must never become a skipped ticker or an invalid-score candidate.
+        raise
     except (OSError, pd.errors.EmptyDataError, pd.errors.ParserError, ValueError, KeyError, IndexError, TypeError, RuntimeError) as exc:
         if is_insufficient_data_error(exc):
             tb_lines = traceback.format_exc().strip().splitlines()
@@ -390,6 +397,8 @@ def _run_prep_with_executor(executor, tickers, params, all_dfs_fast, all_trade_l
 
 
 def prepare_trial_inputs(raw_data_cache, params, default_max_workers, executor_bundle=None, static_fast_cache=None, static_master_dates=None, include_trade_logs=True, include_pit_stats_index=False, profile_enabled=True, execution_contract=None, prepared_fast_cache=None):
+    from services.market_data.research_execution_context import bind_research_execution_context
+    bind_research_execution_context(raw_data_cache, declare_batch_end=True)
     t_static_pack = time.perf_counter()
     if static_fast_cache is None:
         resolved_static_fast_cache = {ticker: pack_static_market_data(df) for ticker, df in raw_data_cache.items()}

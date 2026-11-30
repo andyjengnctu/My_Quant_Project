@@ -8,6 +8,7 @@ from typing import Any, Mapping
 
 from core.file_integrity import canonical_json_sha256
 from core.trading_identity import normalize_trading_date
+from core.market_data_premarket_policy import load_premarket_evidence_context, premarket_execution_contract
 from services.trading.market_data_consumer import (
     load_trading_v2_consumer_state, open_trading_v2_consumer_view,
 )
@@ -19,6 +20,7 @@ class TradingLifecycleContext:
     fingerprint: str
     consumer_state: Mapping[str, Any]
     view: Any
+    market_evidence: Any = None
 
 
 def resolve_trading_lifecycle_context(
@@ -29,11 +31,14 @@ def resolve_trading_lifecycle_context(
     state = deepcopy(dict(consumer_state)) if consumer_state is not None else load_trading_v2_consumer_state(project_root, required=True)
     date = normalize_trading_date(state.get("market_date"), field_name="latest_finalized_date", allow_none=False)
     view = open_trading_v2_consumer_view(project_root, consumer_state=state)
+    market_evidence = load_premarket_evidence_context(project_root)
     identity = {
         "market_date": date,
         "state_fingerprint": state.get("state_fingerprint"),
         "provider_snapshot_fingerprint": state.get("provider_snapshot_fingerprint"),
         "source_view_fingerprint": state.get("source_view_fingerprint"),
         "source_overlay_batch_fingerprints": state.get("source_overlay_batch_fingerprints"),
+        "market_evidence": market_evidence.to_payload(),
+        "market_execution_contract": premarket_execution_contract(),
     }
-    return TradingLifecycleContext(date, canonical_json_sha256(identity), state, view)
+    return TradingLifecycleContext(date, canonical_json_sha256(identity), state, view, market_evidence)

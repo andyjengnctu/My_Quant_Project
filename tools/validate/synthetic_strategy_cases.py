@@ -2188,10 +2188,14 @@ def validate_optimizer_walk_forward_policy_contract_case(_base_params):
     # schedule.  Parent schedule horizon must not make that same fold incompatible.
     from services.optimizer.session_factory import ensure_study_effective_policy_compatible
     from core.walk_forward_policy import build_optimizer_effective_policy_fingerprint
+    from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
 
     class _SyntheticStudy:
         def __init__(self, attrs, trials):
             self.user_attrs = dict(attrs)
+            # AI註: This test varies only the legacy diagnostic horizon;
+            # the separate execution/evidence contract is explicitly equal.
+            self.user_attrs["optimizer_market_execution_identity"] = premarket_execution_identity(project_root)
             self.trials = list(trials)
 
         def set_user_attr(self, key, value):
@@ -2801,6 +2805,7 @@ def validate_optimizer_walk_forward_policy_contract_case(_base_params):
         _p10_target.write_text(json.dumps(_p10_payload), encoding="utf-8")
         _legacy_p10_sha = _param_file_sha(_p10_target)
         _p10_contract = _validation_build_contract(
+            project_root=_resume_safe_root,
             family="full", dataset="full",
             max_positions=int(_DEFAULT_PORTFOLIO_MAX_POSITIONS),
             rotation=str(_DEFAULT_PORTFOLIO_ROTATION),
@@ -3015,6 +3020,7 @@ def validate_optimizer_walk_forward_policy_contract_case(_base_params):
         }
         _p12_target.write_text(json.dumps(_p12_payload), encoding="utf-8")
         _p12_contract = _validation_build_contract(
+            project_root=_p12_root,
             family="full", dataset="full",
             max_positions=int(_DEFAULT_PORTFOLIO_MAX_POSITIONS),
             rotation=str(_DEFAULT_PORTFOLIO_ROTATION),
@@ -3492,6 +3498,7 @@ def validate_optimizer_walk_forward_policy_contract_case(_base_params):
     with TemporaryDirectory() as temp_dir:
         legacy_root = Path(temp_dir)
         legacy_contract = _fixed_multiseed_build_contract(
+            project_root=legacy_root,
             training_profile_id=current_registered_profile.profile_id,
             dataset=current_registered_profile.dataset,
             max_positions=int(DEFAULT_PORTFOLIO_MAX_POSITIONS),

@@ -292,6 +292,16 @@ class DailyFullP20NetPnLContractCases(TestCase):
                         reused, receipt = _build_daily_truth(recipe, **args)
                         self.assertEqual(reused, scores)
                         self.assertEqual(receipt["teacher"], evidence["teacher"])
+                    # AI註: The inner durable truth cache must also reject a
+                    # changed receipt/calendar, independently of outer replay IDs.
+                    from services.audit.daily_trade40_oracle import DailyTrade40TruthBuildRequired
+                    original_execution = oracle.research_market_execution_identity(Path(tmp))
+                    for changed_field in ("evidence_sha256", "exchange_calendar"):
+                        changed_execution = dict(original_execution)
+                        changed_execution[changed_field] = "changed-isolated-fixture"
+                        with patch.object(oracle, "research_market_execution_identity", return_value=changed_execution):
+                            with self.assertRaises(DailyTrade40TruthBuildRequired):
+                                _build_daily_truth(recipe, **args, allow_build=False)
                     with self.assertRaisesRegex(FormalMinTrade40PITBlocked, "[Ss]eed"):
                         materialize_daily_full_p20_pit_labels(source, expected_seed=seed + 1,
                             frame=frame, positions=positions, ticker="2330", exchange_calendar=days, fit_cutoff=days[-1])
@@ -319,12 +329,13 @@ class DailyFullP20NetPnLContractCases(TestCase):
                 self.assertGreater(contract["calculation_revision"], 0)
 
     def test_p20_oracle_uses_its_actual_entry_and_truth_not_legacy_min_path(self):
+        from core.daily_trade_path_capabilities import daily_truth_capability
         from services.research.oracle_artifact_contract import (
             source_calculation_contract, source_implementation_sha256,
         )
         recipe = "daily_trade_path_daily_full_p20_net_pnl"
         contract = source_calculation_contract(recipe=recipe, profile_id=RANK_PROFILE)
-        self.assertEqual(contract["calculation_revision"], 3)
+        self.assertEqual(contract["calculation_revision"], daily_truth_capability(recipe)["calculation_revision"])
         self.assertIsNone(contract["horizon_sessions"])
         self.assertEqual(contract["score_mapping"], "canonical_daily_truth_percentile_v2")
         self.assertEqual(contract["implementation_sha256"],

@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
+from .trading_premarket_fixtures import (project_synthetic_trading_chart_payload, build_synthetic_trading_lifecycle_timeline, build_synthetic_trading_prefill_timeline)
 from .checks import bind_synthetic_case, bind_checks, add_check, run_bound_checks
 from .trading_panel_source import read_trading_account_panel_source
 from core.file_integrity import atomic_write_json
@@ -191,9 +192,18 @@ def _publish_synthetic_trading_input_lineage(
         raw_price_parts.append(pd.DataFrame({
             "date": dates,
             "stock_id": ticker,
+            "open": source["Open"].astype(float),
+            "max": source["High"].astype(float),
+            "min": source["Low"].astype(float),
+            "close": source["Close"].astype(float),
             "Trading_Volume": source["Volume"],
         }))
 
+    # Synthetic published calendar explicitly includes its next session. No
+    # production consumer derives that session from weekdays or ticker rows.
+    trading_dates.add(pd.bdate_range(start=market_date, periods=2)[1].strftime("%Y-%m-%d"))
+    from .trading_premarket_fixtures import publish_trading_premarket_fixture
+    publish_trading_premarket_fixture(root, tickers=all_tickers, effective_from=min(trading_dates))
     provider_frames = {
         "TaiwanStockPriceAdj": pd.concat(price_adj_parts, ignore_index=True),
         "TaiwanStockPrice": pd.concat(raw_price_parts, ignore_index=True),
@@ -1904,6 +1914,8 @@ def validate_trading_actionable_universe_scanner_membership_contract_case(base_p
 def validate_trading_proposed_order_plan_contract_case(base_params):
     case_id = "TRADING_PROPOSED_ORDERS"
     results, summary, check, check_true = bind_synthetic_case(case_id, 'trading_orders')
+    from .synthetic_trading_premarket_cases import run_trading_premarket_integration_checks
+    run_trading_premarket_integration_checks(check, check_true)
 
     from core.exact_accounting import build_sell_ledger_from_price
     from core.file_integrity import compute_file_sha256
@@ -3815,8 +3827,9 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
         "initial_cost_basis_milli": 100_000_000, "remaining_cost_basis_milli": 100_000_000,
         "realized_pnl_milli": 0, "entry_date": "2026-09-11",
     }
+    from .trading_premarket_fixtures import SyntheticTradingEvidenceView
     with patch("services.trading.account_trade_entry.load_trading_scanner_runtime", return_value={"params": base_params, "latest_data_date": "2026-09-12"}), \
-         patch("services.trading.account_trade_entry.open_trading_v2_consumer_view", return_value=object()), \
+         patch("services.trading.account_trade_entry.open_trading_v2_consumer_view", return_value=SyntheticTradingEvidenceView({"2330": _adopt_frame})), \
          patch("services.trading.account_trade_entry.load_trading_v2_sanitized_ohlcv_frame", return_value=_adopt_frame), \
          patch("services.trading.account_trade_entry.generate_signals", return_value=object()), \
          patch("services.trading.account_trade_entry.unpack_precomputed_signals", return_value=([5.0] * len(_adopt_frame), None, None, None)):
@@ -4282,7 +4295,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
             "volume": [1000.0, 1000.0, 1000.0, 1200.0],
             "strategy_lifecycle_inputs": {"atr": [5.0, 5.0, 5.0, 5.0], "sell_signal": [False, False, False, False]},
         }
-        _manual_shadow_timeline = _build_trading_prefill_lifecycle_timeline(
+        _manual_shadow_timeline = build_synthetic_trading_prefill_timeline(
             {
                 "ticker": "2330", "candidate": {}, "entry_orders": [], "account_events": [],
                 "pending_entries": [_pending_entry], "current_position": None,
@@ -4305,8 +4318,8 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
                 _manual_information_row.get("state"), _manual_information_row.get("display_state"),
             ],
         )
-        from services.trading.single_stock_inspection import (
-            project_trading_single_stock_chart_payload as _project_manual_pending_timing_chart,
+        from .trading_premarket_fixtures import (
+            project_synthetic_trading_chart_payload as _project_manual_pending_timing_chart,
         )
         _manual_pending_projection_chart = deepcopy(_manual_shadow_chart)
         _manual_pending_projection_chart.update({
@@ -4364,6 +4377,8 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
             {"Open": [99.0], "High": [101.0], "Low": [98.0], "Close": [100.0], "Volume": [1000.0]},
             index=pd.to_datetime(["2026-09-12"]),
         )
+        _fixture_context = TradingLifecycleContext("2026-09-15", "fixture-market-identity", {},
+            SyntheticTradingEvidenceView({"2330": _fixture_prefill.reindex(pd.to_datetime(["2026-09-12", "2026-09-14", "2026-09-15"])).ffill()}))
         with patch("services.trading.pending_entry_service.load_trading_v2_consumer_state", return_value={"market_date": "2026-09-15"}), \
              patch("services.trading.pending_entry_service.resolve_trading_lifecycle_context", return_value=_fixture_context), \
              patch("services.trading.pending_entry_service.load_trading_v2_sanitized_ohlcv_frame", return_value=_fixture_prefill), \
@@ -4417,7 +4432,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
             1,
             len(_effective_pending),
         )
-        from services.trading.single_stock_inspection import project_trading_single_stock_chart_payload as _project_pending_manual_chart
+        from .trading_premarket_fixtures import project_synthetic_trading_chart_payload as _project_pending_manual_chart
         _pending_manual_chart = {
             "date_labels": ["2026-09-13", "2026-09-14", "2026-09-15"],
             "open": [99.0, 99.0, 100.0], "high": [101.0, 101.0, 102.0],
@@ -5148,7 +5163,8 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
             root = Path(td)
             initialize_trading_account_state(root, cash=1_000_000)
             entry = create_trading_pending_entry(root, entry=_audit_entry)
-            stack.enter_context(patch.object(_sync, "open_trading_v2_consumer_view", return_value=object()))
+            from .trading_premarket_fixtures import SyntheticTradingEvidenceView
+            stack.enter_context(patch.object(_sync, "open_trading_v2_consumer_view", return_value=SyntheticTradingEvidenceView({"2330": _audit_frame})))
             stack.enter_context(patch.object(_sync, "load_trading_v2_sanitized_ohlcv_frame", side_effect=lambda _view, **kw: _audit_frame.loc[:kw["through_date"]].copy()))
             stack.enter_context(patch.object(_sync, "generate_signals", side_effect=lambda frame, *_a, **_kw: frame))
             stack.enter_context(patch.object(_sync, "unpack_precomputed_signals", side_effect=lambda frame: ([5.]*len(frame), [False]*len(frame), [False]*len(frame), [100.]*len(frame))))
@@ -5222,7 +5238,8 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
     _terminal_frame.loc[pd.Timestamp("2026-09-14"), ["Open","High","Low","Close"]] = [20.,25.,19.,22.]
     with tempfile.TemporaryDirectory() as td, _AuditStack() as stack:
         root = Path(td)
-        stack.enter_context(patch.object(_sync, "open_trading_v2_consumer_view", return_value=object()))
+        from .trading_premarket_fixtures import SyntheticTradingEvidenceView
+        stack.enter_context(patch.object(_sync, "open_trading_v2_consumer_view", return_value=SyntheticTradingEvidenceView({"2330": _terminal_frame})))
         stack.enter_context(patch.object(_sync, "load_trading_v2_sanitized_ohlcv_frame", return_value=_terminal_frame))
         stack.enter_context(patch.object(_sync, "generate_signals", side_effect=lambda frame, *_a, **_k: frame))
         stack.enter_context(patch.object(_sync, "unpack_precomputed_signals", side_effect=lambda frame: ([5.]*len(frame), [False]*len(frame), [False]*len(frame), [100.]*len(frame))))
@@ -5389,7 +5406,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
         def read_dataset_frame(self, dataset, columns=None, data_id=None, start_date=None, end_date=None):
             if dataset == "TaiwanStockTradingDate":
                 frame = pd.DataFrame({"date": [
-                    "2026-09-11", "2026-09-12", "2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17", "2026-09-18"
+                    "2026-09-10", "2026-09-11", "2026-09-12", "2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17", "2026-09-18"
                 ]})
             elif dataset == "TaiwanStockPrice":
                 frame = pd.DataFrame([
@@ -5412,123 +5429,127 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
                 frame = frame.loc[frame["date"] <= str(end_date)]
             return frame.reindex(columns=list(columns)) if columns is not None else frame.copy()
 
-    _order_view = _SyntheticOrderFormMarketView()
-    _pending_dates = _list_pending_order_dates(
-        Path("."), ticker="2330", latest_finalized_date="2026-09-17", market_view=_order_view
-    )
-    check(
-        "pending_order_calendar_allows_historical_sessions_including_saturday_but_excludes_zero_volume_and_future",
-        ["2026-09-11", "2026-09-12", "2026-09-15", "2026-09-16", "2026-09-17"],
-        list(_pending_dates),
-    )
-    _order_constraints = _build_order_form_constraints(
-        Path("."), ticker="2330", information_date="2026-09-17", latest_finalized_date="2026-09-17",
-        selected_date="2026-09-12", include_fill_dates=False, market_view=_order_view,
-    )
-    check("pending_order_calendar_prefers_latest_finalized_eligible_date", "2026-09-17", _order_constraints["preferred_order_date"])
-    check("pending_order_calendar_selected_historical_saturday_is_order_context", _ORDER_FORM_DATE_KIND_PENDING, _order_constraints["selected_date_kind"])
-    check("pending_order_does_not_build_fill_price_options_from_order_date_ohlc", [], list(_order_constraints["price_options"]))
-    check("pending_order_does_not_expose_fill_price_band", [None, None], [_order_constraints["price_min"], _order_constraints["price_max"]])
-    _fill_constraints = _build_order_form_constraints(
-        Path("."), ticker="2330", information_date="2026-09-17", latest_finalized_date="2026-09-17",
-        selected_date="2026-09-15", include_fill_dates=True, pending_order_date="2026-09-12",
-        pending_limit_price=99.0, market_view=_order_view,
-    )
-    check("pending_fill_calendar_requires_date_strictly_after_order_date", True, all(value > "2026-09-12" for value in _fill_constraints["fill_dates"]))
-    check("pending_fill_calendar_excludes_zero_volume_date", False, "2026-09-14" in set(_fill_constraints["fill_dates"]))
-    check("pending_fill_calendar_caps_at_latest_finalized_date", False, "2026-09-18" in set(_fill_constraints["fill_dates"]))
-    check("pending_fill_calendar_selected_later_market_date_is_fill_context", _ORDER_FORM_DATE_KIND_FILL, _fill_constraints["selected_date_kind"])
-    check(
-        "pending_fill_price_options_intersect_selected_day_ohlc_ticks_with_original_limit",
-        True,
-        bool(_fill_constraints["price_options"])
-        and max(float(value) for value in _fill_constraints["price_options"]) <= 99.0
-        and min(float(value) for value in _fill_constraints["price_options"]) >= 97.0,
-    )
-    _direct_fill_constraints = _build_actual_fill_constraints(
-        Path("."), ticker="2330", selected_date="2026-09-17", latest_finalized_date="2026-09-17",
-        market_view=_order_view,
-    )
-    check("direct_fill_calendar_never_exceeds_latest_finalized_date", False, "2026-09-18" in set(_direct_fill_constraints["allowed_dates"]))
-    check("direct_fill_price_options_follow_selected_date_market_range", [98.0, 101.0], [float(_direct_fill_constraints["price_options"][0]), float(_direct_fill_constraints["price_options"][-1])])
-    _inventory_sell_constraints = _build_actual_fill_constraints(
-        Path("."), ticker="2330", latest_finalized_date="2026-09-18",
-        earliest_exclusive_date="2026-09-16", market_view=_order_view,
-    )
-    check(
-        "inventory_sell_fill_calendar_is_strictly_after_inventory_entry_date",
-        ["2026-09-17", "2026-09-18"],
-        list(_inventory_sell_constraints["allowed_dates"]),
-    )
-    check(
-        "inventory_sell_fill_calendar_prefers_latest_legal_date",
-        "2026-09-18",
-        _inventory_sell_constraints["preferred_fill_date"],
-    )
-    check(
-        "inventory_sell_preferred_date_price_options_follow_that_day_market_range",
-        [101.0, 104.0],
-        [
-            float(_inventory_sell_constraints["price_options"][0]),
-            float(_inventory_sell_constraints["price_options"][-1]),
-        ],
-    )
+    with tempfile.TemporaryDirectory(prefix="order_form_evidence_") as _order_fixture_dir:
+        _order_fixture_root = Path(_order_fixture_dir)
+        from .trading_premarket_fixtures import publish_trading_premarket_fixture
+        publish_trading_premarket_fixture(_order_fixture_root, tickers=["2330", "2836"], effective_from="2026-09-10")
+        _order_view = _SyntheticOrderFormMarketView()
+        _pending_dates = _list_pending_order_dates(
+            _order_fixture_root, ticker="2330", latest_finalized_date="2026-09-17", market_view=_order_view
+        )
+        check(
+            "pending_order_calendar_uses_premarket_evidence_including_zero_volume_but_excludes_future",
+            ["2026-09-11", "2026-09-12", "2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17"],
+            list(_pending_dates),
+        )
+        _order_constraints = _build_order_form_constraints(
+            _order_fixture_root, ticker="2330", information_date="2026-09-17", latest_finalized_date="2026-09-17",
+            selected_date="2026-09-12", include_fill_dates=False, market_view=_order_view,
+        )
+        check("pending_order_calendar_prefers_latest_finalized_eligible_date", "2026-09-17", _order_constraints["preferred_order_date"])
+        check("pending_order_calendar_selected_historical_saturday_is_order_context", _ORDER_FORM_DATE_KIND_PENDING, _order_constraints["selected_date_kind"])
+        check("pending_order_does_not_build_fill_price_options_from_order_date_ohlc", [], list(_order_constraints["price_options"]))
+        check("pending_order_does_not_expose_fill_price_band", [None, None], [_order_constraints["price_min"], _order_constraints["price_max"]])
+        _fill_constraints = _build_order_form_constraints(
+            _order_fixture_root, ticker="2330", information_date="2026-09-17", latest_finalized_date="2026-09-17",
+            selected_date="2026-09-15", include_fill_dates=True, pending_order_date="2026-09-12",
+            pending_limit_price=99.0, market_view=_order_view,
+        )
+        check("pending_fill_calendar_requires_date_strictly_after_order_date", True, all(value > "2026-09-12" for value in _fill_constraints["fill_dates"]))
+        check("pending_fill_calendar_excludes_zero_volume_date", False, "2026-09-14" in set(_fill_constraints["fill_dates"]))
+        check("pending_fill_calendar_caps_at_latest_finalized_date", False, "2026-09-18" in set(_fill_constraints["fill_dates"]))
+        check("pending_fill_calendar_selected_later_market_date_is_fill_context", _ORDER_FORM_DATE_KIND_FILL, _fill_constraints["selected_date_kind"])
+        check(
+            "pending_fill_price_options_intersect_selected_day_ohlc_ticks_with_original_limit",
+            True,
+            bool(_fill_constraints["price_options"])
+            and max(float(value) for value in _fill_constraints["price_options"]) <= 99.0
+            and min(float(value) for value in _fill_constraints["price_options"]) >= 97.0,
+        )
+        _direct_fill_constraints = _build_actual_fill_constraints(
+            _order_fixture_root, ticker="2330", selected_date="2026-09-17", latest_finalized_date="2026-09-17",
+            market_view=_order_view,
+        )
+        check("direct_fill_calendar_never_exceeds_latest_finalized_date", False, "2026-09-18" in set(_direct_fill_constraints["allowed_dates"]))
+        check("direct_fill_price_options_follow_selected_date_market_range", [98.0, 101.0], [float(_direct_fill_constraints["price_options"][0]), float(_direct_fill_constraints["price_options"][-1])])
+        _inventory_sell_constraints = _build_actual_fill_constraints(
+            _order_fixture_root, ticker="2330", latest_finalized_date="2026-09-18",
+            earliest_exclusive_date="2026-09-16", market_view=_order_view,
+        )
+        check(
+            "inventory_sell_fill_calendar_is_strictly_after_inventory_entry_date",
+            ["2026-09-17", "2026-09-18"],
+            list(_inventory_sell_constraints["allowed_dates"]),
+        )
+        check(
+            "inventory_sell_fill_calendar_prefers_latest_legal_date",
+            "2026-09-18",
+            _inventory_sell_constraints["preferred_fill_date"],
+        )
+        check(
+            "inventory_sell_preferred_date_price_options_follow_that_day_market_range",
+            [101.0, 104.0],
+            [
+                float(_inventory_sell_constraints["price_options"][0]),
+                float(_inventory_sell_constraints["price_options"][-1]),
+            ],
+        )
 
-    _invalid_order_date_rejected = False
-    try:
-        _validate_pending_order_trade_date(
-            Path("."), ticker="2330", latest_finalized_date="2026-09-17",
-            planned_trade_date="2026-09-18", market_view=_order_view,
-        )
-    except ValueError:
-        _invalid_order_date_rejected = True
-    check("pending_order_service_rejects_date_after_latest_finalized", True, _invalid_order_date_rejected)
-    _zero_volume_order_date_rejected = False
-    try:
-        _validate_pending_order_trade_date(
-            Path("."), ticker="2330", latest_finalized_date="2026-09-17",
-            planned_trade_date="2026-09-14", market_view=_order_view,
-        )
-    except ValueError:
-        _zero_volume_order_date_rejected = True
-    check("pending_order_service_rejects_zero_volume_historical_date", True, _zero_volume_order_date_rejected)
-    _off_tick_rejected = False
-    try:
-        _validate_pending_order_limit_price(
-            Path("."), ticker="2330", planned_trade_date="2026-09-12", latest_finalized_date="2026-09-17",
-            limit_price=98.03, market_view=_order_view,
-        )
-    except ValueError:
-        _off_tick_rejected = True
-    check("pending_order_service_rejects_off_tick_price_even_if_ui_is_bypassed", True, _off_tick_rejected)
-    _outside_fill_band_limit_accepted = False
-    try:
-        _accepted_limit = _validate_pending_order_limit_price(
-            Path("."), ticker="2330", planned_trade_date="2026-09-12", latest_finalized_date="2026-09-17",
-            limit_price=99.5, market_view=_order_view,
-        )
-        _outside_fill_band_limit_accepted = abs(float(_accepted_limit) - 99.5) < 1e-9
-    except ValueError:
+        _invalid_order_date_rejected = False
+        try:
+            _validate_pending_order_trade_date(
+                _order_fixture_root, ticker="2330", latest_finalized_date="2026-09-17",
+                planned_trade_date="2026-09-18", market_view=_order_view,
+            )
+        except ValueError:
+            _invalid_order_date_rejected = True
+        check("pending_order_service_rejects_date_after_latest_finalized", True, _invalid_order_date_rejected)
+        _zero_volume_order_date_rejected = False
+        try:
+            _validate_pending_order_trade_date(
+                _order_fixture_root, ticker="2330", latest_finalized_date="2026-09-17",
+                planned_trade_date="2026-09-14", market_view=_order_view,
+            )
+        except ValueError:
+            _zero_volume_order_date_rejected = True
+        check("pending_order_service_does_not_use_later_zero_volume_to_reject_order", False, _zero_volume_order_date_rejected)
+        _off_tick_rejected = False
+        try:
+            _validate_pending_order_limit_price(
+                _order_fixture_root, ticker="2330", planned_trade_date="2026-09-12", latest_finalized_date="2026-09-17",
+                limit_price=98.03, market_view=_order_view,
+            )
+        except ValueError:
+            _off_tick_rejected = True
+        check("pending_order_service_rejects_off_tick_price_even_if_ui_is_bypassed", True, _off_tick_rejected)
         _outside_fill_band_limit_accepted = False
-    check(
-        "pending_order_service_accepts_legal_tick_buy_limit_outside_selected_day_realized_high",
-        True,
-        _outside_fill_band_limit_accepted,
-    )
-    _reported_scanner_limit_accepted = False
-    try:
-        _accepted_scanner_limit = _validate_pending_order_limit_price(
-            Path("."), ticker="2836", planned_trade_date="2026-09-17", latest_finalized_date="2026-09-17",
-            limit_price=13.05, market_view=_order_view,
+        try:
+            _accepted_limit = _validate_pending_order_limit_price(
+                _order_fixture_root, ticker="2330", planned_trade_date="2026-09-12", latest_finalized_date="2026-09-17",
+                limit_price=99.5, market_view=_order_view,
+            )
+            _outside_fill_band_limit_accepted = abs(float(_accepted_limit) - 99.5) < 1e-9
+        except ValueError:
+            _outside_fill_band_limit_accepted = False
+        check(
+            "pending_order_service_accepts_legal_tick_buy_limit_outside_selected_day_realized_high",
+            True,
+            _outside_fill_band_limit_accepted,
         )
-        _reported_scanner_limit_accepted = abs(float(_accepted_scanner_limit) - 13.05) < 1e-9
-    except ValueError:
         _reported_scanner_limit_accepted = False
-    check(
-        "pending_order_regression_scanner_buy_limit_13_05_is_not_fill_checked_against_12_25_12_60",
-        True,
-        _reported_scanner_limit_accepted,
-    )
+        try:
+            _accepted_scanner_limit = _validate_pending_order_limit_price(
+                _order_fixture_root, ticker="2836", planned_trade_date="2026-09-17", latest_finalized_date="2026-09-17",
+                limit_price=13.05, market_view=_order_view,
+            )
+            _reported_scanner_limit_accepted = abs(float(_accepted_scanner_limit) - 13.05) < 1e-9
+        except ValueError:
+            _reported_scanner_limit_accepted = False
+        check(
+            "pending_order_regression_scanner_buy_limit_13_05_is_not_fill_checked_against_12_25_12_60",
+            True,
+            _reported_scanner_limit_accepted,
+        )
 
     paged_source = (Path(__file__).resolve().parents[2] / "services" / "workbench_ui" / "paged_table.py").read_text(encoding="utf-8")
     selection_source = (Path(__file__).resolve().parents[2] / "services" / "workbench_ui" / "selection_behavior.py").read_text(encoding="utf-8")
@@ -6024,7 +6045,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
             params=base_params, account_events=[_manual_activation_event], frame=_manual_full_frame),
             frame=_manual_full_frame, params=base_params, start_date="2026-09-03")
     _manual_activation_inspection["management_projection"] = _manual_query_projection()
-    _manual_activation_projected = project_trading_single_stock_chart_payload(
+    _manual_activation_projected = project_synthetic_trading_chart_payload(
         _manual_activation_chart, _manual_activation_inspection, params=base_params
     )
     _manual_history_row0 = _manual_activation_projected.get("trading_lifecycle_by_index", {}).get(0) or {}
@@ -6050,7 +6071,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
     _manual_activation_numpy_chart["date_labels"] = pd.Series(
         _manual_activation_numpy_chart["date_labels"]
     ).to_numpy()
-    _manual_activation_numpy_projected = project_trading_single_stock_chart_payload(
+    _manual_activation_numpy_projected = project_synthetic_trading_chart_payload(
         _manual_activation_numpy_chart, _manual_activation_inspection, params=base_params
     )
     check(
@@ -6071,7 +6092,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
                       [False] * (len(_manual_full_frame) - 1) + [True], [None] * len(_manual_full_frame)),
     ):
         _manual_activation_inspection["management_projection"] = _manual_query_projection()
-        _manual_sell_projected = project_trading_single_stock_chart_payload(
+        _manual_sell_projected = project_synthetic_trading_chart_payload(
             _manual_activation_chart,
             _manual_activation_inspection,
             params=base_params,
@@ -6225,7 +6246,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
         }],
         "future_preview": {"some": "research-only-preview"},
     }
-    _projected = project_trading_single_stock_chart_payload(_base_overlay_payload, _overlay_inspection, params=base_params)
+    _projected = project_synthetic_trading_chart_payload(_base_overlay_payload, _overlay_inspection, params=base_params)
     check(
         "workbench_single_stock_trading_execution_layer_never_mixes_research_simulated_transaction_geometry",
         True,
@@ -6252,7 +6273,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
         **_overlay_inspection,
         "current_position": deepcopy(_overlay_event["details"]["position_after"]),
     }
-    _held_now_projected = project_trading_single_stock_chart_payload(
+    _held_now_projected = project_synthetic_trading_chart_payload(
         _base_overlay_payload, _held_now_inspection, params=base_params
     )
     check(
@@ -6343,7 +6364,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
             "entry_order_id": "POSITION:LINEAGE-001", "frozen_params_sha256": "params-sha",
         }],
     }
-    _indicator_projected = project_trading_single_stock_chart_payload(
+    _indicator_projected = project_synthetic_trading_chart_payload(
         _indicator_payload, _indicator_inspection, params=base_params
     )
     _sell_annotations = [
@@ -6518,7 +6539,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
         "account_events": [],
         "current_position": None,
     }
-    _voided_fill_projected = project_trading_single_stock_chart_payload(
+    _voided_fill_projected = project_synthetic_trading_chart_payload(
         _base_overlay_payload, _voided_fill_inspection, params=base_params
     )
     check(
@@ -6540,7 +6561,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
         "entry_orders": [],
         "account_events": [_direct_event],
     }
-    _direct_projected = project_trading_single_stock_chart_payload(_base_overlay_payload, _direct_inspection, params=base_params)
+    _direct_projected = project_synthetic_trading_chart_payload(_base_overlay_payload, _direct_inspection, params=base_params)
     check(
         "workbench_single_stock_trading_overlay_reconstructs_non_oms_shadow_from_frozen_lineage",
         [True, [100.0, 100.0, 100.0], [_synth_stop, _synth_stop, _synth_stop], [_synth_tp, _synth_tp, _synth_tp], 333],
@@ -6576,7 +6597,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
         "default_view": {"start_idx": 0, "end_idx": 0},
         "gui_render_window": {"start_idx": 0, "end_idx": 0},
     }
-    _candidate_projected = project_trading_single_stock_chart_payload(_candidate_chart, _inspection_candidate, params=base_params)
+    _candidate_projected = project_synthetic_trading_chart_payload(_candidate_chart, _inspection_candidate, params=base_params)
     check(
         "workbench_single_stock_trading_scanner_uses_future_preview_not_signal_bar_transaction_lines",
         [True, {"limit_price": _synth_limit, "stop_price": None, "tp_half_price": None, "entry_price": None}, 0],
@@ -6617,7 +6638,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
     }
     _active_pending_inspection = deepcopy(_inspection_candidate)
     _active_pending_inspection["pending_entries"] = [deepcopy(_active_pending_overlay_row)]
-    _active_pending_projected = project_trading_single_stock_chart_payload(
+    _active_pending_projected = project_synthetic_trading_chart_payload(
         _candidate_chart, _active_pending_inspection, params=base_params
     )
     check(
@@ -6652,7 +6673,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
     }
     _orphan_filled_inspection = deepcopy(_inspection_candidate)
     _orphan_filled_inspection["pending_entries"] = [_orphan_filled_pending]
-    _orphan_filled_projected = project_trading_single_stock_chart_payload(
+    _orphan_filled_projected = project_synthetic_trading_chart_payload(
         _candidate_chart, _orphan_filled_inspection, params=base_params
     )
     check(
@@ -6678,7 +6699,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
             "strategy_lineage": {"lineage_id": "SINGLE-STOCK-PENDING-LINEAGE"},
         },
     }]
-    _effective_filled_projected = project_trading_single_stock_chart_payload(
+    _effective_filled_projected = project_synthetic_trading_chart_payload(
         _candidate_chart, _effective_filled_inspection, params=base_params
     )
     check(
@@ -6715,7 +6736,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
             "price": 99.0, "meta": {},
         }],
     }
-    _cross_day_projected = project_trading_single_stock_chart_payload(
+    _cross_day_projected = project_synthetic_trading_chart_payload(
         _cross_day_chart, _cross_day_candidate, params=base_params
     )
     check(
@@ -6887,7 +6908,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
         "protection": {"fresh": False, "positions": []},
         "indicator_exit": {"fresh": False, "exits": []},
     }
-    _history_no_fill_projected = project_trading_single_stock_chart_payload(
+    _history_no_fill_projected = project_synthetic_trading_chart_payload(
         _history_payload, _history_no_fill_inspection, params=base_params
     )
     check(
@@ -6959,7 +6980,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
         "account_events": [_history_actual_event],
         "current_position": deepcopy(_history_actual_event["details"]["position_after"]),
     }
-    _history_held_projected = project_trading_single_stock_chart_payload(
+    _history_held_projected = project_synthetic_trading_chart_payload(
         _history_payload, _history_held_inspection, params=base_params
     )
     check(
@@ -7037,7 +7058,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
     _extended_candidate_inspection["candidate"]["execution_plan_seed"]["trade_date"] = "2026-09-12"
     _extended_candidate_inspection["candidate"]["execution_plan_seed"]["entry_source"] = "extended"
     _extended_state = resolve_trading_single_stock_sidebar_state(_extended_candidate_inspection, "2026-09-15")
-    _extended_projected = project_trading_single_stock_chart_payload(_candidate_chart, _extended_candidate_inspection, params=base_params)
+    _extended_projected = project_synthetic_trading_chart_payload(_candidate_chart, _extended_candidate_inspection, params=base_params)
     check(
         "workbench_single_stock_current_extended_candidate_is_continuing_shadow",
         ["SHADOW", _synth_limit, _synth_stop, _synth_tp],
@@ -7083,7 +7104,7 @@ def validate_trading_workbench_account_panel_contract_case(base_params):
         **_direct_inspection,
         "account_events": [_direct_event, _rollforward_event],
     }
-    _rollforward_projected = project_trading_single_stock_chart_payload(_rollforward_payload, _rollforward_inspection, params=base_params)
+    _rollforward_projected = project_synthetic_trading_chart_payload(_rollforward_payload, _rollforward_inspection, params=base_params)
     check(
         "workbench_single_stock_trading_actual_stop_follows_persisted_rollforward_evidence",
         [float(_position_state["sl"]), 92.0, 92.0],
@@ -8562,6 +8583,14 @@ def validate_trading_live_reentry_broker_truth_contract_case(base_params):
             "param_min_agree": 5,
             "orders": [reentry_proposal],
         }
+        from .trading_premarket_fixtures import publish_trading_premarket_fixture
+        from core.market_data_premarket_policy import load_premarket_evidence_context
+        from services.trading.premarket_context import TradingPremarketContext
+        publish_trading_premarket_fixture(temp_root, tickers=[reentry_proposal["ticker"]], effective_from="2026-09-11")
+        proposed_payload["premarket_eligibility"] = TradingPremarketContext(
+            "2026-09-11", "2026-09-14", ("2026-09-11", "2026-09-14"),
+            load_premarket_evidence_context(temp_root),
+        ).receipt()
         proposed_payload["plan_fingerprint"] = canonical_json_sha256(proposed_payload)
         atomic_write_json(proposed_path, proposed_payload)
         loaded_proposed = load_current_trading_proposed_order_plan(temp_root, require_current=False)

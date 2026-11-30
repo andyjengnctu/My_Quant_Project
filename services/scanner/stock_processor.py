@@ -3,6 +3,7 @@ import pandas as pd
 from filters.breakout_quality import runtime as _breakout_quality_runtime_adapter
 
 from core.backtest_core import run_v16_backtest
+from core.market_data_premarket_policy import MarketEvidenceBlocked
 from core.buy_sort import calc_buy_sort_value
 from core.config import get_buy_sort_method
 from core.data_utils import get_required_min_rows, resolve_latest_trade_date_from_frame, sanitize_ohlcv_dataframe
@@ -13,6 +14,7 @@ from core.trade_plans import build_normal_candidate_plan
 from core.signal_utils import extract_precomputed_signals as _build_precomputed_signals
 from core.scanner_display import build_scanner_sort_probe_text
 from .runtime_common import is_insufficient_data_error
+from services.market_data.research_execution_context import bind_research_execution_context
 
 
 def _build_sanitize_issue(ticker, sanitize_stats):
@@ -361,6 +363,7 @@ def build_scanner_response_from_stats(*, ticker, stats, params, sanitize_stats, 
 def process_prepared_stock_actionable_detail(
     df, ticker, params, sanitize_stats=None, *, include_lifecycle_evidence=False
 ):
+    bind_research_execution_context({ticker: df})
     sanitize_stats = sanitize_stats or {}
     precomputed_signals = _build_precomputed_signals(df)
     stats = run_v16_backtest(
@@ -399,6 +402,7 @@ def process_prepared_stock_actionable_detail(
 
 
 def process_prepared_stock(df, ticker, params, sanitize_stats=None):
+    bind_research_execution_context({ticker: df})
     sanitize_stats = sanitize_stats or {}
     precomputed_signals = _build_precomputed_signals(df)
     stats = run_v16_backtest(df, params, precomputed_signals=precomputed_signals, ticker=ticker)
@@ -407,6 +411,7 @@ def process_prepared_stock(df, ticker, params, sanitize_stats=None):
 
 
 def process_prepared_history_qualified_stock(df, ticker, params, sanitize_stats=None):
+    bind_research_execution_context({ticker: df})
     sanitize_stats = sanitize_stats or {}
     precomputed_signals = _build_precomputed_signals(df)
     stats = run_v16_backtest(df, params, precomputed_signals=precomputed_signals, ticker=ticker)
@@ -429,6 +434,8 @@ def process_raw_stock_frame(raw_df, ticker, params):
         min_rows_needed = get_required_min_rows(params)
         df, sanitize_stats = sanitize_ohlcv_dataframe(raw_df, ticker, min_rows=min_rows_needed)
         return process_prepared_stock(df, ticker, params, sanitize_stats=sanitize_stats)
+    except MarketEvidenceBlocked:
+        raise
     except (ValueError, KeyError, IndexError, TypeError, RuntimeError) as e:
         if is_insufficient_data_error(e):
             return ('skip_insufficient', None, None, None, None, ticker, None)
@@ -445,6 +452,8 @@ def process_raw_stock_frame_actionable_detail(
             df, ticker, params, sanitize_stats=sanitize_stats,
             include_lifecycle_evidence=include_lifecycle_evidence,
         )
+    except MarketEvidenceBlocked:
+        raise
     except (ValueError, KeyError, IndexError, TypeError, RuntimeError) as e:
         if is_insufficient_data_error(e):
             return {'status': 'skip_insufficient', 'ticker': ticker, 'sanitize_issue': None}
@@ -456,6 +465,8 @@ def process_raw_history_qualified_stock_frame(raw_df, ticker, params):
         min_rows_needed = get_required_min_rows(params)
         df, sanitize_stats = sanitize_ohlcv_dataframe(raw_df, ticker, min_rows=min_rows_needed)
         return process_prepared_history_qualified_stock(df, ticker, params, sanitize_stats=sanitize_stats)
+    except MarketEvidenceBlocked:
+        raise
     except (ValueError, KeyError, IndexError, TypeError, RuntimeError) as e:
         if is_insufficient_data_error(e):
             return {'status': 'skip_insufficient', 'ticker': ticker, 'sanitize_issue': None}

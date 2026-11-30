@@ -308,6 +308,11 @@ def build_manual_adopted_management_context(
         raise RuntimeError(
             f"{ticker_key} 最新可用交易日 {latest_market_date} 與目前資訊日 {information_date} 不一致"
         )
+    from services.trading.premarket_context import bind_trading_session_path_evidence
+    bind_trading_session_path_evidence(
+        project_root, view=view, ticker=ticker_key, frame=frame,
+        through_date=information_date, context=getattr(lifecycle_context, "market_evidence", None),
+    )
     prior = frame.loc[frame.index < pd.Timestamp(entry_date)].copy()
     required_rows = int(get_required_min_rows(params))
     if len(prior) < required_rows:

@@ -31,6 +31,10 @@ from core.extended_signals import (
 from core.position_step import SETTLEMENT_BASIS_LEDGER_NET, execute_bar_step
 from core.signal_utils import generate_signals
 from core.strategy_params import V16StrategyParams
+from core.market_data_premarket_policy import (
+    MarketEvidenceBlocked, get_premarket_evidence_context,
+    require_premarket_eligibility, require_session_outcome, require_completed_prefix_gaps,
+)
 from filters.breakout_quality.artifacts import compute_file_sha256
 from filters.breakout_quality.contract import (
     LABEL_INVALID,
@@ -427,14 +431,27 @@ class PreparedTradePathInputs:
     source_frame: pd.DataFrame
     ohlcv: tuple[np.ndarray, ...]
     dates: tuple[pd.Timestamp, ...]
+    exchange_calendar: pd.DatetimeIndex | None = None
 
 
-def prepare_trade_path_inputs(frame: pd.DataFrame) -> PreparedTradePathInputs:
+def prepare_trade_path_inputs(frame: pd.DataFrame, exchange_calendar=None) -> PreparedTradePathInputs:
     arrays = tuple(frame[column].to_numpy(dtype=np.float64, copy=True)
                    for column in ("Open", "High", "Low", "Close", "Volume"))
     for array in arrays:
         array.setflags(write=False)
-    return PreparedTradePathInputs(frame, arrays, tuple(frame.index))
+    return PreparedTradePathInputs(frame, arrays, tuple(frame.index), exchange_calendar)
+
+
+def next_trade_path_sessions(information_dates, exchange_calendar) -> pd.DatetimeIndex:
+    """Resolve actual next market sessions without consulting a ticker's future rows."""
+    calendar = pd.DatetimeIndex(exchange_calendar).normalize()
+    information = pd.DatetimeIndex(information_dates).normalize()
+    if calendar.empty or calendar.has_duplicates or not calendar.is_monotonic_increasing:
+        raise MarketEvidenceBlocked("Trade-path canonical exchange calendar is unavailable")
+    positions = calendar.get_indexer(information)
+    if (positions < 0).any() or (positions + 1 >= len(calendar)).any():
+        raise MarketEvidenceBlocked("Trade-path decision has no verified next market session")
+    return calendar.take(positions + 1)
 
 
 def simulate_realized_trade_path_label(
@@ -455,6 +472,7 @@ def simulate_realized_trade_path_label(
     starting_signal_state: dict[str, Any] | None = None,
     prepared_inputs: PreparedTradePathInputs | None = None,
     holding_state_observer: Callable[..., None] | None = None,
+    exchange_calendar: pd.DatetimeIndex | None = None,
 ) -> TradePathLabelResult:
     """A2 canonical execution path; an optional ex-post deadline is isolated.
 
@@ -473,7 +491,7 @@ def simulate_realized_trade_path_label(
     date_values = stock_df.index if prepared_inputs is None else prepared_inputs.dates
     first_information_pos = signal_pos if decision_pos is None else int(decision_pos)
     if (signal_pos < 0 or first_information_pos < signal_pos or
-            first_information_pos >= len(stock_df) - 1):
+            first_information_pos >= len(stock_df)):
         return _excluded_result(
             TRADE_PATH_REASON_INSUFFICIENT_FUTURE,
             start_date=None, end_date=None,
@@ -483,7 +501,26 @@ def simulate_realized_trade_path_label(
         raise ValueError("Resumed Min path requires the canonical decision-time signal state")
     atr, buy_condition, sell_condition, buy_limits = precomputed_signals
     signal_date = date_values[signal_pos]
-    eval_start_date = _date_text(date_values[first_information_pos + 1])
+    if exchange_calendar is None and prepared_inputs is not None:
+        exchange_calendar = prepared_inputs.exchange_calendar
+    if exchange_calendar is None:
+        exchange_calendar = stock_df.attrs.get("exchange_calendar")
+    if exchange_calendar is None:
+        raise MarketEvidenceBlocked("Trade-path execution requires the canonical market calendar")
+    calendar = pd.DatetimeIndex(exchange_calendar).normalize()
+    information_day = pd.Timestamp(date_values[first_information_pos]).normalize()
+    if calendar.empty or calendar.has_duplicates or not calendar.is_monotonic_increasing:
+        raise MarketEvidenceBlocked("Trade-path canonical market calendar is invalid")
+    information_calendar_pos = int(calendar.get_indexer([information_day])[0])
+    if information_calendar_pos < 0:
+        raise MarketEvidenceBlocked("Trade-path information day is absent from the market calendar")
+    if information_calendar_pos + 1 >= len(calendar):
+        return _excluded_result(
+            TRADE_PATH_REASON_INSUFFICIENT_FUTURE, start_date=None, end_date=None,
+            teacher_effective_date=teacher_effective_date,
+        )
+    first_execution_day = calendar[information_calendar_pos + 1]
+    eval_start_date = _date_text(first_execution_day)
     if starting_signal_state is None:
         if (counterfactual_entry_limit is None and not bool(buy_condition[signal_pos])) or not math.isfinite(float(atr[signal_pos])):
             return _excluded_result(
@@ -574,11 +611,80 @@ def simulate_realized_trade_path_label(
     wait_bars: int | None = None
     initial_missed_buy = False
 
-    for current_pos in range(first_exec_pos, last_evaluation_pos + 1):
-        if active_signal_cache_resolver is not None:
-            _, buy_condition, _, _ = active_signal_cache_resolver(
-                pd.Timestamp(dates[current_pos]).normalize()
+    evidence = get_premarket_evidence_context(stock_df)
+    final_execution_day = calendar[-1] if horizon_day is None else horizon_day
+    execution_days = calendar[(calendar > information_day) & (calendar <= final_execution_day)]
+    for execution_day in execution_days:
+        current_pos = int(stock_df.index.get_indexer([execution_day])[0])
+        holding = int(position.get("qty", 0) or 0) > 0
+        previous_session = calendar[calendar.get_loc(execution_day) - 1]
+        prior_session_pos = int(stock_df.index.get_indexer([previous_session])[0])
+        if prior_session_pos < 0:
+            completed_pos = int(stock_df.index.searchsorted(execution_day, side="left")) - 1
+            require_completed_prefix_gaps(
+                stock_id=ticker, frame=stock_df, information_date=dates[completed_pos],
+                execution_date=execution_day, trading_dates=calendar, context=evidence,
             )
+        if active_signal_cache_resolver is not None:
+            _, buy_condition, _, _ = active_signal_cache_resolver(execution_day)
+        # AI註: Setup supersession is a premarket lifecycle decision. It must
+        # precede trading admission and must not depend on today's quote row.
+        if (not holding and execution_day > first_execution_day and
+                prior_session_pos >= 0 and bool(buy_condition[prior_session_pos])):
+            return _excluded_result(
+                TRADE_PATH_REASON_UNFILLED_SUPERSEDED,
+                start_date=eval_start_date,
+                end_date=_date_text(execution_day if active_signal_cache_resolver is not None else previous_session),
+                teacher_effective_date=teacher_effective_date,
+                wait_bars=prior_session_pos - signal_pos,
+                initial_missed_buy=initial_missed_buy,
+                sizing_capital=float(resolved_sizing_capital),
+            )
+        admitted = holding or require_premarket_eligibility(
+            stock_id=ticker, information_date=previous_session,
+            execution_date=execution_day, trading_dates=calendar, context=evidence,
+            original_etf_allowed=True,
+        )
+        outcome = require_session_outcome(
+            stock_id=ticker, session=execution_day, frame=stock_df, context=evidence,
+        )
+        if outcome.status == "NO_EXECUTION" and outcome.quote_position is None:
+            # AI註: Known no execution does not erase yesterday's completed
+            # holding-management information or invent an intraday quote.
+            completed_pos = int(stock_df.index.searchsorted(execution_day, side="left")) - 1
+            if completed_pos < 0:
+                raise MarketEvidenceBlocked("Trade-path has no completed management quote")
+            if holding:
+                if holding_state_observer is not None:
+                    holding_state_observer(
+                        position=deepcopy(position), information_pos=completed_pos,
+                        params=params, completed_atr=atr[completed_pos],
+                        completed_high=high_values[completed_pos],
+                    )
+                position, _freed_cash, _pnl, _events = execute_bar_step(
+                    position, atr[completed_pos], sell_condition[completed_pos],
+                    close_values[completed_pos], None, None, None, None, None, params,
+                    current_date=execution_day, y_high=high_values[completed_pos],
+                    return_milli=True, record_exec_contexts=True, sync_display_fields=False,
+                    settlement_basis=SETTLEMENT_BASIS_LEDGER_NET,
+                    execution_unavailable_reason=outcome.reason,
+                )
+            else:
+                should_clear_extended_signal(
+                    active_signal, None, None, t_open=None, t_close=None, t_volume=None,
+                    y_close=close_values[completed_pos], y_high=high_values[completed_pos],
+                    y_atr=atr[completed_pos], y_ind_sell=sell_condition[completed_pos],
+                    sizing_capital=resolved_sizing_capital, current_date=execution_day,
+                    params=params, copy_shadow_position=False,
+                    execution_unavailable_reason=outcome.reason,
+                )
+            # AI註: An observed zero-volume row retains the existing canonical
+            # no-fill/management rules below; missing quotes never become bars.
+            if execution_day == first_execution_day:
+                initial_missed_buy = not holding
+            continue
+        if current_pos <= 0:
+            raise MarketEvidenceBlocked("Trade-path executable session lacks a prior quote")
         if int(position.get("qty", 0) or 0) > 0:
             if holding_state_observer is not None:
                 # Observe the state AFTER the previous completed bar, before
@@ -639,22 +745,7 @@ def simulate_realized_trade_path_label(
                 )
             continue
 
-        if current_pos > first_exec_pos and bool(buy_condition[current_pos - 1]):
-            return _excluded_result(
-                TRADE_PATH_REASON_UNFILLED_SUPERSEDED,
-                start_date=eval_start_date,
-                # A newly effective context can recognize a setup on the prior
-                # information bar. It supersedes the pending order only on
-                # today's decision session; do not backdate parameter access.
-                end_date=_date_text(dates[current_pos if active_signal_cache_resolver is not None
-                                          else current_pos - 1]),
-                teacher_effective_date=teacher_effective_date,
-                wait_bars=current_pos - signal_pos - 1,
-                initial_missed_buy=initial_missed_buy,
-                sizing_capital=float(resolved_sizing_capital),
-            )
-
-        if current_pos == first_exec_pos and first_exec_pos == signal_pos + 1:
+        if execution_day == first_execution_day and first_information_pos == signal_pos:
             entry_plan = build_normal_entry_plan(
                 entry_limit,
                 origin_signal_atr,
@@ -677,7 +768,9 @@ def simulate_realized_trade_path_label(
             )
             entry_type = "extended"
 
-        entry_result = execute_pre_market_entry_plan(
+        # AI註: P1/P2 controls new orders; the original shadow cleanup below
+        # still consumes a known quote when the candidate cannot trade today.
+        entry_result = {"filled": False} if not admitted else execute_pre_market_entry_plan(
             entry_plan=entry_plan,
             t_open=open_values[current_pos],
             t_high=high_values[current_pos],
@@ -691,12 +784,13 @@ def simulate_realized_trade_path_label(
             security_profile=stock_df.attrs.get("security_profile"),
             trade_date=dates[current_pos],
         )
-        if current_pos == first_exec_pos and bool(entry_result.get("count_as_missed_buy")):
+        if execution_day == first_execution_day and bool(entry_result.get("count_as_missed_buy")):
             initial_missed_buy = True
         if bool(entry_result.get("filled")):
             position = dict(entry_result["position"])
             position["signal_date"] = signal_date
-            fill_type = "INITIAL_FILL" if current_pos == signal_pos + 1 else "CONTINUATION_FILL"
+            fill_type = ("INITIAL_FILL" if execution_day == first_execution_day
+                         and first_information_pos == signal_pos else "CONTINUATION_FILL")
             fill_date = _date_text(dates[current_pos])
             entry_price = float(entry_result["entry_fill_price"])
             wait_bars = current_pos - signal_pos - 1
@@ -733,21 +827,21 @@ def simulate_realized_trade_path_label(
         return _excluded_result(
             TRADE_PATH_REASON_UNFILLED_DATA_END if horizon_day is None else TRADE_PATH_REASON_UNFILLED_HORIZON,
             start_date=eval_start_date,
-            end_date=_date_text(dates[last_evaluation_pos]),
+            end_date=_date_text(final_execution_day),
             teacher_effective_date=teacher_effective_date,
             wait_bars=wait_bars,
             initial_missed_buy=initial_missed_buy,
             sizing_capital=float(resolved_sizing_capital),
         )
 
-    if horizon_day is not None:
+    if final_execution_day is not None:
         # A deadline is a planned closeout, not a license to invent a fill on
         # a suspended/limit-down bar or to sell an entry made that same day.
         at_deadline = (last_evaluation_pos >= first_exec_pos and
-                       pd.Timestamp(dates[last_evaluation_pos]).normalize() == horizon_day)
+                       pd.Timestamp(dates[last_evaluation_pos]).normalize() == final_execution_day)
         if not at_deadline:
             reason = TRADE_PATH_REASON_HORIZON_SELL_BLOCKED
-        elif fill_date == _date_text(horizon_day):
+        elif fill_date == _date_text(final_execution_day):
             reason = TRADE_PATH_REASON_HORIZON_SAME_DAY_FILL
         else:
             reason = TRADE_PATH_REASON_HORIZON_SELL_BLOCKED if get_exit_sell_block_reason(

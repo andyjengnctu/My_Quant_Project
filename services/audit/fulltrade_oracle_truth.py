@@ -10,6 +10,7 @@ from __future__ import annotations
 from hashlib import sha256
 from functools import lru_cache
 from pathlib import Path
+from services.market_data.research_execution_context import research_market_execution_identity
 from typing import Any, Callable
 
 import numpy as np
@@ -160,6 +161,7 @@ def build_fulltrade_oracle_scores(
                 raise DailyTrade40OracleBlockedError("Oracle truth REUSE requires verified OHLCV SHA")
             cache_identity = {
                 "schema": _TRUTH_CACHE_SCHEMA,
+                "market_execution_inputs": research_market_execution_identity(root),
                 "target_id": target_id, "dataset": str(dataset),
                 "filter_id": str(filter_id), "profile_id": str(profile_id),
                 "evaluation_start": str(start_day.date()),
@@ -197,7 +199,8 @@ def build_fulltrade_oracle_scores(
             raise DailyTrade40OracleBlockedError("Duplicate canonical price ticker source")
         # Calendar depends only on the certified price inventory, not on
         # horizon or P16 seed; reuse within this worker for subsequent Targets.
-        calendar_key = (str(root), str(dataset), str(price_sha256))
+        calendar_key = (str(root), str(dataset), str(price_sha256),
+                        canonical_json_sha256(research_market_execution_identity(root)))
         exchange = (exchange_calendar_cache.get(calendar_key)
                     if exchange_calendar_cache is not None and is_sha256_hex(price_sha256)
                     else None)

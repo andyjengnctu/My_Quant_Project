@@ -28,16 +28,25 @@ def _prep_result_has_pit_index(prep_result) -> bool:
     return (isinstance(pit_stats_index, dict) and bool(pit_stats_index)
             and not bool(prep_result.get("pit_stats_deferred", False)))
 
-def _get_or_prepare_oos_inputs(*, session, params, prepared_cache=None):
+def _get_or_prepare_oos_inputs(*, session, params, prepared_cache=None, required_min_rows=None):
     # AI註: OOS diagnostics only needs dynamic data + PIT stats index for
     # portfolio replay.  Standalone trade logs are unnecessary when the PIT
     # index is already available, so reuse the normal optimizer prep cache.
     prep_cache_key = build_prep_cache_key(
         params, runtime_identity=getattr(session, "runtime_cache_identity", None),
     )
+    raw_data = session.raw_data_cache
+    scoped_universe = required_min_rows is not None
+    if scoped_universe:
+        # Apply the ensemble owner's existing shared universe before any
+        # standalone/PIT execution, including evidence checks. An excluded
+        # ticker cannot contaminate or block a different execution universe.
+        raw_data = {ticker: frame for ticker, frame in raw_data.items()
+                    if len(frame) >= int(required_min_rows)}
+        prep_cache_key = ("oos-shared-universe", prep_cache_key, tuple(sorted(raw_data)))
     if prepared_cache is not None and prep_cache_key in prepared_cache:
         return prepared_cache[prep_cache_key]
-    get_cached_prep = getattr(session, "get_prepared_trial_inputs_from_cache", None)
+    get_cached_prep = None if scoped_universe else getattr(session, "get_prepared_trial_inputs_from_cache", None)
     prep_result = get_cached_prep(prep_cache_key) if callable(get_cached_prep) else None
     if _prep_result_has_pit_index(prep_result):
         if prepared_cache is not None:
@@ -46,17 +55,19 @@ def _get_or_prepare_oos_inputs(*, session, params, prepared_cache=None):
 
     prep_executor_bundle = session.get_trial_prep_executor_bundle(build_runtime_param_raw_value(params, "optimizer_max_workers"))
     prep_result = prepare_trial_inputs(
-        raw_data_cache=session.raw_data_cache,
+        raw_data_cache=raw_data,
         params=params,
         default_max_workers=session.default_max_workers,
         executor_bundle=prep_executor_bundle,
-        static_fast_cache=session.static_fast_cache,
-        static_master_dates=session.master_dates,
+        static_fast_cache={ticker: data for ticker, data in session.static_fast_cache.items()
+                           if ticker in raw_data} if scoped_universe else session.static_fast_cache,
+        static_master_dates=set().union(*(set(frame.index) for frame in raw_data.values()))
+                            if scoped_universe else session.master_dates,
         include_trade_logs=False,
         include_pit_stats_index=True,
         profile_enabled=False,
     )
-    cache_prep = getattr(session, "cache_prepared_trial_inputs", None)
+    cache_prep = None if scoped_universe else getattr(session, "cache_prepared_trial_inputs", None)
     if callable(cache_prep):
         cache_prep(prep_cache_key, prep_result)
     if prepared_cache is not None:
@@ -154,6 +165,7 @@ def _evaluate_finalist_ensemble_oos_metrics(*, session, item: dict, policy_name:
             return None
         prep = _get_or_prepare_oos_inputs(
             session=session, params=params, prepared_cache=prepared_cache,
+            required_min_rows=required_min_rows,
         )
         eligible = {
             ticker for ticker, frame in session.raw_data_cache.items()

@@ -1,4 +1,8 @@
 import time
+from core.portfolio_market_context import (
+    current_market_context, resolve_portfolio_evidence, portfolio_entry_is_eligible,
+)
+from core.market_data_premarket_policy import MarketEvidenceBlocked, require_completed_prefix_gaps
 
 from core.buy_sort import (
     BUY_LIMIT_OVERAGE_SORT_METHOD,
@@ -759,14 +763,24 @@ def _collect_extended_candidates(
         candidate_pit_stats_index = resolve_portfolio_origin_pit_stats(signal_state, pit_stats_index)
         fast_df = candidate_all_dfs_fast.get(ticker)
         if fast_df is None:
-            continue
+            raise MarketEvidenceBlocked(f'BLOCKED: continuation has no market data: {ticker} {today}')
 
         cached_day_market = (
             None if extended_day_market_cache is None
             else extended_day_market_cache.get(ticker)
         )
         if cached_day_market is None:
+            # Existing continuation geometry uses the latest completed bar, not
+            # an execution-row adjacency test. Missing intervening sessions still
+            # need outcomes legally known at today's premarket cutoff.
             cached_day_market = get_fast_extended_day_market_values(fast_df, today)
+            if cached_day_market[1] is not None:
+                require_completed_prefix_gaps(
+                    stock_id=ticker, frame=fast_df,
+                    information_date=cached_day_market[2], execution_date=today,
+                    trading_dates=current_market_context()[0],
+                    context=resolve_portfolio_evidence(fast_df),
+                )
             if extended_day_market_cache is not None:
                 extended_day_market_cache[ticker] = cached_day_market
         if extended_day_market_cache is not None and candidate_all_dfs_fast is not all_dfs_fast:
@@ -1300,6 +1314,19 @@ def build_daily_candidates(
     else:
         candidates_today = []
     orderable_candidates_today = normal_orderable + extended_orderable
+    # AI註: admission uses only the legal 08:30 prefix, before ranking/resource
+    # selection. Setup/continuation state retains its existing independent owner.
+    admitted = {}
+    def admitted_row(row):
+        ticker = row['ticker']
+        origin_market = resolve_portfolio_origin_market_data(row, all_dfs_fast)
+        key = (ticker, id(origin_market))
+        if key not in admitted:
+            admitted[key] = portfolio_entry_is_eligible(ticker, today, origin_market[ticker])
+        return admitted[key]
+    orderable_candidates_today = [row for row in orderable_candidates_today if admitted_row(row)]
+    if collect_all_candidates:
+        candidates_today = [row for row in candidates_today if admitted_row(row)]
     profile_enabled = profile_stats is not None
     sort_started = time.perf_counter() if profile_enabled else None
     if collect_all_candidates:

@@ -344,6 +344,14 @@ def build_trading_single_stock_inspection(
                         view=context.view, ticker=ticker_key, params=params, allowed_date=context.finalized_date,
                     )
             frame = frame_cache[signature].loc[:through]
+            if frame.attrs.get("session_path_evidence") is None:
+                from services.trading.premarket_context import bind_trading_session_path_evidence
+                if context is None:
+                    context = resolve_trading_lifecycle_context(root, consumer_state=consumer)
+                bind_trading_session_path_evidence(
+                    root, view=context.view, ticker=ticker_key, frame=frame,
+                    through_date=through, context=getattr(context, "market_evidence", None),
+                )
             cycle["projection"] = replay_confirmed_position_management(
                 build_confirmed_position_origin(record, binding=binding, params=params,
                     account_events=cycle["events"], frame=frame,
@@ -360,7 +368,7 @@ def build_trading_single_stock_inspection(
             cycle["projection_error"] = f"management_projection[{cycle['cycle_id']}]: {type(exc).__name__}: {exc}"
             _LOGGER.warning("%s", cycle["projection_error"])
             decision_errors.append(cycle["projection_error"])
-    return {
+    result = {
         "ticker": ticker_key,
         "finalized_date": None if consumer is None else consumer.get("market_date"),
         "candidate": candidate,
@@ -396,6 +404,37 @@ def build_trading_single_stock_inspection(
         },
         "decision_errors": decision_errors,
     }
+    if consumer is not None:
+        try:
+            evidence_frame = market_frame
+            if evidence_frame is None and frame_cache:
+                evidence_frame = next(iter(frame_cache.values()))
+            if evidence_frame is None:
+                plans = _build_shadow_plans(result, last_date=str(consumer["market_date"]))
+                frozen_plan = next((p for p in plans if p.get("frozen_params")), None)
+                if frozen_plan is not None:
+                    from services.trading.lifecycle_context import resolve_trading_lifecycle_context
+                    from services.trading.position_market_context import load_trading_position_market_frame
+                    context = context or resolve_trading_lifecycle_context(root, consumer_state=consumer)
+                    evidence_frame = load_trading_position_market_frame(
+                        view=context.view, ticker=ticker_key,
+                        params=build_params_from_mapping(frozen_plan["frozen_params"]),
+                        allowed_date=context.finalized_date,
+                    )
+            if evidence_frame is not None:
+                if evidence_frame.attrs.get("session_path_evidence") is None:
+                    from services.trading.lifecycle_context import resolve_trading_lifecycle_context
+                    from services.trading.premarket_context import bind_trading_session_path_evidence
+                    context = context or resolve_trading_lifecycle_context(root, consumer_state=consumer)
+                    bind_trading_session_path_evidence(
+                        root, view=context.view, ticker=ticker_key, frame=evidence_frame,
+                        through_date=str(consumer["market_date"]), context=getattr(context, "market_evidence", None),
+                    )
+                result["prefill_market_frame"] = evidence_frame
+                result["session_path_evidence"] = evidence_frame.attrs["session_path_evidence"]
+        except (OSError, TypeError, ValueError, KeyError, IndexError, RuntimeError) as exc:
+            decision_errors.append(f"BLOCKED: management session evidence: {type(exc).__name__}: {exc}")
+    return result
 
 
 def _order_start_date(order: Mapping[str, Any]) -> str | None:
@@ -1622,8 +1661,12 @@ def _build_trading_prefill_lifecycle_timeline(
         plan_params = _resolve_lifecycle_plan_params(plan, params)
         if plan_params is None and not plan.get("order_intent"):
             continue
+        evidence = frame.attrs.get("session_path_evidence") or inspection.get("session_path_evidence") or chart_payload.get("session_path_evidence")
+        if evidence is None:
+            from core.market_data_premarket_policy import MarketEvidenceBlocked
+            raise MarketEvidenceBlocked("BLOCKED: Trading pre-fill projection lacks canonical session outcome evidence")
         timeline = build_prefill_lifecycle_from_frame(
-            frame=frame, plan=plan, params=plan_params, indicator_cache=indicator_cache,
+            frame=frame, plan=plan, params=plan_params, indicator_cache=indicator_cache, session_evidence=evidence,
         )
         signal_key = str(_date_text(plan.get("origin_signal_date")) or _date_text(plan.get("signal_date")) or _date_text(plan.get("information_date")) or "")
         priority = int(plan.get("priority") or 0)
@@ -1695,6 +1738,11 @@ def _build_manual_managed_position_replay_timeline(
                 from core.data_utils import get_required_min_rows
                 if inspection.get("position_history") is not None and len(frame) < get_required_min_rows(params):
                     raise ValueError("Cropped display frame is not full management history")
+                evidence = inspection.get("session_path_evidence") or chart_payload.get("session_path_evidence")
+                if evidence is None:
+                    from core.market_data_premarket_policy import MarketEvidenceBlocked
+                    raise MarketEvidenceBlocked("BLOCKED: Trading position projection lacks canonical session outcome evidence")
+                frame.attrs["session_path_evidence"] = evidence
                 projection = replay_confirmed_position_management(
                     build_confirmed_position_origin(record, binding=binding, params=params,
                         account_events=cycle["events"], frame=frame,

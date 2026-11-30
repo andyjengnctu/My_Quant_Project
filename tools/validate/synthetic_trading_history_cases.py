@@ -16,6 +16,7 @@ import hashlib
 import numpy as np
 import pandas as pd
 
+from .trading_premarket_fixtures import (project_synthetic_trading_chart_payload, build_synthetic_trading_lifecycle_timeline, build_synthetic_trading_prefill_timeline)
 from .checks import bind_synthetic_case
 from core.file_integrity import canonical_json_sha256
 from core.params_io import params_to_json_dict
@@ -78,9 +79,11 @@ def _acquire(root, account, params, *, date="2026-08-03", qty=1000, price=100.0)
 def _project(root, chart, params):
     frame = pd.DataFrame({key.title(): list(chart[key]) for key in ("open", "high", "low", "close", "volume")},
                          index=pd.to_datetime(chart["date_labels"]))
+    from .trading_premarket_fixtures import synthetic_session_path_evidence
+    frame.attrs["session_path_evidence"] = synthetic_session_path_evidence(frame)
     inspection = build_trading_single_stock_inspection(root, "2330", market_frame=frame,
         consumer_state={"market_date": frame.index[-1].strftime("%Y-%m-%d")})
-    return project_trading_single_stock_chart_payload(chart, inspection, params=params), inspection
+    return project_synthetic_trading_chart_payload(chart, inspection, params=params), inspection
 
 
 def _idx(chart, date):
@@ -137,7 +140,7 @@ def validate_trading_confirmed_cycle_history_contract_case(base_params):
         check("research_summary_preserved", chart["summary_box"], after["summary_box"])
         check("input_research_payload_not_mutated", original, _digest(chart))
         check("inspection_does_not_write_account", hashlib.sha256(state_bytes).hexdigest(), hashlib.sha256(state_file.read_bytes()).hexdigest())
-        again = project_trading_single_stock_chart_payload(after, inspection, params=p)
+        again = project_synthetic_trading_chart_payload(after, inspection, params=p)
         check("overlay_is_idempotent", _digest(after), _digest(again))
         normalized = normalize_chart_payload_contract(after)
         for date in ("2026-08-03","2026-08-05","2026-08-25","2026-08-26"):
@@ -178,16 +181,17 @@ def validate_trading_confirmed_cycle_history_contract_case(base_params):
             return frame.copy()
         with ExitStack() as stack:
             stack.enter_context(patch("services.trading.market_data_consumer.load_trading_v2_consumer_state", return_value={"market_date":"2026-09-18"}))
-            stack.enter_context(patch("services.trading.lifecycle_context.resolve_trading_lifecycle_context",return_value=SimpleNamespace(view=object(),finalized_date="2026-09-18")))
+            from .trading_premarket_fixtures import SyntheticTradingEvidenceView
+            stack.enter_context(patch("services.trading.lifecycle_context.resolve_trading_lifecycle_context",return_value=SimpleNamespace(view=SyntheticTradingEvidenceView({"2330": frame}),finalized_date="2026-09-18")))
             stack.enter_context(patch("services.trading.position_market_context.load_trading_position_market_frame",side_effect=load_frame))
             full_inspection=build_trading_single_stock_inspection(root,"2330")
         cropped = _chart(frame.loc["2026-08-20":"2026-08-27"])
-        cropped_payload = project_trading_single_stock_chart_payload(cropped,full_inspection,params=p2)
+        cropped_payload = project_synthetic_trading_chart_payload(cropped,full_inspection,params=p2)
         check("cropped_chart_uses_full_acquisition_history", second["stop_line"][_idx(chart,"2026-08-25")], cropped_payload["stop_line"][_idx(cropped,"2026-08-25")])
         check("frozen_param_specific_source_loads", sorted([p.atr_len,p2.atr_len]), sorted(x[1] for x in reads))
         invalid = deepcopy(full_inspection)
         invalid["position_history"][0]["projection_error"]="historical source unavailable"
-        degraded=project_trading_single_stock_chart_payload(chart,invalid,params=p)
+        degraded=project_synthetic_trading_chart_payload(chart,invalid,params=p)
         row=degraded["trading_lifecycle_by_index"][_idx(chart,"2026-08-25")]
         check("failed_redundant_read_does_not_erase_verified_full_history", second["stop_line"][_idx(chart,"2026-08-25")], degraded["stop_line"][_idx(chart,"2026-08-25")])
         check_true("full_history_recovery_has_no_false_management_error", not row.get("management_projection_error"))
@@ -246,7 +250,7 @@ def validate_trading_partial_exit_chart_contract_case(base_params):
         inspection={"ticker":"2330","account_events":events,"account_audit_events":account["events"],
             "current_position":account["positions"]["2330"],"entry_orders":[],"pending_entries":[],
             "position_history":collect_confirmed_position_cycles(events,ticker="2330",current_position=account["positions"]["2330"])}
-        payload=project_trading_single_stock_chart_payload(chart,inspection,params=p)
+        payload=project_synthetic_trading_chart_payload(chart,inspection,params=p)
         partial=payload["trading_lifecycle_by_index"][_idx(chart,"2026-08-10")]
         complete=payload["trading_lifecycle_by_index"][_idx(chart,"2026-08-11")]
         check("partial_tp_only_reduces_actual_filled_quantity",800,partial["position_qty"])
@@ -322,7 +326,7 @@ def validate_trading_prefill_position_exclusion_contract_case(base_params):
         check_true("fresh_post_exit_preview_remains_available",bool(projected["future_preview"]))
         # No confirmed acquisition: preserve every historical unfilled row.
         empty={"ticker":"2330","account_events":[],"candidate":{},"entry_orders":[],"pending_entries":[]}
-        unfilled=project_trading_single_stock_chart_payload(chart,empty,params=p)
+        unfilled=project_synthetic_trading_chart_payload(chart,empty,params=p)
         check_true("unfilled_history_is_not_blanket_hidden",_idx(chart,"2026-08-19") in unfilled["trading_lifecycle_by_index"])
     return results, summary
 
@@ -356,7 +360,7 @@ def validate_trading_pinned_history_input_contract_case(base_params):
                 check(f"{source}_sidebar_stop_equals_line_{date}",row["stop_price"],full["stop_line"][idx])
                 check_true(f"{source}_valid_management_not_turned_into_error_{date}",not row.get("management_projection_error"))
             cropped=_chart(frame.loc["2026-09-08":])
-            visible=project_trading_single_stock_chart_payload(cropped,inspection,params=replace(p,atr_len=2,atr_times_trail=9.))
+            visible=project_synthetic_trading_chart_payload(cropped,inspection,params=replace(p,atr_len=2,atr_times_trail=9.))
             check(f"{source}_cropped_window_does_not_reinitialize_trail",full["stop_line"][_idx(chart,"2026-09-10")],visible["stop_line"][_idx(cropped,"2026-09-10")])
             # Legacy record lacks newly introduced origin fields, but the
             # immutable BUY state is already sufficient evidence for replay.
@@ -371,7 +375,7 @@ def validate_trading_pinned_history_input_contract_case(base_params):
             old["management_projection"]=None
             for cycle in old["position_history"]:
                 cycle.pop("projection",None);cycle["projection_error"]="source reload failed"
-            recovered=project_trading_single_stock_chart_payload(chart,old,params=p)
+            recovered=project_synthetic_trading_chart_payload(chart,old,params=p)
             check_true(f"{source}_recoverable_source_error_does_not_erase_valid_lines",np.allclose(full["stop_line"],recovered["stop_line"],equal_nan=True))
     return results,summary
 
@@ -423,14 +427,10 @@ def validate_trading_direct_fill_source_contract_case(base_params):
         source_binding=runtime["param_binding_sha256"],
     )
 
-    class Market:
-        def read_dataset_frame(self, dataset, **kwargs):
-            day = pd.Timestamp(kwargs["start_date"])
-            if day not in frame.index:
-                return pd.DataFrame()
-            row = frame.loc[day]
-            return pd.DataFrame([{"date": day.strftime("%Y-%m-%d"), "stock_id": kwargs["data_id"],
-                                  "max": row["High"], "min": row["Low"], "Trading_Volume": row["Volume"]}])
+    from .trading_premarket_fixtures import SyntheticTradingEvidenceView
+    class Market(SyntheticTradingEvidenceView):
+        def __init__(self):
+            super().__init__({"2330": frame, "2454": frame})
 
     with tempfile.TemporaryDirectory() as td, ExitStack() as stack:
         roots = {key: Path(td) / key for key in ("typed", "selected", "custom", "guards", "ui")}

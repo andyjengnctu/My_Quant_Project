@@ -1,6 +1,12 @@
 import weakref
 
 import numpy as np
+import pandas as pd
+
+from core.market_data_premarket_policy import (
+    MarketEvidenceBlocked, get_premarket_evidence_context,
+    require_premarket_eligibility, require_session_outcome, require_completed_prefix_gaps,
+)
 
 from core.training_performance import is_optimizer_native_hotpath_kernels_enabled
 
@@ -174,7 +180,7 @@ def _optimizer_extended_entry_limit(active_extended_signal):
     return resolve_extended_signal_order_limit(active_extended_signal)
 
 
-def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=None, ticker=None, collect_stats=True, return_pit_stats_index=False, include_tracking_evidence=False):
+def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=None, ticker=None, collect_stats=True, return_pit_stats_index=False, include_tracking_evidence=False, trading_calendar=None, premarket_evidence_context=None, evaluation_end_date=None):
     if params is None:
         params = V16StrategyParams()
 
@@ -284,9 +290,68 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
             return (stats_dict if collect_stats else None), trade_logs
         return stats_dict if collect_stats else None
 
+    # AI註: Execution sessions come from the canonical calendar. Original
+    # quote/indicator arrays are never expanded, forward-filled or recomputed.
+    raw_calendar = trading_calendar if trading_calendar is not None else df.attrs.get('exchange_calendar')
+    if raw_calendar is None:
+        from core.portfolio_market_context import current_market_context
+        raw_calendar, _calendar_positions, context_evidence = current_market_context()
+        if premarket_evidence_context is None:
+            premarket_evidence_context = context_evidence
+    calendar = pd.DatetimeIndex(raw_calendar).normalize()
+    if calendar.empty or calendar.has_duplicates or not calendar.is_monotonic_increasing:
+        raise MarketEvidenceBlocked('Standalone backtest requires a verified ordered market calendar')
+    quote_dates = tuple(Dates)
+    quote_index = pd.DatetimeIndex(quote_dates).normalize()
+    if (calendar.get_indexer(quote_index) < 0).any():
+        raise MarketEvidenceBlocked('Standalone quote history exceeds verified calendar coverage')
+    # AI註: A calendar can include future sessions beyond frozen DATA_END.
+    # Preserve the original standalone observation end unless its caller
+    # explicitly declares a required terminal session.
+    declared_end = evaluation_end_date if evaluation_end_date is not None else df.attrs.get('execution_evaluation_end')
+    evaluation_end = quote_index[-1] if declared_end is None else pd.Timestamp(declared_end).normalize()
+    if evaluation_end < quote_index[0] or evaluation_end not in calendar:
+        raise MarketEvidenceBlocked('Standalone evaluation end is outside the verified market calendar')
+    Dates = tuple(calendar[(calendar >= quote_index[0]) & (calendar <= evaluation_end)])
+    terminal_data_pos = int(quote_index.searchsorted(evaluation_end, side='right')) - 1
+    quote_positions = quote_index.get_indexer(pd.DatetimeIndex(Dates))
+    completed_positions = quote_index.searchsorted(pd.DatetimeIndex(Dates), side='left') - 1
+    evidence = get_premarket_evidence_context(df, premarket_evidence_context)
+    # AI註: Native spans remain legal only on a fully aligned positive-volume
+    # quote history without an exceptional session receipt; otherwise the same
+    # canonical Python lifecycle handles each necessary session explicitly.
+    payload = evidence.to_payload()
+    native_complete = (tuple(quote_index) == Dates and not payload.get('announcements')
+                       and not payload.get('outcomes') and np.all(np.isfinite(V)) and np.all(V > 0)
+                       and np.all(np.isfinite(O)) and np.all(np.isfinite(H))
+                       and np.all(np.isfinite(L)) and np.all(np.isfinite(C))
+                       and np.all(L > 0) and np.all(H >= np.maximum(O, C))
+                       and np.all(L <= np.minimum(O, C)))
+    if not native_complete:
+        native_sell_flags = native_buy_flags = native_month_end_exclusive = None
+    if not collect_stats:
+        valid_setup_mask = np.asarray(buyCondition, dtype=bool) & np.isfinite(np.asarray(ATR_main, dtype=np.float64))
+        setup_market_positions = pd.DatetimeIndex(Dates).get_indexer(quote_index[valid_setup_mask])
+        setup_market_positions = setup_market_positions[setup_market_positions >= 0] + 1
+        optimizer_setup_entry_positions = setup_market_positions[setup_market_positions < len(Dates)]
+
     j = 1
-    while j < len(C):
+    while j < len(Dates):
         current_date = Dates[j]
+        quote_pos = int(quote_positions[j])
+        completed_pos = int(completed_positions[j])
+        information_date = quote_dates[completed_pos]
+        exact_information_bar = information_date == Dates[j - 1]
+        y_atr, y_sell, y_close, y_high = (ATR_main[completed_pos], sellCondition[completed_pos],
+                                        C[completed_pos], H[completed_pos])
+        y_setup = bool(buyCondition[completed_pos]) and exact_information_bar
+        y_limit = buy_limits[completed_pos]
+        t_open, t_high, t_low, t_close, t_volume = (
+            (O[quote_pos], H[quote_pos], L[quote_pos], C[quote_pos], V[quote_pos])
+            if quote_pos >= 0 else (None, None, None, None, None)
+        )
+        outcome = None
+        unavailable_reason = None
         current_rebate_month_key = (int(current_date.year), int(current_date.month))
         if rebate_month_key is None:
             rebate_month_key = current_rebate_month_key
@@ -294,7 +359,7 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
             currentCapital_milli += settle_fee_rebate(fee_rebate_state)
             rebate_month_key = current_rebate_month_key
 
-        if np.isnan(ATR_main[j - 1]):
+        if np.isnan(y_atr):
             if collect_stats:
                 currentEquity_milli = currentCapital_milli + get_fee_rebate_receivable_milli(fee_rebate_state)
                 peakCapital_milli = max(peakCapital_milli, currentEquity_milli)
@@ -304,12 +369,18 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
             continue
 
         pos_start_of_current_bar = position['qty']
+        if not exact_information_bar and (pos_start_of_current_bar > 0 or active_extended_signal is not None
+                                          or active_reentry_watchlist or scanner_extended_signal is not None):
+            require_completed_prefix_gaps(
+                stock_id=resolved_ticker, frame=df, information_date=information_date,
+                execution_date=current_date, trading_dates=calendar, context=evidence,
+            )
         if (
             not collect_stats
             and pos_start_of_current_bar == 0
             and active_extended_signal is None
             and not active_reentry_watchlist
-            and not bool(buyCondition[j - 1])
+            and not bool(y_setup)
         ):
             if optimizer_setup_entry_positions is not None:
                 while (
@@ -323,7 +394,12 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
             break
 
         if pos_start_of_current_bar > 0:
-            if collect_stats:
+            outcome = require_session_outcome(
+                stock_id=resolved_ticker, session=current_date, frame=df, context=evidence,
+            )
+            if outcome.quote_position is None:
+                unavailable_reason = outcome.reason
+            if collect_stats and quote_pos >= 0:
                 total_bars_held += 1
 
             # AI註: Optimizer no-log PIT mode can batch consecutive active-position
@@ -366,22 +442,23 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
 
             position, freed_cash_milli, _pnl_realized_milli, events = execute_bar_step(
                 position,
-                ATR_main[j - 1],
-                sellCondition[j - 1],
-                C[j - 1],
-                O[j],
-                H[j],
-                L[j],
-                C[j],
-                V[j],
+                y_atr,
+                y_sell,
+                y_close,
+                t_open,
+                t_high,
+                t_low,
+                t_close,
+                t_volume,
                 params,
-                current_date=Dates[j],
-                y_high=H[j - 1],
+                current_date=current_date,
+                y_high=y_high,
                 return_milli=True,
                 record_exec_contexts=return_logs,
                 sync_display_fields=collect_stats or return_logs,
                 fee_rebate_state=fee_rebate_state,
                 settlement_basis=SETTLEMENT_BASIS_BROKER_CASH,
+                execution_unavailable_reason=unavailable_reason,
             )
             currentCapital_milli += freed_cash_milli
             if 'STOP' in events or 'IND_SELL' in events:
@@ -407,7 +484,7 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
                             'entry_date': position.get('entry_trade_date'),
                             'entry_price': position.get('entry_fill_price'),
                             'entry_type': position.get('entry_type'),
-                            'exit_date': Dates[j],
+                            'exit_date': current_date,
                             'exit_price': None if terminal_context is None else terminal_context.get('exec_price'),
                             'exit_reason': terminal_event,
                             'pnl': total_pnl,
@@ -415,13 +492,13 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
                         }
                     )
                 if pit_stats_builder is not None:
-                    _append_pit_trade(pit_stats_builder, exit_date=Dates[j], pnl=total_pnl, r_mult=trade_r_mult)
+                    _append_pit_trade(pit_stats_builder, exit_date=current_date, pnl=total_pnl, r_mult=trade_r_mult)
                 if 'STOP' in events:
                     watch_state = create_breakout_reentry_watch_state(
                         position,
-                        exit_date=Dates[j],
+                        exit_date=current_date,
                         params=params,
-                        exit_atr=ATR_main[j - 1],
+                        exit_atr=y_atr,
                         exit_qty=pos_start_of_current_bar,
                     )
                     if watch_state is not None:
@@ -440,7 +517,7 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
         if pos_start_of_current_bar == 0 and active_extended_signal is None and active_reentry_watchlist:
             state = active_reentry_watchlist.get(resolved_ticker)
             if isinstance(state, dict):
-                last_checked_date = Dates[j - 1]
+                last_checked_date = information_date
                 last_checked_key = last_checked_date.strftime('%Y-%m-%d') if hasattr(last_checked_date, 'strftime') else str(last_checked_date)
 
                 # AI註: Optimizer no-log mode can skip failed re-entry-watch checks
@@ -486,19 +563,19 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
                             continue
 
                 if resolved_ticker in active_reentry_watchlist:
-                    last_checked_date = Dates[j - 1]
+                    last_checked_date = information_date
                     last_checked_key = last_checked_date.strftime('%Y-%m-%d') if hasattr(last_checked_date, 'strftime') else str(last_checked_date)
                     if state.get('last_checked_date') != last_checked_key:
                         state['last_checked_date'] = last_checked_key
                         state['bars_checked'] = int(state.get('bars_checked', 0) or 0) + 1
                         active_reentry_signal = create_breakout_reentry_signal_state(
                             state,
-                            close_price=C[j - 1],
-                            atr=ATR_main[j - 1],
+                            close_price=y_close,
+                            atr=y_atr,
                             params=params,
                             ticker=resolved_ticker,
                             security_profile=resolved_security_profile,
-                            signal_date=Dates[j - 1],
+                            signal_date=information_date,
                         )
                         if active_reentry_signal is not None:
                             active_extended_signal = active_reentry_signal
@@ -510,67 +587,82 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
             else:
                 active_reentry_watchlist.pop(resolved_ticker, None)
 
-        isSetup_prev = bool(buyCondition[j - 1]) and (pos_start_of_current_bar == 0)
+        isSetup_prev = bool(y_setup) and (pos_start_of_current_bar == 0)
+        admission = False
+        if pos_start_of_current_bar == 0 and (isSetup_prev or active_extended_signal is not None):
+            admission = require_premarket_eligibility(
+                stock_id=resolved_ticker, information_date=Dates[j - 1],
+                execution_date=current_date, trading_dates=calendar, context=evidence,
+                original_etf_allowed=True,
+            )
         buyTriggered = False
         sizing_cap = None
 
         if isSetup_prev:
             sizing_cap = resolve_single_backtest_sizing_capital(params, milli_to_money(currentCapital_milli))
             signal_state = create_signal_tracking_state(
-                buy_limits[j - 1],
-                ATR_main[j - 1],
+                y_limit,
+                y_atr,
                 params,
                 ticker=resolved_ticker,
                 security_profile=resolved_security_profile,
-                signal_date=Dates[j - 1],
+                signal_date=information_date,
             )
             if signal_state is not None:
                 active_extended_signal = signal_state
                 active_reentry_watchlist.pop(resolved_ticker, None)
                 if collect_stats:
                     scanner_extended_signal = create_signal_tracking_state(
-                        buy_limits[j - 1],
-                        ATR_main[j - 1],
+                        y_limit,
+                        y_atr,
                         params,
                         ticker=resolved_ticker,
                         security_profile=resolved_security_profile,
-                        signal_date=Dates[j - 1],
+                        signal_date=information_date,
                     )
 
-            should_try_normal_entry = collect_stats or _optimizer_limit_reachable_for_entry_day(
-                L[j], O[j], V[j], buy_limits[j - 1]
-            )
-            if should_try_normal_entry:
+            entry_plan = None
+            if admission:
                 entry_plan = build_normal_entry_plan(
-                    buy_limits[j - 1],
-                    ATR_main[j - 1],
+                    y_limit,
+                    y_atr,
                     sizing_cap,
                     params,
                     ticker=resolved_ticker,
                     security_profile=resolved_security_profile,
-                    trade_date=Dates[j],
+                    trade_date=current_date,
                 )
+            if outcome is None and (entry_plan is not None or active_extended_signal is not None or scanner_extended_signal is not None):
+                outcome = require_session_outcome(
+                    stock_id=resolved_ticker, session=current_date, frame=df, context=evidence,
+                )
+                if outcome.quote_position is None:
+                    unavailable_reason = outcome.reason
+            should_try_normal_entry = entry_plan is not None and unavailable_reason is None and (collect_stats or _optimizer_limit_reachable_for_entry_day(
+                t_low, t_open, t_volume, y_limit
+            ))
+            if should_try_normal_entry:
                 entry_result = execute_pre_market_entry_plan(
                     entry_plan=entry_plan,
-                    t_open=O[j],
-                    t_high=H[j],
-                    t_low=L[j],
-                    t_close=C[j],
-                    t_volume=V[j],
-                    y_close=C[j - 1],
+                    t_open=t_open,
+                    t_high=t_high,
+                    t_low=t_low,
+                    t_close=t_close,
+                    t_volume=t_volume,
+                    y_close=y_close,
                     params=params,
                     entry_type='normal',
                     ticker=resolved_ticker,
-                    trade_date=Dates[j],
+                    trade_date=current_date,
                 )
                 entry_filled = bool(entry_result['filled'])
                 entry_count_as_missed_buy = bool(entry_result['count_as_missed_buy'])
             else:
                 entry_filled = False
-                entry_count_as_missed_buy = False
+                entry_count_as_missed_buy = bool(entry_plan is not None and unavailable_reason is not None)
             if entry_filled:
                 position = entry_result['position']
-                position['signal_date'] = Dates[j - 1]
+                position['signal_date'] = information_date
                 currentCapital_milli -= position['cash_buy_total_milli']
                 accrue_fee_rebate(fee_rebate_state, position['buy_fee_rebate_receivable_milli'])
                 buyTriggered = True
@@ -580,37 +672,45 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
 
         elif active_extended_signal is not None and pos_start_of_current_bar == 0:
             sizing_cap = resolve_single_backtest_sizing_capital(params, milli_to_money(currentCapital_milli))
-            should_try_extended_entry = collect_stats or _optimizer_limit_reachable_for_entry_day(
-                L[j], O[j], V[j], _optimizer_extended_entry_limit(active_extended_signal)
-            )
-            if should_try_extended_entry:
+            entry_plan = None
+            if admission:
                 entry_plan = build_extended_entry_plan_from_signal(
                     active_extended_signal,
                     sizing_cap,
                     params,
-                    y_close=C[j - 1],
+                    y_close=y_close,
                     ticker=resolved_ticker,
                     security_profile=active_extended_signal.get('security_profile'),
-                    trade_date=Dates[j],
+                    trade_date=current_date,
                 )
+            if outcome is None and (entry_plan is not None or active_extended_signal is not None or scanner_extended_signal is not None):
+                outcome = require_session_outcome(
+                    stock_id=resolved_ticker, session=current_date, frame=df, context=evidence,
+                )
+                if outcome.quote_position is None:
+                    unavailable_reason = outcome.reason
+            should_try_extended_entry = entry_plan is not None and unavailable_reason is None and (collect_stats or _optimizer_limit_reachable_for_entry_day(
+                t_low, t_open, t_volume, _optimizer_extended_entry_limit(active_extended_signal)
+            ))
+            if should_try_extended_entry:
                 entry_result = execute_pre_market_entry_plan(
                     entry_plan=entry_plan,
-                    t_open=O[j],
-                    t_high=H[j],
-                    t_low=L[j],
-                    t_close=C[j],
-                    t_volume=V[j],
-                    y_close=C[j - 1],
+                    t_open=t_open,
+                    t_high=t_high,
+                    t_low=t_low,
+                    t_close=t_close,
+                    t_volume=t_volume,
+                    y_close=y_close,
                     params=params,
                     entry_type=str(active_extended_signal.get('source') or 'extended'),
                     ticker=resolved_ticker,
-                    trade_date=Dates[j],
+                    trade_date=current_date,
                 )
                 entry_filled = bool(entry_result['filled'])
                 entry_count_as_missed_buy = bool(entry_result['count_as_missed_buy'])
             else:
                 entry_filled = False
-                entry_count_as_missed_buy = False
+                entry_count_as_missed_buy = bool(entry_plan is not None and unavailable_reason is not None)
             if entry_filled:
                 position = entry_result['position']
                 position['signal_date'] = active_extended_signal.get('signal_date')
@@ -621,24 +721,32 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
             elif entry_count_as_missed_buy and collect_stats:
                 missedBuyCount += 1
 
+        if scanner_extended_signal is not None and outcome is None:
+            outcome = require_session_outcome(
+                stock_id=resolved_ticker, session=current_date, frame=df, context=evidence,
+            )
+            if outcome.quote_position is None:
+                unavailable_reason = outcome.reason
+
         if not buyTriggered and position['qty'] == 0 and active_extended_signal is not None:
             if sizing_cap is None:
                 sizing_cap = resolve_single_backtest_sizing_capital(params, milli_to_money(currentCapital_milli))
             if should_clear_extended_signal(
                 active_extended_signal,
-                L[j],
-                H[j],
-                t_open=O[j],
-                t_close=C[j],
-                t_volume=V[j],
-                y_close=C[j - 1],
-                y_high=H[j - 1],
-                y_atr=ATR_main[j - 1],
-                y_ind_sell=sellCondition[j - 1],
+                t_low,
+                t_high,
+                t_open=t_open,
+                t_close=t_close,
+                t_volume=t_volume,
+                y_close=y_close,
+                y_high=y_high,
+                y_atr=y_atr,
+                y_ind_sell=y_sell,
                 sizing_capital=sizing_cap,
-                current_date=Dates[j],
+                current_date=current_date,
                 params=params,
                 copy_shadow_position=collect_stats,
+                execution_unavailable_reason=unavailable_reason,
             ):
                 active_extended_signal = None
 
@@ -646,18 +754,19 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
             scanner_sizing_cap = resolve_scanner_live_capital(params)
             should_clear_scanner_extended = should_clear_extended_signal(
                 scanner_extended_signal,
-                L[j],
-                H[j],
-                t_open=O[j],
-                t_close=C[j],
-                t_volume=V[j],
-                y_close=C[j - 1],
-                y_high=H[j - 1],
-                y_atr=ATR_main[j - 1],
-                y_ind_sell=sellCondition[j - 1],
+                t_low,
+                t_high,
+                t_open=t_open,
+                t_close=t_close,
+                t_volume=t_volume,
+                y_close=y_close,
+                y_high=y_high,
+                y_atr=y_atr,
+                y_ind_sell=y_sell,
                 sizing_capital=scanner_sizing_cap,
-                current_date=Dates[j],
+                current_date=current_date,
                 params=params,
+                execution_unavailable_reason=unavailable_reason,
             )
             if should_clear_scanner_extended:
                 scanner_extended_signal = None
@@ -665,14 +774,14 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
         if collect_stats:
             currentEquity_milli = currentCapital_milli + get_fee_rebate_receivable_milli(fee_rebate_state)
             if position['qty'] > 0:
-                floating_exec_price = adjust_long_sell_fill_price(C[j], ticker=resolved_ticker)
+                floating_exec_price = adjust_long_sell_fill_price(y_close if t_close is None else t_close, ticker=resolved_ticker)
                 floating_sell_ledger = build_sell_ledger_from_price(
                     floating_exec_price,
                     position['qty'],
                     params,
                     ticker=position.get('ticker', resolved_ticker),
                     security_profile=position.get('security_profile'),
-                    trade_date=Dates[j],
+                    trade_date=current_date,
                 )
                 currentEquity_milli = (
                     currentCapital_milli
@@ -686,10 +795,20 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
 
         j += 1
 
+    # AI註: Existing terminal Close accounting is preserved, including a legal
+    # zero-volume Close. An absent terminal quote cannot be replaced by an old
+    # Close or treated as an actual sale on a known suspended session.
+    if position['qty'] > 0:
+        terminal_outcome = require_session_outcome(
+            stock_id=resolved_ticker, session=Dates[-1], frame=df, context=evidence,
+        )
+        if terminal_outcome.quote_position is None:
+            raise MarketEvidenceBlocked('Standalone terminal accounting requires an exact-session Close')
+
     final_state = finalize_open_position_at_end(
         position=position,
         ticker=resolved_ticker,
-        final_close=C[-1],
+        final_close=C[terminal_data_pos],
         final_date=Dates[-1],
         current_capital_milli=currentCapital_milli,
         current_equity_milli=currentEquity_milli,
@@ -756,11 +875,11 @@ def run_v16_backtest(df, params=None, return_logs=False, precomputed_signals=Non
         total_r_loss=total_r_loss,
         missed_buy_count=missedBuyCount,
         missed_sell_count=missedSellCount,
-        buy_condition_last=buyCondition[-1],
-        atr_last=ATR_main[-1],
-        close_last=C[-1],
-        buy_limit_last=buy_limits[-1],
-        low_last=L[-1],
+        buy_condition_last=bool(buyCondition[terminal_data_pos]) and quote_dates[terminal_data_pos] == Dates[-1],
+        atr_last=ATR_main[terminal_data_pos],
+        close_last=C[terminal_data_pos],
+        buy_limit_last=buy_limits[terminal_data_pos],
+        low_last=L[terminal_data_pos],
         had_open_position_at_end=had_open_position_at_end,
         active_extended_signal=active_extended_signal,
         active_extended_signal_tbd=scanner_extended_signal,

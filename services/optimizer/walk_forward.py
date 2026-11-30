@@ -120,6 +120,7 @@ def build_test_holdout_period(
 def _evaluate_single_holdout_period(
     *,
     holdout_period: dict,
+    trading_calendar,
     all_dfs_fast,
     all_trade_logs,
     params,
@@ -150,6 +151,7 @@ def _evaluate_single_holdout_period(
             profile_stats=pf_profile,
             verbose=False,
             pit_stats_index=pit_stats_index,
+            trading_calendar=trading_calendar,
         )
     )
     if include_equity_curve:
@@ -269,6 +271,7 @@ def evaluate_walk_forward(
     if holdout_period is not None:
         period_metrics = _evaluate_single_holdout_period(
             holdout_period=holdout_period,
+            trading_calendar=sorted_dates,
             all_dfs_fast=all_dfs_fast,
             all_trade_logs=all_trade_logs,
             params=params,

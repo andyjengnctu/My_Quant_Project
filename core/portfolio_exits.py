@@ -35,6 +35,9 @@ from core.portfolio_origin_context import (
     resolve_portfolio_origin_market_data,
     resolve_portfolio_origin_pit_stats,
 )
+from core.portfolio_market_context import portfolio_session_outcome, current_market_context, resolve_portfolio_evidence
+from core.portfolio_fast_access import get_fast_extended_day_market_values
+from core.market_data_premarket_policy import MarketEvidenceBlocked, require_completed_prefix_gaps
 
 
 
@@ -247,11 +250,15 @@ def try_rotate_weakest_position(
             pos_params = _resolve_position_params(pos, params)
             pt_all_dfs_fast = _resolve_position_all_dfs_fast(pos, all_dfs_fast)
             pt_data = pt_all_dfs_fast[pt]
-            pt_pos = get_fast_pos(pt_data, today)
-            if pt_pos <= 0:
+            prior_market = get_fast_extended_day_market_values(pt_data, today)
+            if prior_market[1] is None:
                 continue
-            pt_y_pos = pt_pos - 1
-            pt_y_close = get_fast_close(pt_data, pos=pt_y_pos)
+            require_completed_prefix_gaps(
+                stock_id=pt, frame=pt_data, information_date=prior_market[2],
+                execution_date=today, trading_dates=current_market_context()[0],
+                context=resolve_portfolio_evidence(pt_data),
+            )
+            pt_y_close = prior_market[1][2]
             ret = _calc_position_mark_to_market_return(pos, pt_y_close, pos_params, trade_date=today)
 
             holding_cost = milli_to_money(pos.get('remaining_cost_basis_milli', 0))
@@ -281,9 +288,12 @@ def try_rotate_weakest_position(
         weakest_pos_for_data = portfolio[weakest_ticker]
         w_all_dfs_fast = _resolve_position_all_dfs_fast(weakest_pos_for_data, all_dfs_fast)
         w_data = w_all_dfs_fast[weakest_ticker]
-        w_pos = get_fast_pos(w_data, today)
+        outcome = portfolio_session_outcome(weakest_ticker, today, w_data)
+        if outcome.status == 'NO_EXECUTION':
+            return cash, normal_trade_count, extended_trade_count
+        w_pos = outcome.quote_position
         if w_pos <= 0:
-            continue
+            raise MarketEvidenceBlocked(f'BLOCKED: rotation has no prior quote: {weakest_ticker} {today}')
         w_y_pos = w_pos - 1
         w_open = get_fast_value(w_data, 'Open', pos=w_pos)
         w_high = get_fast_value(w_data, 'High', pos=w_pos)
@@ -301,7 +311,8 @@ def try_rotate_weakest_position(
         )
 
         if sell_block_reason is not None:
-            continue
+            # AI註: a failed frozen sale cannot trigger another intraday choice.
+            return cash, normal_trade_count, extended_trade_count
 
         pos = portfolio[weakest_ticker]
         pos_params = _resolve_position_params(pos, params)
@@ -391,15 +402,27 @@ def settle_portfolio_positions(
         pos_params = _resolve_position_params(pos, params)
         pos_all_dfs_fast = _resolve_position_all_dfs_fast(pos, all_dfs_fast)
         fast_df = pos_all_dfs_fast[ticker]
-        t_pos = get_fast_pos(fast_df, today)
-        if t_pos <= 0:
-            continue
-        y_pos = t_pos - 1
-
-        (
-            y_atr, y_ind_sell, y_close, y_high, t_open, t_high, t_low,
-            t_close, t_volume,
-        ) = get_fast_management_session_values(fast_df, t_pos)
+        outcome = portfolio_session_outcome(ticker, today, fast_df)
+        t_pos = outcome.quote_position
+        unavailable = None
+        if t_pos is None:
+            # AI註: an evidenced halt still consumes completed management input.
+            # None denotes unavailable prices; the owner never reads them here.
+            planned_pos, previous, _, _, _ = get_fast_extended_day_market_values(fast_df, today)
+            if previous is None:
+                raise MarketEvidenceBlocked(f'BLOCKED: held position has no prior quote: {ticker} {today}')
+            y_pos = planned_pos - 1
+            y_atr, y_ind_sell, y_close, y_high = previous
+            t_open = t_high = t_low = t_close = t_volume = None
+            unavailable = outcome.reason
+        else:
+            if t_pos <= 0:
+                raise MarketEvidenceBlocked(f'BLOCKED: held position has no prior quote: {ticker} {today}')
+            y_pos = t_pos - 1
+            (
+                y_atr, y_ind_sell, y_close, y_high, t_open, t_high, t_low,
+                t_close, t_volume,
+            ) = get_fast_management_session_values(fast_df, t_pos)
         pos, freed_cash_milli, _pnl_realized_milli, events = execute_bar_step(
             pos,
             y_atr,
@@ -418,13 +441,15 @@ def settle_portfolio_positions(
             sync_display_fields=not is_training,
             fee_rebate_state=fee_rebate_state,
             settlement_basis=SETTLEMENT_BASIS_BROKER_CASH,
+            execution_unavailable_reason=unavailable,
         )
         if not is_training:
             freed_cash_milli = sum_last_exec_context_cash_milli(pos)
         cash += int(freed_cash_milli)
         # This bar has already been consumed by canonical settlement; cache the
         # same close for the later end-of-day mark instead of re-reading market data.
-        pos['last_px'] = t_close
+        if t_close is not None:
+            pos['last_px'] = t_close
 
         if is_training:
             tp_context = stop_context = ind_sell_context = None
@@ -529,13 +554,8 @@ def settle_portfolio_positions(
         elif 'MISSED_SELL' in events:
             total_missed_sells += 1
             if not is_training:
-                sell_block_reason = get_exit_sell_block_reason(
-                    get_fast_value(fast_df, 'Open', pos=t_pos),
-                    get_fast_value(fast_df, 'High', pos=t_pos),
-                    get_fast_value(fast_df, 'Low', pos=t_pos),
-                    get_fast_close(fast_df, pos=t_pos),
-                    get_fast_value(fast_df, 'Volume', pos=t_pos),
-                    get_fast_close(fast_df, pos=y_pos),
+                sell_block_reason = unavailable or get_exit_sell_block_reason(
+                    t_open, t_high, t_low, t_close, t_volume, y_close,
                     ticker=ticker,
                 )
                 reason_note = {
@@ -549,7 +569,7 @@ def settle_portfolio_positions(
                         'Type': '錯失賣出',
                         '成交價': None,
                         '停損價': pos.get('trailing_stop', pos.get('initial_stop')),
-                        '參考收盤價': get_fast_close(fast_df, pos=t_pos),
+                        '參考收盤價': t_close,
                         '股數': pos.get('qty'),
                         '單筆損益': 0.0,
                         '該筆總損益': _round_money_for_history(pos['realized_pnl']),
@@ -578,12 +598,22 @@ def closeout_open_positions(
     last_date,
     active_level_rows=None,
     fee_rebate_state=None,
+    all_dfs_fast=None,
 ):
     final_cash = cash
 
     for ticker in sorted(list(portfolio.keys())):
         pos = portfolio[ticker]
         pos_params = _resolve_position_params(pos, params)
+        market = _resolve_position_all_dfs_fast(pos, all_dfs_fast or {})
+        if ticker not in market:
+            raise MarketEvidenceBlocked(f'BLOCKED: closeout has no market evidence: {ticker} {last_date}')
+        outcome = portfolio_session_outcome(ticker, last_date, market[ticker])
+        if outcome.quote_position is None:
+            raise MarketEvidenceBlocked(f'BLOCKED: terminal accounting has no observed close: {ticker} {last_date}')
+        # AI註: existing period-end accounting uses the observed terminal close,
+        # including a legal zero-volume bar. It is distinct from an executable
+        # order and from a Teacher's separately defined deadline-null contract.
         append_portfolio_position_active_level_row(
             active_level_rows,
             ticker=ticker,
@@ -591,7 +621,7 @@ def closeout_open_positions(
             today=last_date,
             require_open_qty=False,
         )
-        raw_exit_price = pos.get('last_px', pos.get('pure_buy_price', pos['entry']))
+        raw_exit_price = get_fast_close(market[ticker], pos=outcome.quote_position, date=last_date)
         exec_price = adjust_long_sell_fill_price(raw_exit_price, ticker=ticker)
         sell_ledger = build_sell_ledger_from_price(
             exec_price,

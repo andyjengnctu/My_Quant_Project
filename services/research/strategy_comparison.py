@@ -1640,6 +1640,7 @@ def run_strategy_comparison(
         "requested_config_fingerprint": requested_fingerprint,
         "settings": settings.as_dict(),
         "artifact_identities": status["artifact_identities"],
+        "market_execution_inputs": dict(status["market_execution_inputs"]),
         **(
             {"research_dataset_generation_identity": dict(status["research_dataset_generation_identity"])}
             if isinstance(status.get("research_dataset_generation_identity"), dict)

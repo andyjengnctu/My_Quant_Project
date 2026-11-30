@@ -297,6 +297,18 @@ project/
 
 ### 正式驗證與狀態隔離
 
+盤前市場資格與當日結果由 `core/market_data_premarket_policy.py` 統一判定。
+歷史上市櫃／原規則 ETF 身分與停復牌原始公告，使用台灣時間 08:30 截止、
+原始來源 SHA／發布時間／修訂檢查證據；正式 receipt 位於
+`data/market_evidence/premarket_receipt.json`，不得把 Audit 分類或目前身分回填成歷史資格。
+`core/portfolio_market_context.py` 只傳遞市場日曆與證據；Daily／Breakout 新訊號、
+延續候選、Exact／Direct 共用資格、排序與預留 owner，先凍結全部掛單與資金再查當日結果。
+已確認無成交不重新分配當日預留，必要行情結果未知即 BLOCKED；不改 sanitizer 或補造行情。
+零成交合法 bar 與已證明停牌缺 bar 均保留完成資訊的持倉／shadow 管理，後者不產生價格觸價事件。
+Optimizer、交易路徑 Teacher、Oracle 與 Trading 使用同一資格／結果契約；掛單效期、Target
+視窗與模型 FIT 母體依原科學契約獨立管理。交易工件身分包含執行契約及 receipt digest，
+不將這項執行依賴注入無關的價格 Target FIT；舊交易結果缺此身分不得假 REUSE。
+
 Optimizer 的 execution settings 持有每次執行不可變的儲存路徑；main 在獨立 context 內傳遞至工作階段與發布 helper，同程序重跑、threads 或重用 worker 都不沿用前次路徑，也不暫時改寫 module globals。
 
 ML smoke 使用每次執行獨立的 models 與 Optimizer output 目錄，Study DB、參數發布及清理都限制在該工作區。測試固定自己的 Study fixture，不改現行 config；重現性由實際完成試驗的參數／objective 證據判定，有合格候選時另驗證 canonical base 與 manifest。零合格候選只在資料庫證據完整且沒有發布參數時成立。

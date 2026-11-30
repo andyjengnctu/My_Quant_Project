@@ -500,7 +500,7 @@ def append_completed_pair_score_reuse_contract_checks(
         )
         (run_dir / "strategy_comparison.json").write_text(
             json.dumps(
-                {
+                {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"},
                     "status": "COMPLETED",
                     "settings": selection_settings.as_dict(),
                     "artifact_identities": legacy_artifacts,
@@ -520,7 +520,7 @@ def append_completed_pair_score_reuse_contract_checks(
                 "score_projection_sha256": projection_map,
             },
         }
-        status = {
+        status = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"},
             "artifact_identities": current_artifacts,
             "comparison_period": selection_period,
             "resolved_arm_parameter_identities": {"C111": {"sha256": "param-sha"}},
@@ -561,7 +561,7 @@ def append_completed_pair_score_reuse_contract_checks(
             root=projection_root, settings=selection_settings,
             status=status, off_arm=off_arm, on_arm=on_arm,
         ) is not None
-        archived_status = {
+        archived_status = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"},
             "artifact_identities": {},
             "comparison_period": selection_period,
             "dl_sources": {str(on_arm.dl_id): {"ready": False}},
@@ -1037,7 +1037,7 @@ def append_completed_pair_baseline_integrity_contract_checks(
     from dataclasses import replace
     off_arm = replace(off_arm, replay_contract_version=1)
     period = {"start": "2021-01-01", "end": "2022-12-31"}
-    status = {
+    status = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"},
         "comparison_period": period,
         "resolved_arm_parameter_identities": {
             off_arm.arm_id: {"sha256": "synthetic-param-sha"}
@@ -1086,7 +1086,7 @@ def append_completed_pair_baseline_integrity_contract_checks(
                 json.dumps(pair_payload) if name.endswith(".json") else "baseline\n",
                 encoding="utf-8",
             )
-        run_payload = {
+        run_payload = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"},
             "status": "COMPLETED",
             "pairs": {pair_id: pair_payload},
         }
@@ -1686,7 +1686,7 @@ def append_model_robustness_pit_strategy_reuse_contract_checks(*, results, case_
 
         # AI: Verify execution-plan REUSE against the current dynamic arm set,
         # rather than a frozen historic AO/CG/CH arm count.
-        status = {
+        status = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"},
             "preparation_plan": SimpleNamespace(actions=()),
             "comparison_period": {"start": "2021-01-01", "end": "2026-03-02"},
             "artifact_identities": {},

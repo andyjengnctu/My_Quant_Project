@@ -35,6 +35,7 @@ from services.trading.position_market_context import (
 from services.trading.protection_planning import build_trading_protection_plan
 from services.trading.pending_entry_links import resolve_position_pending_entry
 from services.trading.pending_entry_state import load_trading_pending_entry_state, project_trading_pending_intent_entries
+from services.trading.premarket_context import require_trading_lifecycle_observations
 from services.trading.strategy_param_runtime import resolve_trading_position_management_binding
 
 TRADING_POSITION_ROLLFORWARD_SCHEMA_VERSION = 1
@@ -260,6 +261,15 @@ def run_trading_position_rollforward(project_root: str | Path, *, lifecycle_cont
                 )
             if frame.index.max() > pd.Timestamp(context.finalized_date):
                 raise RuntimeError("Market frame exceeds the pinned finalized boundary")
+            origin_date = str(record["broker"]["entry_date"])
+            if prefill_entry is not None:
+                from core.trading_lifecycle_plans import build_pending_prefill_plan
+                origin_date = min(origin_date, build_pending_prefill_plan(prefill_entry)["signal_date"])
+            require_trading_lifecycle_observations(
+                root, view=market_view, ticker=ticker, frame=frame,
+                start_date=origin_date, through_date=context.finalized_date,
+                context=getattr(context, "market_evidence", None),
+            )
             acquisition = build_confirmed_position_origin(
                 record, binding=binding, params=params,
                 account_events=effective_trading_account_events(account), frame=frame,

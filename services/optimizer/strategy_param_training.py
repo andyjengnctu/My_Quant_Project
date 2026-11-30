@@ -655,8 +655,10 @@ def _validate_binary_pit_optimizer_coverage(
 
 def build_min_roos_runtime_contract(*, root, args, baseline_contract, fold_overrides, model_artifact, arm_id, training_dl_enabled, binary_pit, dataset_inventory=None):
     """Resolve signed runtime inputs without publishing a source-content witness."""
+    from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
     reference_path = baseline_contract.get("path")
     payload = {
+        "market_execution_inputs": premarket_execution_identity(root),
         "schema_version": SCHEMA_VERSION,
         "mode": "binary_dl_filter_min_roos_param_adaptation",
         "arm_id": str(arm_id),
@@ -2009,7 +2011,9 @@ def build_selection_full_roos_runtime_contract(
     dataset_identity_override: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Resolve Full runtime inputs using only observed source data and settings."""
+    from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
     payload = {
+        "market_execution_inputs": premarket_execution_identity(root),
         "schema_version": SCHEMA_VERSION,
         "mode": "selection_full_roos_parameter_training",
         "arm_id": "P4_HISTORY",

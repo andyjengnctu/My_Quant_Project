@@ -6338,11 +6338,11 @@ def validate_market_data_rounds_1_16_repair4_downstream_generation_identity_cont
             max_positions=10, rotation="off",
             parameter_sources={"p": SimpleNamespace(canonical_evaluation_mode="rolling")},
         )
-        baseline_status = {
+        baseline_status = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"},
             "resolved_arm_parameter_identities": {"off": {"sha256": param_sha}},
             "comparison_period": period,
         }
-        baseline_run_payload = {
+        baseline_run_payload = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"},
             "status": "COMPLETED", "pairs": {baseline_pair.name: baseline_pair_payload},
         }
         (baseline_run / "strategy_comparison.json").write_text(
@@ -6409,14 +6409,14 @@ def validate_market_data_rounds_1_16_repair4_downstream_generation_identity_cont
         archived_run = archived_root / "outputs" / "strategy_compare" / "runs" / "legacy_run"
         archived_run.mkdir(parents=True)
         (archived_run / "strategy_comparison.json").write_text(
-            __import__("json").dumps({"status": "COMPLETED"}), encoding="utf-8"
+            __import__("json").dumps({"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"}, "status": "COMPLETED"}), encoding="utf-8"
         )
         archived_settings = SimpleNamespace(
             preparation=SimpleNamespace(reuse_completed_results=True),
             output_root="outputs/strategy_compare", reuse_output_roots=(),
             dl_sources={"dl": SimpleNamespace(score_source=SCORE_SOURCE_SELECTION_POINT_IN_TIME)},
         )
-        archived_status = {
+        archived_status = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"},
             "dl_sources": {"dl": {"ready": False}},
             "resolved_arm_parameter_identities": {"on": {"sha256": param_sha}},
             "comparison_period": period,
@@ -6442,7 +6442,7 @@ def validate_market_data_rounds_1_16_repair4_downstream_generation_identity_cont
         normal_pair_run = root / "normal_pair_generation_guard" / "outputs" / "strategy_compare" / "runs" / "legacy_run"
         normal_pair_run.mkdir(parents=True)
         (normal_pair_run / "strategy_comparison.json").write_text(
-            __import__("json").dumps({
+            __import__("json").dumps({"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"},
                 "status": "COMPLETED",
                 "settings": {"arms": {"off": off_arm_obj.as_dict(), "on": on_arm_obj.as_dict()}},
                 "pairs": {},
@@ -6472,7 +6472,7 @@ def validate_market_data_rounds_1_16_repair4_downstream_generation_identity_cont
         frozen_score_run = root / "frozen_score_generation_guard"
         frozen_score_run.mkdir(parents=True)
         (frozen_score_run / "strategy_comparison.json").write_text(
-            __import__("json").dumps({"status": "COMPLETED"}), encoding="utf-8"
+            __import__("json").dumps({"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"}, "status": "COMPLETED"}), encoding="utf-8"
         )
         continuous_source = SimpleNamespace(
             score_source=SCORE_SOURCE_CONTINUOUS_RANKER_OOS,

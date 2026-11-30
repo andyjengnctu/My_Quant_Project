@@ -29,6 +29,9 @@ from core.portfolio_param_runtime import (
     build_active_param_objects_from_payload,
 )
 from core.strategy_params import V16StrategyParams
+from core.market_data_premarket_policy import (
+    get_premarket_evidence_context, require_session_outcome, require_completed_prefix_gaps,
+)
 from filters.breakout_quality.trade_path_label import (
     TRADE_PATH_REASON_UNFILLED_SUPERSEDED,
     TRADE_PATH_REASON_UNFILLED_TERMINATED,
@@ -197,30 +200,54 @@ def collect_canonical_exchange_sessions(
     csv_inputs: Iterable[tuple[str, Path]], *, benchmark_ticker: str,
     horizon_sessions: int | None = HORIZON_SESSIONS,
 ) -> pd.DatetimeIndex:
-    """Union the same *sanitized* stock quote sessions used by portfolio replay.
+    """Read the shared verified calendar, bounded by the input batch DATA_END.
 
-    A benchmark ETF is not an exchange calendar: it can lack a valid day. This
-    extra prepass is confined to this new counterfactual training capability.
+    Quote dates define the existing source scope only; their union is never a
+    market-session grid. An explicit benchmark calendar is a caller-provided
+    source contract (also used by public synthetic fixtures), not its quote index.
     """
-    calendar: set[pd.Timestamp] = set()
+    from core.market_data_premarket_policy import MarketEvidenceBlocked
+    from services.market_data.research_execution_context import load_research_exchange_calendar
+
+    if horizon_sessions is not None and (
+            not isinstance(horizon_sessions, int) or isinstance(horizon_sessions, bool) or horizon_sessions <= 0):
+        raise ValueError("Counterfactual Min horizon must be positive exchange sessions")
     found_benchmark = False
+    declared_calendar = None
+    source_ends = []
     for ticker, path in csv_inputs:
         ticker = str(ticker)
         try:
             frame = load_dataset_frame(Path(path), ticker, min_rows=1)
+            if frame.empty:
+                raise ValueError("empty sanitized source")
         except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError):
             if ticker == benchmark_ticker:
                 raise ValueError("Counterfactual Trade40 benchmark sanitized source invalid")
             continue
         if ticker == benchmark_ticker:
             found_benchmark = True
-        calendar.update(pd.DatetimeIndex(frame.index).normalize().tolist())
-    if horizon_sessions is not None and (
-            not isinstance(horizon_sessions, int) or isinstance(horizon_sessions, bool) or horizon_sessions <= 0):
-        raise ValueError("Counterfactual Min horizon must be positive exchange sessions")
-    if not found_benchmark or len(calendar) <= 1:
+            declared_calendar = frame.attrs.get("exchange_calendar")
+        source_ends.append(pd.Timestamp(frame.index[-1]).normalize())
+    if not found_benchmark or not source_ends:
         raise ValueError("Counterfactual Min missing usable consolidated exchange calendar")
-    return pd.DatetimeIndex(sorted(calendar)).normalize()
+    if declared_calendar is None:
+        declared_calendar, _proof = load_research_exchange_calendar(Path(__file__).resolve().parents[2])
+    try:
+        calendar = pd.DatetimeIndex(declared_calendar)
+        if (calendar.empty or calendar.hasnans or calendar.has_duplicates
+                or not calendar.is_monotonic_increasing or calendar.tz is not None
+                or not calendar.equals(calendar.normalize())):
+            raise ValueError("invalid canonical session dates")
+        data_end = max(source_ends)
+        if data_end not in calendar:
+            raise ValueError("input DATA_END is outside verified calendar coverage")
+        calendar = calendar[calendar <= data_end]
+        if len(calendar) <= 1:
+            raise ValueError("insufficient calendar coverage")
+    except (ValueError, TypeError) as exc:
+        raise MarketEvidenceBlocked(f"BLOCKED: counterfactual teacher requires a verified calendar: {exc}") from exc
+    return calendar
 
 
 def compute_counterfactual_trade40_batch(
@@ -253,6 +280,9 @@ def compute_counterfactual_trade40_batch(
     # Reuse the same normalized Timestamp objects during overlapping paths.
     # Keep the index for vectorized alignment and signal-origin lookup.
     date_values = tuple(dates)
+    all_calendar_positions = calendar.get_indexer(dates)
+    if (all_calendar_positions < 0).any():
+        raise ValueError("Trade-path ticker dates absent from canonical exchange calendar")
     calendar_index = calendar.get_indexer(dates.take(positions))
     cutoff = (calendar[-1] if research_cutoff is None else
               pd.Timestamp(research_cutoff).normalize())
@@ -319,11 +349,19 @@ def compute_counterfactual_trade40_batch(
     if reset_date is not None and pd.isna(reset_date):
         raise ValueError("Min Oracle signal-state reset date invalid")
     previous_trade_day = None
-    for information_pos in range(max_info_pos + 1):
-        executable_pos = information_pos + 1
-        if executable_pos >= len(dates) or date_values[information_pos] >= cutoff:
+    evidence = get_premarket_evidence_context(frame)
+    # AI註: Shadow tracking follows market sessions even when this ticker has
+    # no row. Fresh setups and requested feature rows still require the exact
+    # preceding information bar; no signal is moved to the next ticker quote.
+    last_decision_calendar_pos = (min(int(all_calendar_positions[max_info_pos]) + 1, len(calendar) - 1)
+                                  if max_info_pos >= 0 else -1)
+    for next_market_pos in range(int(all_calendar_positions[0]) + 1, last_decision_calendar_pos + 1):
+        trade_day = calendar[next_market_pos]
+        if trade_day > cutoff:
             continue
-        trade_day = date_values[executable_pos]
+        information_pos = int(dates.get_indexer([calendar[next_market_pos - 1]])[0])
+        completed_pos = int(dates.searchsorted(trade_day, side="left")) - 1
+        executable_pos = int(dates.get_indexer([trade_day])[0])
         # A historical teacher is allowed before OOS for FIT labels, but its
         # pending signal must not leak into the official evaluation segment.
         # The Oracle starts with no pending state on its first P16 session.
@@ -341,7 +379,7 @@ def compute_counterfactual_trade40_batch(
             pending = None
             continue
         cache = active_signal_cache_for_date(trade_day)
-        if bool(cache[1][information_pos]):
+        if information_pos >= 0 and bool(cache[1][information_pos]):
             # The next executable date owns the signal formula and the order's
             # originating P16 settings. Do not recalculate a new hypothetical
             # Close+ATR order when only a continuation exists.
@@ -359,28 +397,41 @@ def compute_counterfactual_trade40_batch(
             )
         if pending is None or trade_day > last_research_session:
             continue
+        if information_pos < 0:
+            require_completed_prefix_gaps(
+                stock_id=ticker, frame=frame, information_date=date_values[completed_pos],
+                execution_date=trade_day, trading_dates=calendar, context=evidence,
+            )
+        # AI註: This pass owns shadow tracking, not an actual order. Market
+        # admission must not freeze it or filter the model's feature cohort.
+        outcome = require_session_outcome(
+            stock_id=ticker, session=trade_day, frame=frame, context=evidence,
+        )
+        unavailable = outcome.status == "NO_EXECUTION" and outcome.quote_position is None
         origin_params = pending["_params_obj"]
         origin_cache = signal_caches[pending['_params_signature']]
         sizing_capital = resolve_single_backtest_sizing_capital(
             origin_params, origin_params.initial_capital,
         )
         if should_clear_extended_signal(
-            pending, low_values[executable_pos], high_values[executable_pos],
-            t_open=open_values[executable_pos],
-            t_close=close_values[executable_pos],
-            t_volume=volume_values[executable_pos],
-            y_close=close_values[information_pos],
-            y_high=high_values[information_pos],
-            y_atr=origin_cache[0][information_pos],
-            y_ind_sell=origin_cache[2][information_pos],
+            pending, None if unavailable else low_values[executable_pos],
+            None if unavailable else high_values[executable_pos],
+            t_open=None if unavailable else open_values[executable_pos],
+            t_close=None if unavailable else close_values[executable_pos],
+            t_volume=None if unavailable else volume_values[executable_pos],
+            y_close=close_values[completed_pos],
+            y_high=high_values[completed_pos],
+            y_atr=origin_cache[0][completed_pos],
+            y_ind_sell=origin_cache[2][completed_pos],
             sizing_capital=sizing_capital, current_date=trade_day,
             params=origin_params, copy_shadow_position=False,
+            execution_unavailable_reason=outcome.reason if unavailable else None,
         ):
             pending = None
 
     truncated = 0
     cutoff_closeouts = 0
-    prepared_inputs = prepare_trade_path_inputs(frame)
+    prepared_inputs = prepare_trade_path_inputs(frame, calendar)
     for row, (position, calendar_pos) in enumerate(zip(positions, calendar_index)):
         if calendar_pos < 0 or date_values[position] >= last_research_session:
             reasons.append("no_future_executable_research_session")
@@ -402,7 +453,8 @@ def compute_counterfactual_trade40_batch(
         # An actual normal setup or a still-live continuation is required.
         # All other feature-eligible rows stay in the score cohort but have a
         # censored (NULL) economic outcome; they are NOT artificial new buys.
-        if active_period_for_date(date_values[position + 1]) is None:
+        next_session = calendar[calendar_pos + 1]
+        if active_period_for_date(next_session) is None:
             reasons.append("no_historical_effective_Min_param")
             continue
         state = decisions.get(int(position))
@@ -419,7 +471,7 @@ def compute_counterfactual_trade40_batch(
             reasons.append("diagnostic_signal_episode_only")
             continue
         params = state["_params_obj"]
-        active_period = active_period_for_date(date_values[position + 1])
+        active_period = active_period_for_date(next_session)
         if active_period is None:
             reasons.append("no_historical_effective_Min_param")
             continue

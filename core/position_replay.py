@@ -26,6 +26,7 @@ def replay_confirmed_position_management(
     initial_position: Mapping[str, Any], *, frame: pd.DataFrame, params,
     start_date: str | None = None,
     confirmed_quantity_events: Sequence[Mapping[str, Any]] = (),
+    session_evidence=None,
 ) -> dict[str, Any]:
     """Return management projections and decisions without changing any ledger.
 
@@ -42,6 +43,14 @@ def replay_confirmed_position_management(
     if frame.empty or not frame.index.is_monotonic_increasing or frame.index.has_duplicates:
         raise ValueError("Management replay requires an ordered unique completed-bar frame")
     labels = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in frame.index]
+    quote_indices = {date: idx for idx, date in enumerate(labels)}
+    evidence = session_evidence if session_evidence is not None else frame.attrs.get("session_path_evidence")
+    if evidence is not None:
+        from core.market_data_premarket_policy import require_session_path
+        require_session_path(stock_id=position.get("ticker"), frame=frame,
+                             start_date=start, through_date=start, evidence=evidence)
+    replay_dates = labels if evidence is None else [str(day)[:10] for day in evidence.trading_dates
+                                                   if start <= str(day)[:10] <= str(evidence.through_date)[:10]]
     if start not in labels:
         raise ValueError(f"Management replay is missing the acquisition bar: {start}")
     atr, _buy, sell, _limits = unpack_precomputed_signals(
@@ -89,25 +98,45 @@ def replay_confirmed_position_management(
             apply_confirmation(event)
         return decision.executable and (completed_tp or confirmed_qty >= decision.qty)
 
-    for idx, date in enumerate(labels):
+    for date in replay_dates:
         if date < start:
             continue
         if int(position.get("qty", 0) or 0) <= 0:
             break
-        bar = frame.iloc[idx]
+        idx = quote_indices.get(date)
+        unavailable = None
+        if evidence is not None:
+            from core.market_data_premarket_policy import MarketEvidenceBlocked, require_session_path, require_session_outcome
+            require_session_path(stock_id=position.get("ticker"), frame=frame,
+                                 start_date=date, through_date=date, evidence=evidence)
+            outcome = require_session_outcome(stock_id=position.get("ticker"), session=date,
+                                              frame=evidence.outcome_frame, context=evidence.context)
+            if outcome.status == "NO_EXECUTION" and any(int(event.get("qty_delta") or 0) for event in by_date.get(date, [])):
+                raise MarketEvidenceBlocked(f"{position.get('ticker')} {date}: CONFIRMED_FILL_AND_NO_EXECUTION_CONFLICT")
+            if idx is not None and outcome.status == "NO_EXECUTION":
+                canonical = require_session_outcome(stock_id=position.get("ticker"), session=date,
+                                                     frame=frame, context=evidence.context)
+                if canonical.quote_position is None:
+                    idx = None
+            if idx is None:
+                unavailable = outcome.reason
+        bar = None if idx is None else frame.iloc[idx]
         before_count = len(decisions)
         if date == entry_date:
             complete_position_entry_session(
                 position, t_high=bar["High"], t_low=bar["Low"], params=params,
             )
         else:
-            previous = frame.iloc[idx - 1]
+            previous_idx = (idx - 1) if idx is not None else max(i for i, label in enumerate(labels) if label < date)
+            previous = frame.iloc[previous_idx]
             step_position_management(
-                position, y_atr=atr[idx - 1], y_ind_sell=bool(sell[idx - 1]),
+                position, y_atr=atr[previous_idx], y_ind_sell=bool(sell[previous_idx]),
                 y_close=previous["Close"], y_high=previous["High"],
-                t_open=bar["Open"], t_high=bar["High"], t_low=bar["Low"],
-                t_close=bar["Close"], t_volume=bar["Volume"], params=params,
+                t_open=None if bar is None else bar["Open"], t_high=None if bar is None else bar["High"],
+                t_low=None if bar is None else bar["Low"], t_close=None if bar is None else bar["Close"],
+                t_volume=None if bar is None else bar["Volume"], params=params,
                 on_decision=observe, current_date=date,
+                execution_unavailable_reason=unavailable,
             )
         # Confirmation facts are independent of simulated execution eligibility.
         # Explicit TP-completion is provided by the canonical fill/OMS contract.
@@ -125,7 +154,7 @@ def replay_confirmed_position_management(
         # where a deferred exit is blocked. Only the session owner advances the
         # execution state; today's facts and tomorrow's view stay distinct.
         next_position = deepcopy(position)
-        if date != entry_date and int(position.get("qty") or 0) > 0:
+        if bar is not None and date != entry_date and int(position.get("qty") or 0) > 0:
             rollforward_position_management_from_completed_bar(
                 next_position, completed_high=bar["High"], completed_atr=atr[idx], params=params,
             )
@@ -138,7 +167,7 @@ def replay_confirmed_position_management(
                 "deferred": True, "trade_date": None, "block_reason": None,
                 "signal_date": date, "execution_after_date": date,
             }
-        if first_full_exit is None and bool(sell[idx]):
+        if bar is not None and first_full_exit is None and bool(sell[idx]):
             first_full_exit = {
                 "event": "IND_SELL", "qty": int(position["qty"]), "reference_price": None,
                 "trigger_price": None, "deferred": False, "trade_date": None,
@@ -147,6 +176,7 @@ def replay_confirmed_position_management(
         completed.append(date)
         rows.append({
             "date": date, "active_stop_milli": active_stop,
+            "quote_available": bar is not None, "execution_unavailable_reason": unavailable,
             "next_stop_milli": int(next_position["sl_milli"]),
             "confirmed_qty": int(position["qty"]),
             "pending_exit_action": position.get("pending_exit_action"),
@@ -155,7 +185,11 @@ def replay_confirmed_position_management(
             "execution_position_state": deepcopy(position),
             "full_exit_obligation": deepcopy(first_full_exit),
         })
-    unapplied = sorted(d for d in by_date if d <= labels[-1] and d not in completed)
+    through_date = str(evidence.through_date)[:10] if evidence is not None else labels[-1]
+    if evidence is not None and int(position.get("qty", 0) or 0) > 0 and (not completed or completed[-1] != through_date):
+        from core.market_data_premarket_policy import MarketEvidenceBlocked
+        raise MarketEvidenceBlocked(f"{position.get('ticker')}: REQUIRED_SESSION_PATH_BOUNDS_UNVERIFIED")
+    unapplied = sorted(d for d in by_date if d <= through_date and d not in completed)
     if unapplied:
         raise ValueError(f"Confirmed events have no completed market bar: {unapplied}")
     return {

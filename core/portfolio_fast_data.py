@@ -101,6 +101,7 @@ def pack_static_market_data(df):
             dt: i for i, dt in enumerate(dates if isinstance(df.index, DatetimeIndex) else df.index)
         },
         'security_profile': df.attrs.get('security_profile'),
+        'premarket_evidence': df.attrs.get('premarket_evidence'),
     }
     for field in FAST_STATIC_FLOAT_FIELDS:
         packed[field] = df[field].to_numpy(dtype=np.float64, copy=True)
@@ -135,27 +136,35 @@ def pack_prepared_stock_data(df):
     return packed
 
 
-def build_normal_setup_index(all_dfs_fast):
+def build_normal_setup_index(all_dfs_fast, trading_dates=None):
     # Candidate replay requires deterministic ticker order.  Sort the ticker
     # universe once, then append into day buckets in that order.  This preserves
     # the exact observable ordering while avoiding thousands of tiny per-day sorts.
     setup_index = defaultdict(list)
+    # AI註: a setup belongs to the next exchange session, including a session
+    # absent from this ticker. Never defer it to the ticker's next quote.
+    if trading_dates is None:
+        from core.portfolio_market_context import current_market_context
+        trading_dates = current_market_context()[0]
+    calendar = tuple(trading_dates)
+    next_session = dict(zip(calendar, calendar[1:]))
     for ticker in sorted(all_dfs_fast):
         fast_df = all_dfs_fast[ticker]
         dates = get_fast_dates(fast_df)
-        if len(dates) < 2:
+        if not dates:
             continue
 
         if is_packed_market_data(fast_df):
-            setup_positions = np.flatnonzero(fast_df['is_setup'][:-1])
+            setup_positions = np.flatnonzero(fast_df['is_setup'])
             for y_pos in setup_positions:
-                today = dates[y_pos + 1]
-                setup_index[today].append((ticker, y_pos, y_pos + 1))
+                today = next_session.get(dates[y_pos])
+                if today is not None:
+                    setup_index[today].append((ticker, y_pos, y_pos + 1))
         else:
-            for i in range(1, len(dates)):
-                y_date = dates[i - 1]
-                if fast_df[y_date]['is_setup']:
-                    setup_index[dates[i]].append((ticker, i - 1, i))
+            for y_pos, y_date in enumerate(dates):
+                today = next_session.get(y_date)
+                if today is not None and fast_df[y_date]['is_setup']:
+                    setup_index[today].append((ticker, y_pos, y_pos + 1))
     return dict(setup_index)
 
 

@@ -18,6 +18,7 @@ from core.params_io import build_params_from_mapping, load_params_from_json, par
 from core.portfolio_param_runtime import load_portfolio_param_source_from_json
 from core.active_param_ensemble import get_active_param_ensemble_policy, load_json_file
 from core.portfolio_engine import run_portfolio_timeline
+from core.market_data_premarket_policy import MarketEvidenceBlocked
 from core.portfolio_run_result import (
     PortfolioReplayResult,
     as_portfolio_replay_result,
@@ -469,6 +470,7 @@ def _compute_reference_console_cache(session):
                 profile_stats=pf_profile,
                 verbose=False,
                 pit_stats_index=prep_result.get("all_pit_stats_index"),
+                trading_calendar=sorted(prep_result["master_dates"]),
             )
         )
         cache = {
@@ -535,6 +537,10 @@ def _compute_reference_console_cache(session):
                 pit_stats_index=prep_result.get("all_pit_stats_index"),
             )
         return cache
+    except MarketEvidenceBlocked:
+        # AI註: Missing necessary market truth is not an absent console
+        # reference; preserve the shared BLOCKED boundary for the caller.
+        raise
     except Exception as exc:
         setattr(session, "_optimizer_console_reference_cache_error", repr(exc))
         return None

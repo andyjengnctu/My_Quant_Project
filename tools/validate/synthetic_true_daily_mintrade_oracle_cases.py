@@ -190,17 +190,16 @@ class TrueDailyUniversalOracleCases(HistoricalMinReceiptFixture):
         self.assertTrue(np.isnan(observed.target_raw_pnl).all())
         self.assertTrue(np.isnat(observed.maturity_dates).all())
 
-    def test_unavailable_next_market_session_stays_null(self):
+    def test_unknown_next_market_session_blocks_instead_of_becoming_null(self):
+        from core.market_data_premarket_policy import MarketEvidenceBlocked
         calendar, frames, _, schedule = source_fixture()
         frame = frames["2317"].drop(pd.Timestamp("2021-01-05"))
         positions = frame.index.get_indexer(pd.DatetimeIndex(["2021-01-04"]))
-        outcome = compute_true_daily_mintrade_batch(
-            frame, positions, ticker="2317", schedule=schedule,
-            exchange_calendar=calendar, research_cutoff="2021-05-15",
-        )
-        self.assertEqual(outcome.reasons, ("next_exchange_session_quote_unavailable",))
-        self.assertFalse(bool(outcome.valid_mask[0]))
-        self.assertTrue(np.isnan(outcome.target_raw_pnl[0]))
+        with self.assertRaises(MarketEvidenceBlocked):
+            compute_true_daily_mintrade_batch(
+                frame, positions, ticker="2317", schedule=schedule,
+                exchange_calendar=calendar, research_cutoff="2021-05-15",
+            )
 
     def test_missing_effective_p16_not_replaced_with_future_param(self):
         from dataclasses import replace

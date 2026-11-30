@@ -13,6 +13,14 @@ from core.data_utils import get_required_min_rows, sanitize_ohlcv_dataframe
 from core.portfolio_fast_data import build_normal_setup_index, build_trade_stats_index, get_pit_stats_from_index, pack_prepared_stock_data
 
 from .checks import add_check, make_synthetic_validation_params, run_scanner_reference_check
+from .synthetic_premarket_evidence_cases import make_synthetic_premarket_evidence
+
+
+def _bind_history_market_fixture(frame, *, ticker, calendar):
+    """Declare this fixture's complete market clock and original membership."""
+    frame.attrs.update(ticker=str(ticker), exchange_calendar=tuple(pd.to_datetime(calendar)),
+                       premarket_evidence=make_synthetic_premarket_evidence([str(ticker)]))
+    return frame
 
 
 def validate_synthetic_history_ev_threshold_case(base_params):
@@ -196,6 +204,7 @@ def validate_synthetic_single_backtest_not_gated_by_own_history_case(base_params
         np.array([False, True, False], dtype=bool),
         np.array([100.0, np.nan, np.nan], dtype=np.float64),
     )
+    _bind_history_market_fixture(df, ticker="2330", calendar=["2024-01-01", "2024-01-02", "2024-01-03"])
 
     stats = run_v16_backtest(df, params, precomputed_signals=precomputed_signals)
 
@@ -249,6 +258,9 @@ def validate_synthetic_single_backtest_uses_compounding_capital_case(base_params
         np.array([False, True, False, True, False, False], dtype=bool),
         np.array([100.0, np.nan, 100.0, np.nan, np.nan, 100.0], dtype=np.float64),
     )
+    _bind_history_market_fixture(df, ticker="2330", calendar=[
+        "2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05", "2024-01-06",
+    ])
 
     # This case isolates compounding mechanics.  Production Research still uses
     # the canonical broker-cash fee; the synthetic explicitly removes that fee
@@ -298,11 +310,12 @@ def validate_synthetic_portfolio_history_filter_only_case(base_params):
         write_synthetic_csv_bundle(temp_dir, case["frames"])
         file_path = os.path.join(temp_dir, f"{ticker}.csv")
         raw_df = pd.read_csv(file_path)
+        _bind_history_market_fixture(raw_df, ticker=ticker, calendar=case["frames"][ticker]["Date"])
         min_rows_needed = get_required_min_rows(params)
         df, _sanitize_stats = sanitize_ohlcv_dataframe(raw_df, ticker, min_rows=min_rows_needed)
 
         single_stats = run_v16_backtest(df.copy(), params)
-        scanner_ref_stats = run_scanner_reference_check(ticker, file_path, params)
+        scanner_ref_stats = run_scanner_reference_check(ticker, file_path, params, raw_df=raw_df)
         scanner_result, _scanner_module_path = run_scanner_tool_check(
             ticker,
             file_path,
@@ -440,6 +453,9 @@ def validate_synthetic_lookahead_prev_day_only_case(base_params):
 
 
 def validate_synthetic_setup_index_prev_day_only_case(base_params):
+    from core.portfolio_fast_access import get_fast_entry_session_values
+    from .checks import raises_expected
+
     _params = make_synthetic_validation_params(base_params, tp_percent=0.0)
 
     case_id = "SYNTH_SETUP_INDEX_PREV_DAY_ONLY"
@@ -460,7 +476,7 @@ def validate_synthetic_setup_index_prev_day_only_case(base_params):
         },
         index=index,
     )
-    packed_index = build_normal_setup_index({"2330": pack_prepared_stock_data(packed_df)})
+    packed_index = build_normal_setup_index({"2330": pack_prepared_stock_data(packed_df)}, trading_dates=index)
 
     dict_index = build_normal_setup_index({
         "2330": {
@@ -468,7 +484,7 @@ def validate_synthetic_setup_index_prev_day_only_case(base_params):
             index[1]: {"is_setup": True},
             index[2]: {"is_setup": False},
         }
-    })
+    }, trading_dates=index)
 
     day_two_entries = packed_index.get(index[1], [])
     day_three_entries = packed_index.get(index[2], [])
@@ -477,5 +493,38 @@ def validate_synthetic_setup_index_prev_day_only_case(base_params):
     check("next_day_schedule_contains_previous_day_setup_only", [("2330", 1, 2)], day_three_entries)
     check("packed_and_dict_paths_match", dict_index, packed_index)
 
+    dates = ('2024-01-02', '2024-01-03', '2024-01-05', '2024-01-08')
+    fields = ('Open', 'High', 'Low', 'Close', 'Volume')
+    values = ((10, 12, 9, 11, 100), (20, 22, 19, 21, 200),
+              (30, 32, 29, 31, 300), (40, 42, 39, 41, 400))
+    by_date = {date: dict(zip(fields, row)) for date, row in zip(dates, values)}
+    packed = {'_packed_market_data': True, 'dates': dates,
+              **{field: np.asarray([row[i] for row in values], dtype=float)
+                 for i, field in enumerate(fields)}}
+    invalid_positions = (
+        ('missing_current', -1, 0), ('first_row_without_prior', 0, None),
+        ('negative_prior', 1, -1), ('future_prior', 1, 2),
+        ('same_row_prior', 1, 1), ('current_overflow', len(dates), 0),
+        ('prior_overflow', 1, len(dates)),
+    )
+    for representation, market in (('dict', by_date), ('packed', packed)):
+        for label, today_pos, prior_pos in invalid_positions:
+            check(f'{representation}_{label}_fails', True, raises_expected(
+                IndexError,
+                lambda t=today_pos, y=prior_pos: get_fast_entry_session_values(market, t, y),
+            ))
+        check(f'{representation}_adjacent_values', (20, 22, 19, 21, 200, 11),
+              get_fast_entry_session_values(market, 1))
+        check(f'{representation}_explicit_earlier_values', (40, 42, 39, 41, 400, 21),
+              get_fast_entry_session_values(market, np.int64(3), np.int64(1)))
+
+    from .synthetic_premarket_evidence_cases import validate_synthetic_premarket_evidence_case
+    evidence_checks, _evidence_summary = validate_synthetic_premarket_evidence_case(base_params)
+    results.extend(evidence_checks)
+    summary["premarket_evidence_check_count"] = len(evidence_checks)
+    from .synthetic_portfolio_premarket_cases import validate_portfolio_premarket_separation_case
+    separation_checks, _separation_summary = validate_portfolio_premarket_separation_case(base_params)
+    results.extend(separation_checks)
+    summary["premarket_separation_check_count"] = len(separation_checks)
     summary["scheduled_dates"] = [dt.strftime("%Y-%m-%d") for dt in packed_index.keys()]
     return results, summary

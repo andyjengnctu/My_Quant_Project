@@ -560,7 +560,14 @@ def source_calculation_contract(*, recipe: str, profile_id: str,
     revisions = DAILY_CALCULATION_REVISIONS if recipe in DAILY_CALCULATION_REVISIONS else PRICE_CALCULATION_REVISIONS
     if recipe not in revisions:
         raise ValueError(f"Oracle unregistered source calculation capability: {recipe}")
+    execution_evidence = {}
+    if recipe in DAILY_CALCULATION_REVISIONS:
+        from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
+        execution_evidence = {
+            "market_execution_inputs": premarket_execution_identity(Path(__file__).resolve().parents[2]),
+        }
     return {
+        **execution_evidence,
         "recipe": recipe, "calculation_revision": revisions[recipe],
         "implementation_sha256": source_implementation_sha256(recipe, profile_id),
         "horizon_sessions": horizon if recipe in DAILY_CALCULATION_REVISIONS else
@@ -629,7 +636,9 @@ def execution_context(*, dataset: str, price_sha256: str, param_sha256: str,
     # and the derived effective context (see _arm_replay_policy). A read-only
     # context witness alone is insufficient to authorize native receipt reuse.
     policy = attest_daily_candidate_execution(oracle_replay_policy(replay_policy), ranking_policy=ranking_policy)
+    from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
     payload = {
+        "market_execution_inputs": premarket_execution_identity(Path(__file__).resolve().parents[2]),
         "schema": _SCHEMA, "purpose": "hindsight_oracle_completed_replay",
         "replay_calculation_revision": REPLAY_CALCULATION_REVISION,
         "replay_implementation_sha256": replay_implementation_sha256(

@@ -118,6 +118,7 @@ class DailyTradePathTeacher:
         silently turn a stale historical teacher into a current FIT source.
         """
         policy = self._canonical_schedule_build_contract(
+            project_root=root,
             family=self.spec["param_family"]
         )
         schedule = build_min_roos_schedule_contract(
@@ -412,6 +413,7 @@ class DailyTradePathTeacher:
             if state["action"] == "REUSE":
                 return path
         policy = self._canonical_schedule_build_contract(
+            project_root=root,
             family=self.spec["param_family"]
         )
         result = self.prepare_selection_historical_p2_params(

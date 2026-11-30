@@ -15,6 +15,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
+from .trading_premarket_fixtures import (project_synthetic_trading_chart_payload, build_synthetic_trading_lifecycle_timeline, build_synthetic_trading_prefill_timeline)
 from .checks import bind_synthetic_case
 from core.entry_plans import (
     accept_entry_quantity_decision, build_position_from_frozen_entry_plan,
@@ -71,13 +72,15 @@ def _frame(end="2026-09-18", periods=340):
 def _market_io(frames, state, reads=None):
     """Inject a pinned storage view, never a strategy result or persisted state."""
     reads = [] if reads is None else reads
-    view = object()
+    from .trading_premarket_fixtures import SyntheticTradingEvidenceView, publish_trading_premarket_fixture
+    view = SyntheticTradingEvidenceView(frames)
     def load(_view=None, *, ticker, through_date=None, allowed_date=None, **kwargs):
         assert _view is view or kwargs.get("view") is view
         date = through_date or allowed_date
         reads.append((ticker, date))
         return frames[ticker].loc[:date].copy()
     def source(_root, *args, **kwargs):
+        publish_trading_premarket_fixture(_root, tickers=frames, effective_from=min(view.sessions))
         return deepcopy(state)
     def load_many(*, view: object, params_by_ticker, allowed_date, **kwargs):
         result = {}
@@ -201,7 +204,7 @@ def validate_trading_lifecycle_persistent_simulation_case(base_params):
             inspection={"ticker":"2330","current_position":record,"position_binding":resolve_trading_position_management_binding(record),"account_events":effective_trading_account_events(after2),"account_audit_events":after2["events"],"entry_orders":[],"pending_entries":[],"finalized_date":"2026-09-17"}
             frame=frames["2330"].loc[:"2026-09-17"]
             chart={"date_labels":[d.strftime("%Y-%m-%d") for d in frame.index],**{c.lower():frame[c].to_numpy() for c in frame.columns}}
-            timeline=build_trading_single_stock_lifecycle_timeline(inspection,chart,params=p)
+            timeline=build_synthetic_trading_lifecycle_timeline(inspection,chart,params=p)
             latest=timeline[max(timeline)]
             check("chart_and_position_share_management_stop",record["strategy_management"]["position_state"]["sl"],latest["stop_price"])
             check("chart_exposes_same_full_exit_obligation","STOP EXIT",latest["sell_signal"])
@@ -259,7 +262,7 @@ def _check_accepted_pending_reservation_capability(base_params, check, check_tru
         eid = first["pending_entry_id"]
         def project():
             inspection = build_trading_single_stock_inspection(root, "2002", market_frame=frame, consumer_state=market)
-            return project_trading_single_stock_chart_payload(chart, inspection, params=p)
+            return project_synthetic_trading_chart_payload(chart, inspection, params=p)
         before = project()
         result = run_trading_lifecycle_sync(root)
         check("accepted_sync_survives_new_strategy_ceiling_drop", SYNC_STATUS_LATEST, result["status"])
@@ -288,7 +291,7 @@ def _check_accepted_pending_reservation_capability(base_params, check, check_tru
         check("sizing_fix_does_not_replace_research", before["summary_box"], after["summary_box"])
         precise_inspection = build_trading_single_stock_inspection(root, "2002", market_frame=frame, consumer_state=market)
         rounded_chart = {**chart, **{key: chart[key].astype(np.float32) for key in ("open", "high", "low", "close", "volume")}}
-        rounded_projection = project_trading_single_stock_chart_payload(rounded_chart, precise_inspection, params=p)
+        rounded_projection = project_synthetic_trading_chart_payload(rounded_chart, precise_inspection, params=p)
         for key in ("shadow_stop_line", "shadow_tp_line", "shadow_limit_line", "shadow_entry_line"):
             check("display_precision_cannot_change_prefill_management_" + key,
                   json_native_value(after[key]), json_native_value(rounded_projection[key]))
@@ -297,7 +300,7 @@ def _check_accepted_pending_reservation_capability(base_params, check, check_tru
         start = idx - 1
         cropped_chart = {**rounded_chart, "date_labels": chart["date_labels"][start:],
                          **{key: rounded_chart[key][start:] for key in ("open", "high", "low", "close", "volume")}}
-        cropped = project_trading_single_stock_chart_payload(cropped_chart, precise_inspection, params=p)
+        cropped = project_synthetic_trading_chart_payload(cropped_chart, precise_inspection, params=p)
         check("cropped_display_uses_full_origin_and_date_mapping", after["trading_lifecycle_by_index"][idx],
               cropped["trading_lifecycle_by_index"][idx - start])
         future_frame = frame.copy()
@@ -487,7 +490,7 @@ def _check_dated_prefill_origin_capability(base_params, check, check_true):
         check("idempotent_sync_has_no_state_write",state,load_trading_pending_entry_state(root,required=True))
         def projection():
             ins=build_trading_single_stock_inspection(root,"2002",market_frame=frame,consumer_state={"market_date":"2026-09-18"})
-            return project_trading_single_stock_chart_payload(chart,ins,params=replace(p,atr_len=2))
+            return project_synthetic_trading_chart_payload(chart,ins,params=replace(p,atr_len=2))
         projected=projection();idx=int(frame.index.get_loc("2026-09-15"))
         row=projected["trading_lifecycle_by_index"][idx]
         check("chart_uses_same_shadow_as_sync",json_native_value({k:v for k,v in timeline[idx].items() if k not in {"source","pending_entry_id"}}),json_native_value({k:row.get(k) for k in timeline[idx] if k not in {"source","pending_entry_id"}}))
@@ -497,7 +500,8 @@ def _check_dated_prefill_origin_capability(base_params, check, check_true):
         # silently reduces the accepted quantity to make the UI green.
         for reason,high,low in (("STOP",19.7,17.9),("TP_HALF",25.,19.3)):
             bad=frame.copy();bad.loc["2026-09-18",["High","Low"]]=[high,low]
-            ctx=TradingLifecycleContext("2026-09-18","changed-"+reason,{},object())
+            from .trading_premarket_fixtures import SyntheticTradingEvidenceView
+            ctx=TradingLifecycleContext("2026-09-18","changed-"+reason,{},SyntheticTradingEvidenceView({"2002":bad}))
             with patch.object(sync,"load_trading_v2_sanitized_ohlcv_frame",return_value=bad):
                 try: sync._sync_one_pending(root,entry=current,active_entries=[current],account=account,latest_finalized_date="2026-09-18",lifecycle_context=ctx)
                 except RuntimeError as exc: rejected="shadow exit" in str(exc)
@@ -587,7 +591,7 @@ def _check_dated_prefill_origin_capability(base_params, check, check_true):
         check("new_order_choice_starts_on_its_decision_day",[19.7,12000],[later["limit_price"],later["planned_qty"]])
         check("price_edit_does_not_reset_shadow",earlier["shadow_position_state"]["entry_fill_price_milli"],later["shadow_position_state"]["entry_fill_price_milli"])
         ins=build_trading_single_stock_inspection(root,"2002",market_frame=frame,consumer_state={"market_date":"2026-09-18"})
-        projected=project_trading_single_stock_chart_payload(chart,ins,params=p)
+        projected=project_synthetic_trading_chart_payload(chart,ins,params=p)
         for date in ("2026-09-15","2026-09-18"):
             i=int(frame.index.get_loc(date))
             check("chart_and_sync_share_accepted_history_"+date,[replay[i][k] for k in ("state","limit_price","planned_qty","stop_price")],[projected["trading_lifecycle_by_index"][i][k] for k in ("state","limit_price","planned_qty","stop_price")])
@@ -653,7 +657,7 @@ def _check_confirmed_origin_upgrade_capability(base_params, check, check_true):
             stored_account = deepcopy(account)
             stored_pending = load_trading_pending_entry_state(root)
             inspection = build_trading_single_stock_inspection(root, "2330", market_frame=frame, consumer_state=market)
-            payload = project_trading_single_stock_chart_payload(chart, inspection, params=replace(p, atr_times_init=9.))
+            payload = project_synthetic_trading_chart_payload(chart, inspection, params=replace(p, atr_times_init=9.))
             rows = payload["trading_lifecycle_by_index"]
             pre, post = rows[frame.index.get_loc("2026-09-15")], rows[frame.index.get_loc(fill_date)]
             # Independent explicit golden values, not parity between two wrappers.
@@ -687,11 +691,11 @@ def _check_confirmed_origin_upgrade_capability(base_params, check, check_true):
             # Partial sell and full manual exit are facts, not strategy proxies.
             current = record_manual_trading_sell(root, ticker="2330", qty=400, price=100., trade_date="2026-09-17", expected_revision=current["revision"])
             partial = build_trading_single_stock_inspection(root, "2330", market_frame=frame, consumer_state=market)
-            pr = project_trading_single_stock_chart_payload(chart, partial, params=p)["trading_lifecycle_by_index"]
+            pr = project_synthetic_trading_chart_payload(chart, partial, params=p)["trading_lifecycle_by_index"]
             check(kind + "_partial_fill_retains_management", [600, 104.], [pr[frame.index.get_loc("2026-09-17")]["position_qty"], pr[frame.index.get_loc("2026-09-17")]["tp_price"]])
             current = record_manual_trading_sell(root, ticker="2330", qty=600, price=100., trade_date=registration, expected_revision=current["revision"])
             closed = build_trading_single_stock_inspection(root, "2330", market_frame=frame, consumer_state=market)
-            cr = project_trading_single_stock_chart_payload(chart, closed, params=p)["trading_lifecycle_by_index"]
+            cr = project_synthetic_trading_chart_payload(chart, closed, params=p)["trading_lifecycle_by_index"]
             check(kind + "_closed_history_still_has_same_handoff", [104., 104., 0], [cr[frame.index.get_loc("2026-09-15")]["tp_price"], cr[frame.index.get_loc(fill_date)]["tp_price"], cr[len(frame)-1]["position_qty"]])
             # Source conflict is not a reason to fall back to the stale snapshot.
             record = stored_account["positions"]["2330"]
@@ -736,9 +740,9 @@ def validate_lifecycle_prefill_provenance_contract_case(base_params):
     from services.trading.single_stock_inspection import _build_trading_prefill_lifecycle_timeline
     inspection={"ticker":"2330","candidate":candidate,"account_events":[],"entry_orders":[],"pending_entries":[]}
     chart={"date_labels":[d.strftime("%Y-%m-%d") for d in frame.index],**{c.lower():frame[c].to_numpy() for c in frame.columns},"atr":[999.]*len(frame),"sell_signals":[True]*len(frame)}
-    first=_build_trading_prefill_lifecycle_timeline(inspection,chart,params=p)
+    first=build_synthetic_trading_prefill_timeline(inspection,chart,params=p)
     chart["atr"]=[.001]*len(frame);chart["sell_signals"]=[False]*len(frame)
-    second=_build_trading_prefill_lifecycle_timeline(inspection,chart,params=replace(p,atr_times_init=4.))
+    second=build_synthetic_trading_prefill_timeline(inspection,chart,params=replace(p,atr_times_init=4.))
     check("chart_binds_indicators_and_params_to_frozen_candidate",canonical_json_sha256(json_native_value(first)),canonical_json_sha256(json_native_value(second)))
     _check_trading_chart_signal_shadow_annotation(check)
     _check_dated_prefill_origin_capability(base_params, check, check_true)
@@ -1166,7 +1170,7 @@ def _check_trading_chart_signal_shadow_annotation(check):
             },
         }
     inspection = {"ticker": "2330", "account_events": [], "pending_entries": [], "entry_orders": []}
-    projected = project_trading_single_stock_chart_payload(chart(), inspection)
+    projected = project_synthetic_trading_chart_payload(chart(), inspection)
     markers = [item for item in projected["signal_annotations"] if item.get("signal_type") == "buy"]
     check("canonical_signal_restores_buy_marker_missing_from_research", ["2026-09-10"],
           [item.get("date") for item in markers])
@@ -1176,7 +1180,7 @@ def _check_trading_chart_signal_shadow_annotation(check):
     check("shadow_bar_still_shows_real_canonical_stop", 90., projected["shadow_stop_line"][1])
     original = {"date": "2026-09-10", "x": 0, "anchor_price": 99.,
                 "signal_type": "buy", "title": "買訊", "meta": {}}
-    already = project_trading_single_stock_chart_payload(chart([original]), inspection)
+    already = project_synthetic_trading_chart_payload(chart([original]), inspection)
     check("existing_research_buy_marker_is_not_duplicated", 1,
           len([item for item in already["signal_annotations"] if item.get("signal_type") == "buy"]))
     check("source_research_chart_payload_remains_unmodified", {},
@@ -1256,6 +1260,8 @@ def validate_trading_discretion_pending_fill_correction_case(base_params):
         first = _candidate(p, ticker="2330"); second = _candidate(p, ticker="2317")
         first["rank"] = 1; second["rank"] = 9
         frames = {"2330": _frame(), "2317": _frame()}
+        from .trading_premarket_fixtures import publish_trading_premarket_fixture
+        publish_trading_premarket_fixture(root, tickers=frames, effective_from=frames["2330"].index.min().strftime("%Y-%m-%d"))
         state = {"market_date": "2026-09-18", "state_fingerprint": "discretion-1"}
         runtime = {"params": p, "latest_data_date": state["market_date"]}
         def resolve(_root, *, ticker, candidate_reference):

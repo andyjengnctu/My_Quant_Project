@@ -427,7 +427,7 @@ def validate_strategy_compare_config_driven_app_contract_case(_base_params):
         historical_baselines = replace(
             phase2_oos, arms={key: phase2_oos.arms[key] for key in ("C98", "C97", "C96")}, contrasts={},
         )
-        old_payload = {"status": "COMPLETED", "settings": historical_baselines.as_dict(), "pairs": {}, "pair_execution": {}}
+        old_payload = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"}, "status": "COMPLETED", "settings": historical_baselines.as_dict(), "pairs": {}, "pair_execution": {}}
         comparison_period = {"start": "2021-01-01", "end": "2026-03-02"}
         resolved_identities = {}
         expected_dirs = {}
@@ -485,7 +485,7 @@ def validate_strategy_compare_config_driven_app_contract_case(_base_params):
             json.dumps(old_payload), encoding="utf-8"
         )
 
-        reuse_status = {
+        reuse_status = {"market_execution_inputs": {"synthetic_execution_contract": "P1P2P3-v1"},
             "comparison_period": comparison_period,
             "resolved_arm_parameter_identities": resolved_identities,
         }

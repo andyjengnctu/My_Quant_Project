@@ -30,6 +30,17 @@ TRADE_LIFECYCLE_STATES = frozenset(
     {TRADE_LIFECYCLE_SIGNAL, TRADE_LIFECYCLE_PENDING, TRADE_LIFECYCLE_SHADOW, TRADE_LIFECYCLE_POSITION}
 )
 
+
+class PrefillLifecycleTimeline(dict):
+    """Quote-index projection plus management facts for sessions without a bar.
+
+    Missing-session facts have dates, never fabricated candle indices or prices.
+    Ordinary mapping callers keep the original quote-index contract.
+    """
+    def __init__(self, *args, completed_session_rows=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.completed_session_rows = dict(completed_session_rows or {})
+
 TRADE_TRANSACTION_LINE_KEYS = (
     "stop_line",
     "tp_line",
@@ -276,6 +287,8 @@ def _build_prefill_management_timeline(
     sell_signals: Sequence[Any] | None,
     plan: Mapping[str, Any],
     params: Any,
+    session_frame=None,
+    session_evidence=None,
 ) -> dict[int, dict[str, Any]]:
     """Build the canonical pre-fill lifecycle for one frozen strategy plan.
 
@@ -315,7 +328,7 @@ def _build_prefill_management_timeline(
 
     entry_type = str(plan.get("entry_type") or "normal")
     source = str(plan.get("source") or "prefill_plan")
-    timeline: dict[int, dict[str, Any]] = {}
+    timeline = PrefillLifecycleTimeline()
 
     # The signal/information bar owns no transaction line.  It still carries the
     # frozen plan values so the sidebar can show the same planned transaction
@@ -351,6 +364,8 @@ def _build_prefill_management_timeline(
             plan_as_of_date=plan.get("plan_as_of_date"),
             origin_resolution=plan.get("origin_resolution"),
         )
+    if signal_idx in timeline:
+        timeline.completed_session_rows[signal_date] = timeline[signal_idx]
 
     # Params are needed only to advance SHADOW.  Keep the SIGNAL row even when
     # frozen Params are unavailable so missing runtime evidence never erases the
@@ -377,7 +392,7 @@ def _build_prefill_management_timeline(
         ),
         None,
     )
-    if start_idx is None:
+    if start_idx is None and session_evidence is None:
         return timeline
 
     planned_qty = _optional_int(plan.get("planned_qty"))
@@ -409,8 +424,12 @@ def _build_prefill_management_timeline(
         raise ValueError("Dated Shadow replay requires its original information bar")
     shadow_position = clone_shadow_position(seeded_shadow) if resume_shadow else None
     previous_idx = signal_idx if resume_shadow else None
-    for idx in range(start_idx, total):
-        date_text = labels[idx]
+    quote_indices = {date: idx for idx, date in enumerate(labels)}
+    steps = [(labels[idx], idx) for idx in range(start_idx if start_idx is not None else total, total)]
+    if session_evidence is not None:
+        steps = [(str(day)[:10], quote_indices.get(str(day)[:10])) for day in session_evidence.trading_dates
+                 if signal_date < str(day)[:10] <= str(session_evidence.through_date)[:10]]
+    for date_text, idx in steps:
         if date_text is None:
             continue
         if end_before_date is not None and date_text >= end_before_date:
@@ -418,7 +437,26 @@ def _build_prefill_management_timeline(
         if end_date is not None and date_text > end_date:
             break
 
+        unavailable = None
+        if session_evidence is not None:
+            from core.market_data_premarket_policy import require_session_path, require_session_outcome
+            require_session_path(stock_id=plan.get("ticker"), frame=session_frame,
+                                 start_date=date_text, through_date=date_text, evidence=session_evidence)
+            outcome = require_session_outcome(stock_id=plan.get("ticker"), session=date_text,
+                                              frame=session_evidence.outcome_frame, context=session_evidence.context)
+            if idx is not None and outcome.status == "NO_EXECUTION":
+                canonical = require_session_outcome(stock_id=plan.get("ticker"), session=date_text,
+                                                     frame=session_frame, context=session_evidence.context)
+                if canonical.quote_position is None:
+                    idx = None
+            if idx is None:
+                unavailable = outcome.reason
+
         if shadow_position is None:
+            if idx is None:
+                # No OHLC means no counterfactual anchor. The accepted order
+                # still retains its own original expiry and reservation facts.
+                continue
             # Same counterfactual anchor primitive used by Research when a
             # normal signal becomes an extended/shadow trade after no real fill.
             shadow_position = build_counterfactual_shadow_position_from_plan(
@@ -449,34 +487,44 @@ def _build_prefill_management_timeline(
                 atrs[prev_idx],
                 y_ind_sell,
                 closes[prev_idx],
-                opens[idx],
-                highs[idx],
-                lows[idx],
-                closes[idx],
-                volumes[idx],
+                None if idx is None else opens[idx],
+                None if idx is None else highs[idx],
+                None if idx is None else lows[idx],
+                None if idx is None else closes[idx],
+                None if idx is None else volumes[idx],
                 params,
                 current_date=date_text,
                 y_high=highs[prev_idx],
                 settlement_basis=SETTLEMENT_BASIS_LEDGER_NET,
+                execution_unavailable_reason=unavailable,
             )
             # Research writes the day's pre-entry preview before clearing a
             # shadow that hits an exit barrier.  Preserve that visible geometry
             # on the terminal day, then stop the lifecycle.
             if updated is None or int(updated.get("qty", 0) or 0) <= 0:
-                timeline[idx] = _shadow_row_from_position(plan, pre_update, source=source)
+                row = _shadow_row_from_position(plan, pre_update, source=source)
                 # AI: Preserve chart geometry while exposing the terminal event
                 # to live lifecycle consumers. The pre-update position by itself
                 # cannot tell a synchronizer that this shadow has already exited.
-                timeline[idx]["prefill_terminated"] = True
-                timeline[idx]["prefill_terminated_date"] = date_text
+                row["prefill_terminated"] = True
+                row["prefill_terminated_date"] = date_text
+                timeline.completed_session_rows[date_text] = row
+                if idx is not None:
+                    timeline[idx] = row
                 break
             shadow_position = updated
 
-        timeline[idx] = _shadow_row_from_position(plan, shadow_position, source=source)
-        previous_idx = idx
-        if shadow_has_reached_exit_barrier(shadow_position, day_low=lows[idx], day_high=highs[idx]):
-            timeline[idx]["prefill_terminated"] = True
-            timeline[idx]["prefill_terminated_date"] = date_text
+        row = _shadow_row_from_position(plan, shadow_position, source=source)
+        if session_evidence is not None:
+            row["quote_available"] = idx is not None
+            row["execution_unavailable_reason"] = unavailable
+        timeline.completed_session_rows[date_text] = row
+        if idx is not None:
+            timeline[idx] = row
+            previous_idx = idx
+        if shadow_has_reached_exit_barrier(shadow_position, day_low=None if idx is None else lows[idx], day_high=None if idx is None else highs[idx]):
+            row["prefill_terminated"] = True
+            row["prefill_terminated_date"] = date_text
             break
 
     return timeline
@@ -495,7 +543,10 @@ def overlay_confirmed_order_intent(
     and date-only consumers. The order cannot create a fill, a Shadow anchor or
     Stop/Target evidence. Fill/cancel boundaries close both axes.
     """
-    result = {int(i): deepcopy(dict(row)) for i, row in timeline.items()}
+    result = PrefillLifecycleTimeline(
+        {int(i): deepcopy(dict(row)) for i, row in timeline.items()},
+        completed_session_rows=deepcopy(getattr(timeline, "completed_session_rows", {})),
+    )
     intent = plan.get("order_intent")
     if not isinstance(intent, Mapping):
         return result
@@ -557,7 +608,7 @@ def overlay_confirmed_order_intent(
         if terminal_date is not None and row.get("state") == TRADE_LIFECYCLE_PENDING:
             row["prefill_terminated"] = True
             row["prefill_terminated_date"] = terminal_date
-    return dict(sorted(result.items()))
+    return PrefillLifecycleTimeline(sorted(result.items()), completed_session_rows=result.completed_session_rows)
 
 
 def build_prefill_lifecycle_timeline(
@@ -565,6 +616,7 @@ def build_prefill_lifecycle_timeline(
     low_values: Sequence[Any], close_values: Sequence[Any], volume_values: Sequence[Any] | None,
     atr_values: Sequence[Any] | None, sell_signals: Sequence[Any] | None,
     plan: Mapping[str, Any], params: Any,
+    session_frame=None, session_evidence=None,
 ) -> dict[int, dict[str, Any]]:
     """Canonical pre-fill projection: strategy management plus confirmed intent."""
     if not isinstance(plan, Mapping):
@@ -573,6 +625,7 @@ def build_prefill_lifecycle_timeline(
         date_labels=date_labels, open_values=open_values, high_values=high_values, low_values=low_values,
         close_values=close_values, volume_values=volume_values, atr_values=atr_values,
         sell_signals=sell_signals, plan=plan, params=params,
+        session_frame=session_frame, session_evidence=session_evidence,
     )
     return overlay_confirmed_order_intent(management, date_labels=date_labels, plan=plan)
 
@@ -645,7 +698,34 @@ __all__ = [
 ]
 
 
-def build_prefill_lifecycle_from_frame(*, frame, plan, params, indicator_cache=None):
+def build_prefill_lifecycle_from_frame(*, frame, plan, params, indicator_cache=None, session_evidence=None):
+    """Return a management projection only after its required sessions are known."""
+    evidence = session_evidence if session_evidence is not None else frame.attrs.get("session_path_evidence")
+    if evidence is not None:
+        from core.market_data_premarket_policy import require_session_path
+        start = str((plan.get("origin_reconstruction") or {}).get("origin_date") or plan["signal_date"])[:10]
+        require_session_path(stock_id=plan.get("ticker"), frame=frame,
+                             start_date=start, through_date=start, evidence=evidence)
+    timeline = _build_prefill_lifecycle_from_frame(frame=frame, plan=plan, params=params,
+                                                  indicator_cache=indicator_cache, session_evidence=evidence)
+    if evidence is not None:
+        from core.market_data_premarket_policy import require_session_path
+        start = str((plan.get("origin_reconstruction") or {}).get("origin_date") or plan["signal_date"])[:10]
+        through = min(str(evidence.through_date), str(plan.get("end_date") or "9999-12-31"))
+        if plan.get("end_before_date"):
+            prior = [str(value)[:10] for value in evidence.trading_dates if str(value)[:10] < str(plan["end_before_date"])[:10]]
+            through = min(through, max(prior)) if prior else start
+        all_rows = list(timeline.values()) + list(getattr(timeline, "completed_session_rows", {}).values())
+        terminal = [str(row["prefill_terminated_date"])[:10] for row in all_rows if row.get("prefill_terminated_date")]
+        if terminal:
+            through = min(through, min(terminal))
+        if through >= start:
+            require_session_path(stock_id=plan.get("ticker"), frame=frame,
+                                 start_date=start, through_date=through, evidence=evidence)
+    return timeline
+
+
+def _build_prefill_lifecycle_from_frame(*, frame, plan, params, indicator_cache=None, session_evidence=None):
     """Bind every plan to indicators computed with that plan's frozen Params.
 
     AI: A renderer cannot attach current-parameter ATR/sell arrays to an older
@@ -670,7 +750,7 @@ def build_prefill_lifecycle_from_frame(*, frame, plan, params, indicator_cache=N
         from core.position_management import POSITION_MANAGEMENT_FIELDS
         from core.serialization_utils import json_native_value
         rebuilt = build_prefill_lifecycle_from_frame(
-            frame=frame, plan=plan, params=params, indicator_cache=indicator_cache,
+            frame=frame, plan=plan, params=params, indicator_cache=indicator_cache, session_evidence=session_evidence,
         )
         checkpoint_date = str(checkpoint["signal_date"])
         labels = [pd.Timestamp(value).strftime("%Y-%m-%d") for value in frame.index]
@@ -693,15 +773,22 @@ def build_prefill_lifecycle_from_frame(*, frame, plan, params, indicator_cache=N
                 if idx >= checkpoint_idx:
                     row["management_checkpoint_resolution"] = "recomputed_incompatible_derived_checkpoint"
             return rebuilt
-        earlier = {idx: row for idx, row in rebuilt.items() if idx < checkpoint_idx}
-        later = build_prefill_lifecycle_from_frame(frame=frame, plan=checkpoint, params=params, indicator_cache=indicator_cache)
+        earlier = PrefillLifecycleTimeline(
+            {idx: row for idx, row in rebuilt.items() if idx < checkpoint_idx},
+            completed_session_rows={date: row for date, row in getattr(rebuilt, "completed_session_rows", {}).items()
+                                    if date < checkpoint_date},
+        )
+        later = build_prefill_lifecycle_from_frame(frame=frame, plan=checkpoint, params=params,
+                                                  indicator_cache=indicator_cache, session_evidence=session_evidence)
         earlier.update(later)
+        earlier.completed_session_rows.update(getattr(later, "completed_session_rows", {}))
         return overlay_confirmed_order_intent(earlier, date_labels=list(frame.index), plan=plan)
     if params is None:
         return build_prefill_lifecycle_timeline(
             date_labels=list(frame.index), open_values=frame["Open"], high_values=frame["High"],
             low_values=frame["Low"], close_values=frame["Close"], volume_values=frame["Volume"],
             atr_values=None, sell_signals=None, plan=plan, params=None,
+            session_frame=frame, session_evidence=session_evidence,
         )
     frame_digest = hashlib.sha256(pd.util.hash_pandas_object(frame, index=True).values.tobytes()).hexdigest()
     key = (str(plan.get("ticker") or ""), canonical_json_sha256(params_to_json_dict(params)), frame_digest)
@@ -715,4 +802,5 @@ def build_prefill_lifecycle_from_frame(*, frame, plan, params, indicator_cache=N
         date_labels=list(frame.index), open_values=frame["Open"], high_values=frame["High"],
         low_values=frame["Low"], close_values=frame["Close"], volume_values=frame["Volume"],
         atr_values=atr, sell_signals=sell, plan=plan, params=params,
+        session_frame=frame, session_evidence=session_evidence,
     )

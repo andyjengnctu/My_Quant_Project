@@ -269,7 +269,21 @@ class SourceInventoryProofTests(unittest.TestCase):
             prior.update(name.encode("utf-8") + b"\0" + hashes[0].encode("ascii") + b"\n")
         full_truth.truth_producer_fingerprint.cache_clear()
         original = full_truth.truth_producer_fingerprint()
-        self.assertEqual(prior.hexdigest(), original)
+        from core.execution_source_dependencies import execution_source_inventory
+        actual_sources = {name: sha256((ROOT / name).read_bytes()).hexdigest()
+                          for name in execution_source_inventory("fulltrade_truth")}
+        projected = project_reviewed_source_inventory(
+            actual_sources, scope="full_oracle_teacher", project_root=ROOT,
+        )
+        baseline = {name: hashes[0] for name, hashes in proof["baseline"].items()}
+        # AI註: Only the existing reviewed source set may claim the old
+        # refactor identity. A real execution repair must retain a new identity;
+        # this test never adds the repaired sources to the historical proof.
+        if projected == baseline:
+            self.assertEqual(prior.hexdigest(), original)
+        else:
+            self.assertEqual(actual_sources, projected)
+            self.assertNotEqual(prior.hexdigest(), original)
         read_bytes = Path.read_bytes
         for relative in proof["current"]:
             with self.subTest(owner=relative):

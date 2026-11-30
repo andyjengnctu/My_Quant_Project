@@ -367,6 +367,7 @@ def _should_clear_live_shadow_without_accounting(
     y_atr,
     y_ind_sell,
     params,
+    execution_unavailable_reason=None,
 ):
     """Training-only fast path for an already-live continuation shadow.
 
@@ -404,6 +405,11 @@ def _should_clear_live_shadow_without_accounting(
     # only the effective stop mirror can move after trailing roll-forward.
     signal_state["continuation_invalidation_barrier"] = shadow_position.get("sl", np.nan)
 
+    # AI註: known no execution with no quote has no observable intraday touch.
+    # Completed-bar management above still applies on the market session.
+    if execution_unavailable_reason is not None:
+        return False
+
     # Indicator sell is terminal only when executable.  A blocked indicator sell
     # leaves the shadow alive unless the normal STOP/TP continuation barrier is
     # touched on this same bar.
@@ -435,6 +441,7 @@ def should_clear_live_extended_signal_without_accounting(
     y_atr=np.nan,
     y_ind_sell=False,
     params=None,
+    execution_unavailable_reason=None,
 ):
     """Training cleanup adapter using an already-resolved live shadow."""
     return _should_clear_live_shadow_without_accounting(
@@ -442,6 +449,7 @@ def should_clear_live_extended_signal_without_accounting(
         t_low=t_low, t_high=t_high, t_open=t_open, t_close=t_close,
         t_volume=t_volume, y_close=y_close, y_high=y_high, y_atr=y_atr,
         y_ind_sell=y_ind_sell, params=params,
+        execution_unavailable_reason=execution_unavailable_reason,
     )
 
 
@@ -581,9 +589,23 @@ def should_clear_extended_signal(
     copy_shadow_position=True,
     counterfactual_anchor_plan=None,
     sizing_context_cache=None,
+    execution_unavailable_reason=None,
 ):
     if signal_state is None:
         return False
+
+    if execution_unavailable_reason is not None:
+        # AI註: no execution evidence cannot create a counterfactual anchor.
+        if not _has_live_shadow_position(signal_state):
+            return False
+        from copy import deepcopy
+        managed_state = deepcopy(signal_state) if copy_shadow_position else signal_state
+        return _should_clear_live_shadow_without_accounting(
+            managed_state, t_low=None, t_high=None, t_open=None,
+            t_close=None, t_volume=None, y_close=y_close, y_high=y_high,
+            y_atr=y_atr, y_ind_sell=y_ind_sell, params=params,
+            execution_unavailable_reason=execution_unavailable_reason,
+        )
 
     if _has_live_shadow_position(signal_state):
         if not copy_shadow_position:

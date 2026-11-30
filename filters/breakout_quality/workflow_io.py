@@ -149,9 +149,14 @@ def discover_dataset_csv_inputs(
     return normalized, list(duplicate_lines or [])
 
 
-def load_dataset_frame(path: Path, ticker: str, *, min_rows: int = 50) -> pd.DataFrame:
+def load_dataset_frame(path: Path, ticker: str, *, min_rows: int = 50, include_execution_evidence: bool = False) -> pd.DataFrame:
     raw_df = pd.read_csv(path, low_memory=False)
     frame, _stats = sanitize_ohlcv_dataframe(raw_df, ticker=ticker, min_rows=min_rows)
+    if include_execution_evidence:
+        from core.market_data_premarket_policy import load_premarket_evidence_context
+        # AI註: Only execution consumers read this receipt. Pure price FIT and
+        # score inputs retain their original availability, universe and values.
+        frame.attrs["premarket_evidence"] = load_premarket_evidence_context(PROJECT_ROOT).to_payload()
     return frame
 
 
@@ -453,6 +458,9 @@ def _load_validated_dataset_payload(paths, revision: tuple, summary_json: str):
             trade_path_meta.get("label_contract_version", -1)
         ) != TRADE_PATH_LABEL_CONTRACT_VERSION:
             raise ValueError("dataset_summary.trade_path_label contract版本不一致")
+        from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
+        if trade_path_meta.get("market_execution_inputs") != premarket_execution_identity(PROJECT_ROOT):
+            raise ValueError("trade-path execution evidence identity mismatch; canonical relabel required")
         observed_status = events["label_status"].astype(str).str.strip()
         expected_status = pd.Series(
             np.where(

@@ -147,6 +147,38 @@ class DailySamplePipelineTests(unittest.TestCase):
                 self.assertEqual(outcome.exclusion.message, str(error))
                 self.assertEqual(pickle.loads(pickle.dumps(outcome)), outcome)
 
+    def test_real_path_materialization_uses_next_market_session_not_next_quote(self):
+        calendar = pd.bdate_range('2025-01-02', periods=5)
+        quotes = pd.DatetimeIndex([calendar[0], calendar[4]])
+        actual = loader._eligible_real_path_materialization_positions(
+            np.array([0]), quotes, first_effective_date=str(calendar[1].date()),
+            sample_end=calendar[1], exchange_calendar=calendar,
+        )
+        self.assertEqual(actual.tolist(), [True])
+        later_teacher = loader._eligible_real_path_materialization_positions(
+            np.array([0]), quotes, first_effective_date=str(calendar[2].date()),
+            sample_end=calendar[4], exchange_calendar=calendar,
+        )
+        self.assertEqual(later_teacher.tolist(), [False])
+
+    def test_pure_price_loader_never_reads_an_execution_receipt(self):
+        from core.market_data_premarket_policy import MarketEvidenceBlocked
+        from filters.breakout_quality import workflow_io
+        from core.data_utils import sanitize_ohlcv_dataframe
+        _days, frame, _params, _period = fixture()
+        frame = frame.rename_axis('Time').reset_index()
+        expected, _stats = sanitize_ohlcv_dataframe(frame, ticker='2330', min_rows=1)
+        with (patch.object(workflow_io.pd, 'read_csv', return_value=frame),
+              patch('core.market_data_premarket_policy.load_premarket_evidence_context',
+                    side_effect=MarketEvidenceBlocked('invalid execution receipt')) as receipt):
+            observed = workflow_io.load_dataset_frame(Path('synthetic.csv'), '2330', min_rows=1)
+            receipt.assert_not_called()
+            pd.testing.assert_frame_equal(observed, expected)
+            with self.assertRaises(MarketEvidenceBlocked):
+                workflow_io.load_dataset_frame(Path('synthetic.csv'), '2330', min_rows=1,
+                                               include_execution_evidence=True)
+            receipt.assert_called_once()
+
     def test_explicit_teacher_is_independent_of_callable_representation(self):
         architecture = SimpleNamespace(has_capability=lambda key: key == "trade_decision_context")
         teacher = object()

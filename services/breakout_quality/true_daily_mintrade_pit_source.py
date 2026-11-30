@@ -18,6 +18,7 @@ from core.file_integrity import compute_file_sha256
 from filters.breakout_quality.true_daily_mintrade_target import (
     compute_true_daily_mintrade_batch,
 )
+from filters.breakout_quality.trade_path_label import next_trade_path_sessions
 from services.breakout_quality.formal_mintrade40_pit_source import (
     FormalMinTrade40PITBlocked,
     FormalMinTrade40PITLabels,
@@ -52,7 +53,7 @@ def materialize_true_daily_mintrade_pit_labels(
     dates = pd.DatetimeIndex(frame.index).normalize()
     positions = np.asarray(positions, dtype=np.int64)
     if (positions.ndim != 1 or len(positions) == 0 or
-            np.any(positions < 0) or np.any(positions + 1 >= len(frame)) or
+            np.any(positions < 0) or np.any(positions >= len(frame)) or
             np.any(np.diff(positions) <= 0) or not dates.is_monotonic_increasing):
         raise FormalMinTrade40PITBlocked("TrueDaily FIT ticker/session index invalid")
     calendar = pd.DatetimeIndex(exchange_calendar).normalize()
@@ -64,7 +65,7 @@ def materialize_true_daily_mintrade_pit_labels(
     preflight = verify_formal_mintrade40_pit_source(
         source, expected_seed=expected_seed,
         information_dates=dates.take(positions),
-        executable_dates=dates.take(positions + 1), fit_cutoff=cutoff,
+        executable_dates=next_trade_path_sessions(dates.take(positions), calendar), fit_cutoff=cutoff,
     )
     preflight["fold_teacher_as_of_sha256"] = asof
     preflight["entry_policy"] = "next_exchange_session_information_close_limit_v1"

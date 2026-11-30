@@ -80,6 +80,127 @@ def _capture_main_storage_in_worker(project_root, environ):
 
 
 class OptimizerBoundaryTests(unittest.TestCase):
+    def standalone_fixture(self):
+        import numpy as np
+        import pandas as pd
+        from tools.validate.synthetic_daily_trade40_cases import fixture
+        from tools.validate.synthetic_premarket_evidence_cases import make_synthetic_premarket_evidence
+        dates = pd.bdate_range('2025-01-02', periods=8)
+        frame = pd.DataFrame(dict(Open=100., High=101., Low=99., Close=100., Volume=100000.), index=dates)
+        frame.attrs.update(ticker='2330', exchange_calendar=[str(day.date()) for day in dates],
+                           premarket_evidence=make_synthetic_premarket_evidence(['2330']))
+        setup = np.zeros(len(frame), dtype=bool)
+        setup[0] = True
+        signals = (np.full(len(frame), 2.), setup, np.zeros(len(frame), dtype=bool), np.full(len(frame), 101.))
+        return dates, frame, fixture()[2], signals
+
+    def test_standalone_missing_decision_session_blocks_without_quote_clock_jump(self):
+        from core.backtest_core import run_v16_backtest
+        from core.market_data_premarket_policy import MarketEvidenceBlocked
+        dates, frame, params, signals = self.standalone_fixture()
+        missing = frame.drop(dates[1])
+        shortened = tuple(value[[i for i in range(8) if i != 1]] for value in signals)
+        with self.assertRaises(MarketEvidenceBlocked):
+            run_v16_backtest(missing, params, precomputed_signals=shortened)
+        missing.attrs['premarket_evidence']['outcomes'] = [{
+            'record_id': 'entry_halt', 'source_id': 'synthetic_original', 'stock_id': '2330',
+            'session': str(dates[1].date()), 'status': 'NO_EXECUTION', 'full_session': True,
+        }]
+        _stats, logs = run_v16_backtest(missing, params, precomputed_signals=shortened, return_logs=True)
+        self.assertEqual(_stats['missedBuyCount'], 1)
+        self.assertEqual(len(logs), 1)
+        self.assertEqual(logs[0]['entry_date'], dates[2])
+        self.assertEqual(logs[0]['entry_type'], 'extended')
+
+    def test_standalone_known_halt_preserves_holding_management_and_quote_clock(self):
+        from core import backtest_core as owner
+        dates, frame, params, signals = self.standalone_fixture()
+        missing = frame.drop(dates[2])
+        shortened = tuple(value[[i for i in range(8) if i != 2]] for value in signals)
+        missing.attrs['premarket_evidence']['outcomes'] = [{
+            'record_id': 'holding_halt', 'source_id': 'synthetic_original', 'stock_id': '2330',
+            'session': str(dates[2].date()), 'status': 'NO_EXECUTION', 'full_session': True,
+        }]
+        with patch.object(owner, 'execute_bar_step', wraps=owner.execute_bar_step) as step:
+            stats, logs = owner.run_v16_backtest(missing, params, precomputed_signals=shortened, return_logs=True)
+        no_quote = [call for call in step.call_args_list if call.kwargs.get('execution_unavailable_reason')]
+        self.assertEqual(len(no_quote), 1)
+        self.assertEqual(no_quote[0].args[4:9], (None, None, None, None, None))
+        self.assertEqual(no_quote[0].kwargs['current_date'], dates[2])
+        self.assertEqual(len(logs), 1)
+        self.assertEqual(stats['avgBarsHeld'], 5.)
+
+    def test_standalone_exclusion_preserves_shadow_and_default_data_end(self):
+        from core import backtest_core as owner
+        dates, frame, params, signals = self.standalone_fixture()
+        frame.attrs['premarket_evidence']['memberships'][0]['market'] = 'emerging'
+        frame.attrs['exchange_calendar'].append('2025-01-14')
+        with (patch.object(owner, 'execute_pre_market_entry_plan', side_effect=AssertionError('excluded order')),
+              patch.object(owner, 'should_clear_extended_signal', wraps=owner.should_clear_extended_signal) as cleanup):
+            _stats, logs = owner.run_v16_backtest(frame, params, precomputed_signals=signals, return_logs=True)
+        self.assertEqual(logs, [])
+        self.assertGreater(cleanup.call_count, 0)
+
+    def test_standalone_terminal_close_accounting_keeps_zero_volume_but_blocks_missing(self):
+        from core.backtest_core import run_v16_backtest
+        from core.market_data_premarket_policy import MarketEvidenceBlocked
+        dates, frame, params, signals = self.standalone_fixture()
+        frame.loc[dates[-1], 'Volume'] = 0.
+        _stats, logs = run_v16_backtest(frame, params, precomputed_signals=signals, return_logs=True)
+        self.assertEqual(logs[-1]['exit_reason'], 'FORCED_CLOSEOUT')
+        self.assertEqual(logs[-1]['exit_date'], dates[-1])
+        missing = frame.drop(dates[-1])
+        missing.attrs['premarket_evidence']['outcomes'] = [{
+            'record_id': 'terminal_halt', 'source_id': 'synthetic_original', 'stock_id': '2330',
+            'session': str(dates[-1].date()), 'status': 'NO_EXECUTION', 'full_session': True,
+        }]
+        with self.assertRaisesRegex(MarketEvidenceBlocked, 'terminal accounting'):
+            run_v16_backtest(missing, params, precomputed_signals=tuple(value[:-1] for value in signals),
+                             evaluation_end_date=dates[-1])
+
+    def test_standalone_complete_calendar_fast_and_logged_paths_keep_exact_trade_history(self):
+        from core.backtest_core import run_v16_backtest
+        dates, frame, params, signals = self.standalone_fixture()
+        _stats, logs, observed = run_v16_backtest(frame, params, precomputed_signals=signals,
+                                                 return_logs=True, return_pit_stats_index=True)
+        _unused, fast = run_v16_backtest(frame, params, precomputed_signals=signals,
+                                        collect_stats=False, return_pit_stats_index=True)
+        self.assertEqual(observed['exit_dates'], fast['exit_dates'])
+        for key in ('trade_r_mult', 'cum_pnl_sum', 'cum_trade_count'):
+            self.assertEqual(observed[key].tolist(), fast[key].tolist())
+        self.assertEqual(logs[0]['entry_date'], dates[1])
+
+    def test_standalone_reentry_watch_cannot_skip_an_unknown_completed_session(self):
+        from core import backtest_core as owner
+        from core.market_data_premarket_policy import MarketEvidenceBlocked
+        dates, frame, params, signals = self.standalone_fixture()
+        frame.loc[dates[2], ['Open', 'High', 'Low', 'Close']] = [100., 100., 80., 90.]
+        missing = frame.drop(dates[3])
+        shortened = tuple(value[[i for i in range(8) if i != 3]] for value in signals)
+        watch = dict(bars_checked=0, window_bars=20, confirm_price=1000.)
+        with (patch.object(owner, 'create_breakout_reentry_watch_state', return_value=watch),
+              patch.object(owner, 'create_breakout_reentry_signal_state', return_value=None),
+              patch.object(owner, 'require_completed_prefix_gaps', wraps=owner.require_completed_prefix_gaps) as prefix):
+            with self.assertRaises(MarketEvidenceBlocked):
+                owner.run_v16_backtest(missing, params, precomputed_signals=shortened,
+                                      collect_stats=False, return_pit_stats_index=True)
+        self.assertEqual(prefix.call_args.kwargs['execution_date'], dates[4])
+        self.assertEqual(prefix.call_args.kwargs['information_date'], dates[2])
+
+    def test_standalone_order_plan_is_invariant_to_missing_execution_row(self):
+        from core import backtest_core as owner
+        from core.market_data_premarket_policy import MarketEvidenceBlocked
+        dates, frame, params, signals = self.standalone_fixture()
+        with patch.object(owner, 'build_normal_entry_plan', wraps=owner.build_normal_entry_plan) as normal:
+            owner.run_v16_backtest(frame, params, precomputed_signals=signals)
+            expected = normal.call_args_list[0]
+        missing = frame.drop(dates[1])
+        shortened = tuple(value[[i for i in range(8) if i != 1]] for value in signals)
+        with patch.object(owner, 'build_normal_entry_plan', wraps=owner.build_normal_entry_plan) as normal:
+            with self.assertRaises(MarketEvidenceBlocked):
+                owner.run_v16_backtest(missing, params, precomputed_signals=shortened)
+            self.assertEqual(normal.call_args_list[0], expected)
+
     def storage_environment(self, label):
         root = self.root / label
         return {
@@ -516,6 +637,62 @@ class OptimizerBoundaryTests(unittest.TestCase):
         self.assertEqual(minimum["dataset_identity"], inventory)
         self.assertEqual(full["dataset_identity"], inventory)
         self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_parameter_execution_identity_tracks_receipt_without_changing_registered_profile(self):
+        from services.optimizer.strategy_param_service import build_canonical_strategy_parameter_contract
+        from core.market_data_premarket_policy import premarket_execution_contract
+        before = build_canonical_strategy_parameter_contract(project_root=self.root, family="min")
+        receipt = self.root / "data/market_evidence/premarket_receipt.json"
+        receipt.parent.mkdir(parents=True)
+        receipt.write_text(json.dumps({"schema_version": 1, "sources": {}, "memberships": [],
+                                      "announcements": [], "outcomes": []}), encoding="utf-8")
+        after = build_canonical_strategy_parameter_contract(project_root=self.root, family="min")
+        self.assertNotEqual(before["market_execution_inputs"], after["market_execution_inputs"])
+        self.assertEqual(after["market_execution_inputs"]["contract"], premarket_execution_contract())
+        self.assertEqual({k: v for k, v in before.items() if k != "market_execution_inputs"},
+                         {k: v for k, v in after.items() if k != "market_execution_inputs"})
+
+    def test_unknown_market_outcome_is_not_a_skipped_optimizer_ticker(self):
+        import pandas as pd
+        from core.market_data_premarket_policy import MarketEvidenceBlocked
+        from services.optimizer import trial_inputs
+        frame = pd.DataFrame({"Close": [10.]})
+        with (patch.object(trial_inputs, "get_required_min_rows", return_value=1),
+              patch.object(trial_inputs, "prep_optimizer_stock_data_bundle",
+                           side_effect=MarketEvidenceBlocked("required session unknown"))):
+            with self.assertRaises(MarketEvidenceBlocked):
+                trial_inputs.worker_prep_data("2330", frame, SimpleNamespace(), profile_enabled=False)
+
+    def test_legacy_optimizer_study_cannot_silently_adopt_execution_evidence(self):
+        from services.optimizer.session_factory import ensure_study_effective_policy_compatible
+        study = SimpleNamespace(user_attrs={}, trials=[object()])
+        study.set_user_attr = lambda key, value: study.user_attrs.update({key: value})
+        with self.assertRaisesRegex(RuntimeError, "market execution evidence"):
+            ensure_study_effective_policy_compatible(study=study, walk_forward_policy={}, project_root=self.root)
+        self.assertEqual(study.user_attrs, {})
+        study.trials = []
+        with patch("services.optimizer.session_factory.build_optimizer_effective_policy_fingerprint",
+                   return_value={"fingerprint_sha256": "policy", "snapshot": {}}):
+            ensure_study_effective_policy_compatible(study=study, walk_forward_policy={}, project_root=self.root)
+            study.trials = [object()]
+            ensure_study_effective_policy_compatible(study=study, walk_forward_policy={}, project_root=self.root)
+            receipt = self.root / "data/market_evidence/premarket_receipt.json"
+            receipt.parent.mkdir(parents=True)
+            receipt.write_text(json.dumps({"schema_version": 1, "sources": {}, "memberships": [],
+                                          "announcements": [], "outcomes": []}), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "market execution evidence"):
+                ensure_study_effective_policy_compatible(study=study, walk_forward_policy={}, project_root=self.root)
+
+    def test_unknown_market_outcome_is_not_an_absent_console_reference(self):
+        from core.market_data_premarket_policy import MarketEvidenceBlocked
+        from services.optimizer import callbacks
+        session = SimpleNamespace()
+        with (patch.object(callbacks.os.path, "exists", return_value=True),
+              patch.object(callbacks, "load_portfolio_param_source_from_json",
+                           side_effect=MarketEvidenceBlocked("required reference outcome unknown"))):
+            with self.assertRaises(MarketEvidenceBlocked):
+                callbacks._compute_reference_console_cache(session)
+        self.assertFalse(hasattr(session, "_optimizer_console_reference_cache_error"))
 
     def test_environment_is_snapshot_based_pickle_safe_and_restored_after_failure(self):
         incoming = {"OPTIMIZER_PREP_CACHE_MAX_ITEMS": "7", "OPTIMIZER_OUTPUT_DIR": str(self.root / "isolated_output")}

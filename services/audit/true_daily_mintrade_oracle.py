@@ -10,6 +10,7 @@ from functools import lru_cache
 from hashlib import sha256
 from multiprocessing import get_context
 from pathlib import Path
+from services.market_data.research_execution_context import research_market_execution_identity
 from typing import Any, Callable
 
 import numpy as np
@@ -88,7 +89,7 @@ def load_positive_truth(*, project_root: Path, output_subdir: str, seed: int,
 
 def _stock_outcome(job, *, schedule, exchange, cutoff):
     index, ticker, path, dates = job
-    frame = load_dataset_frame(Path(path), ticker, min_rows=1)
+    frame = load_dataset_frame(Path(path), ticker, min_rows=1, include_execution_evidence=True)
     positions = pd.DatetimeIndex(frame.index).normalize().get_indexer(dates)
     if (positions < 0).any():
         raise DailyTrade40OracleBlockedError(f"TrueDaily scored stock-day lacks OHLCV: {ticker}")
@@ -201,7 +202,8 @@ def build_true_daily_universal_oracle_scores(
     else:
         cohort, group_sha = cached_cohort
     identity = {
-        "schema": 1, "target_id": TARGET_ID, "dataset": str(dataset),
+        "schema": 1,
+        "market_execution_inputs": research_market_execution_identity(root), "target_id": TARGET_ID, "dataset": str(dataset),
         "filter_id": str(filter_id), "profile_id": str(profile_id),
         "evaluation_start": str(start.date()), "evaluation_end": str(end.date()),
         "score_start": str(first.date()), "research_cutoff": str(research_end.date()),
@@ -228,7 +230,8 @@ def build_true_daily_universal_oracle_scores(
     csv_inputs, duplicates = discover_dataset_csv_inputs(root, dataset)
     if duplicates:
         raise DailyTrade40OracleBlockedError("TrueDaily duplicate price source")
-    calendar_key = (str(root), str(dataset), str(price_sha256))
+    calendar_key = (str(root), str(dataset), str(price_sha256),
+                        canonical_json_sha256(research_market_execution_identity(root)))
     exchange = (exchange_calendar_cache.get(calendar_key)
                 if exchange_calendar_cache is not None else None)
     if exchange is None:

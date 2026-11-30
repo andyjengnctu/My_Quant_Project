@@ -2,7 +2,7 @@
 
 Breakout remains the implicit/default strategy.  A scored Daily strategy
 consumes verified (ticker, information-date) score eligibility, while explicitly
-unscored Daily optimization and no-DL baselines use all eligible adjacent
+unscored Daily optimization and no-DL baselines use all eligible previous-session
 market stock-days.  Neither source reads future labels; the Portfolio Engine
 executes both using the same position and accounting path.
 """
@@ -148,12 +148,7 @@ class DailyEntrySource:
         self._calendar = dates
 
     def entries_for(self, today, all_dfs_fast):
-        """The same market-loader universe and exchange calendar as Breakout.
-
-        Unavailable securities or non-adjacent quotes are not synthetic trades.
-        They remain excluded by canonical portfolio-market eligibility rather
-        than raising ticker-specific exceptions or jumping suspended sessions.
-        """
+        """Build next-session intent from the completed information prefix only."""
         if self._calendar is None:
             raise RuntimeError("Daily Entry calendar has not been configured")
         prior = self._previous_session.get(pd.Timestamp(today).normalize())
@@ -166,18 +161,18 @@ class DailyEntrySource:
                 self.excluded_missing_market_ticker += 1
                 continue
             prev_pos = get_fast_pos(stock, prior)
-            today_pos = get_fast_pos(stock, today)
-            if prev_pos < 0 or today_pos != prev_pos + 1:
+            if prev_pos < 0:
                 self.excluded_missing_adjacent_quote += 1
                 continue
-            entries.append((ticker, prev_pos, today_pos))
+            # AI註: this is a planned slot, never evidence of an execution row.
+            entries.append((ticker, prev_pos, prev_pos + 1))
         return {today: entries} if entries else {}
 
 
 class UnscoredDailyEntrySource(DailyEntrySource):
     """DL-independent eligible market-day universe for Daily Min optimization/control.
 
-    Uses the same previous-exchange-session, adjacent-quote rule as scored Daily,
+    Uses the same completed previous-exchange-session rule as scored Daily,
     but never loads model PIT scores or requires a Breakout setup.  Entry
     execution and broker fees remain owned by the ordinary Portfolio Engine.
     """
@@ -203,11 +198,10 @@ class UnscoredDailyEntrySource(DailyEntrySource):
         for ticker in self._market_tickers:
             stock = all_dfs_fast[ticker]
             previous_pos = get_fast_pos(stock, prior)
-            today_pos = get_fast_pos(stock, today)
-            if previous_pos < 0 or today_pos != previous_pos + 1:
+            if previous_pos < 0:
                 self.excluded_missing_adjacent_quote += 1
                 continue
-            entries.append((ticker, previous_pos, today_pos))
+            entries.append((ticker, previous_pos, previous_pos + 1))
         return {today: entries} if entries else {}
 
 

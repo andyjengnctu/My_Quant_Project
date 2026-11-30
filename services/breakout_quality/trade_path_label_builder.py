@@ -22,6 +22,11 @@ from core.breakout_quality_policy import (
 from core.file_integrity import canonical_json_sha256 as _canonical_hash
 from core.dataset_profiles import get_dataset_dir
 from core.runtime_utils import get_taipei_now
+from core.market_data_premarket_policy import (
+    load_premarket_evidence_context,
+)
+from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
+from filters.breakout_quality.daily_trade40_target import collect_canonical_exchange_sessions
 from filters.breakout_quality.artifacts import build_file_manifest, compute_file_sha256
 from core.console_report import (
     print_artifact_paths,
@@ -31,6 +36,7 @@ from core.console_report import (
     render_title,
 )
 from filters.breakout_quality.contract import (
+    DEFAULT_LABEL_POLICY,
     CONTEXT_COLUMNS,
     FEATURE_COLUMNS,
     TRADE_PATH_FILTER_ID,
@@ -196,6 +202,7 @@ def _ticker_worker(payload: dict[str, Any]) -> list[dict[str, Any]]:
     schedule = merge_active_param_schedules(historical_schedule, forward_schedule)
     frame = load_dataset_frame(path, ticker, min_rows=50)
     frame.attrs["ticker"] = ticker
+    frame.attrs["premarket_evidence"] = payload["premarket_evidence"]
     index_map = {
         pd.Timestamp(value).strftime("%Y-%m-%d"): index
         for index, value in enumerate(frame.index)
@@ -257,6 +264,7 @@ def _ticker_worker(payload: dict[str, Any]) -> list[dict[str, Any]]:
                         params=params,
                         teacher_effective_date=effective_date,
                         precomputed_signals=signal_cache[effective_date],
+                        exchange_calendar=pd.DatetimeIndex(payload["exchange_calendar"]),
                     )
                     updates_by_event_index[event_index] = result.as_event_update()
         for event_index, updates in updates_by_event_index.items():
@@ -286,7 +294,18 @@ def _build_dataset(root: Path, args, historical_path: Path, forward_path: Path) 
     work_dir.mkdir(parents=True, exist_ok=True)
     result_path = work_dir / "event_updates.csv"
     shard_dir = work_dir / "ticker_shards"
+    csv_inputs, duplicate_lines = discover_dataset_csv_inputs(root, args.dataset)
+    for line in duplicate_lines:
+        print(line)
+    exchange_calendar = collect_canonical_exchange_sessions(
+        csv_inputs, benchmark_ticker=base_summary.get("label_policy", {}).get(
+            "benchmark_ticker", DEFAULT_LABEL_POLICY.benchmark_ticker),
+        horizon_sessions=None,
+    )
+    evidence = load_premarket_evidence_context(root)
     identity = {
+        "market_execution_inputs": premarket_execution_identity(root),
+        "exchange_calendar_sha256": _canonical_hash(exchange_calendar.strftime("%Y-%m-%d").tolist()),
         "schema_version": SCHEMA_VERSION,
         "label_contract_version": TRADE_PATH_LABEL_CONTRACT_VERSION,
         "label_id": TRADE_PATH_LABEL_ID,
@@ -339,9 +358,6 @@ def _build_dataset(root: Path, args, historical_path: Path, forward_path: Path) 
             result_path.unlink(missing_ok=True)
 
     if updates is None:
-        csv_inputs, duplicate_lines = discover_dataset_csv_inputs(root, args.dataset)
-        for line in duplicate_lines:
-            print(line)
         path_by_ticker = {str(ticker): str(path) for ticker, path in csv_inputs}
         shard_dir.mkdir(parents=True, exist_ok=True)
         jobs = []
@@ -375,6 +391,8 @@ def _build_dataset(root: Path, args, historical_path: Path, forward_path: Path) 
                     ].to_dict("records"),
                     "historical_params_path": str(historical_path),
                     "forward_params_path": str(forward_path),
+                    "premarket_evidence": evidence.to_payload(),
+                    "exchange_calendar": exchange_calendar.strftime("%Y-%m-%d").tolist(),
                 }
             )
 
@@ -494,6 +512,7 @@ def _build_dataset(root: Path, args, historical_path: Path, forward_path: Path) 
             "market_set_summary": None,
             "build_mode": "derived_feature_bank_trade_path_relabel",
             "trade_path_label": {
+                "market_execution_inputs": premarket_execution_identity(root),
                 "label_id": TRADE_PATH_LABEL_ID,
                 "label_contract_version": TRADE_PATH_LABEL_CONTRACT_VERSION,
                 "source_filter_id": source_filter_id,

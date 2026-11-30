@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from core.file_integrity import compute_file_sha256, canonical_json_sha256
+from filters.breakout_quality.trade_path_label import next_trade_path_sessions
 from services.breakout_quality.formal_mintrade40_pit_source import (
     FormalMinTrade40PITBlocked,
     FormalMinTrade40PITLabels,
@@ -85,7 +86,7 @@ def materialize_daily_trade_path_pit_labels(
         positions.ndim != 1
         or len(positions) == 0
         or np.any(positions < 0)
-        or np.any(positions + 1 >= len(frame))
+        or np.any(positions >= len(frame))
         or np.any(np.diff(positions) <= 0)
         or not dates.is_monotonic_increasing
     ):
@@ -106,7 +107,7 @@ def materialize_daily_trade_path_pit_labels(
         verified_full,
         expected_seed=expected_seed,
         information_dates=dates.take(positions),
-        executable_dates=dates.take(positions + 1),
+        executable_dates=next_trade_path_sessions(dates.take(positions), calendar),
         fit_cutoff=cutoff,
     )
     preflight["fold_teacher_as_of_sha256"] = asof

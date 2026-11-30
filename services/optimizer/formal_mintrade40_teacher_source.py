@@ -70,7 +70,7 @@ def _expected_historical_runtime_identity(project_root: Path) -> str:
     from services.optimizer.strategy_param_training import (
         build_min_roos_runtime_contract as _runtime_contract, build_min_roos_fold_overrides,
     )
-    policy = _canonical_schedule_build_contract(family="min")
+    policy = _canonical_schedule_build_contract(family="min", project_root=project_root)
     reference = _build_min_roos_schedule_contract(
         first_oos_date=TRADE_PATH_SELECTION_BASELINE_FIRST_OOS_DATE,
         last_oos_date=TRADE_PATH_SELECTION_BASELINE_LAST_OOS_DATE,
@@ -366,7 +366,7 @@ def prepare_formal_mintrade40_optimizer_teacher(
     from filters.breakout_quality.strategy_compare_sources import PARAM_POLICY_BASE_FINALIST_BEST
 
     root = Path(project_root).resolve()
-    policy = _canonical_schedule_build_contract(family="min")
+    policy = _canonical_schedule_build_contract(family="min", project_root=root)
     if str(policy["dataset"]) != str(DEFAULT_DATASET_PROFILE):
         raise FormalMinTrade40PITBlocked("Historical Optimizer dataset/profile drift")
     expected = formal_mintrade40_history_params_path(root, seed)

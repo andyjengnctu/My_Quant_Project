@@ -13,6 +13,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+from services.market_data.research_execution_context import research_market_execution_identity
 import tempfile
 import zipfile
 from typing import Any, Mapping
@@ -43,6 +44,7 @@ POSITIVE_FULLCYCLE_NETPNL_GATE = 'fullcycle_reference_net_pnl_strictly_positive_
 def _identity(*, seed, price_sha, param_sha, source_evidence, project_root):
     return {
         'schema': SCHEMA, 'gate': POSITIVE_FULLCYCLE_NETPNL_GATE,
+        'market_execution_inputs': research_market_execution_identity(project_root),
         'seed': int(seed), 'price_sha256': str(price_sha),
         'param_sha256': str(param_sha),
         'canonical_raw_sha256': str(source_evidence['raw_label_sha256']),
@@ -113,6 +115,13 @@ def _existing_raw_witness(root: Path, subdir: str, identity: Mapping[str, Any]):
         try:
             with np.load(candidate, allow_pickle=False) as archive:
                 original = json.loads(str(archive['meta'].item()))['identity']
+            # AI註: A historical witness without execution evidence is not
+            # current reusable truth, but remains independently verifiable.
+            if isinstance(original, dict) and set(original) == set(identity) - {'market_execution_inputs'}:
+                if candidate != _path(root, subdir, original):
+                    raise ValueError('historical raw witness filename mismatch')
+                _load(candidate, original)
+                continue
             if (not isinstance(original, dict) or set(original) != set(identity)
                     or any(not is_sha256_hex(original[key]) for key in provenance)):
                 raise ValueError('raw witness identity/provenance schema invalid')
@@ -233,7 +242,7 @@ def load_or_build_positive_truth(
     frames = []
     total = cohort['ticker'].nunique()
     for count, (ticker, selected) in enumerate(cohort.groupby('ticker', sort=True), start=1):
-        frame = load_dataset_frame(paths[ticker], ticker, min_rows=1)
+        frame = load_dataset_frame(paths[ticker], ticker, min_rows=1, include_execution_evidence=True)
         positions = pd.DatetimeIndex(frame.index).normalize().get_indexer(
             pd.DatetimeIndex(selected['date']))
         if (positions < 0).any():

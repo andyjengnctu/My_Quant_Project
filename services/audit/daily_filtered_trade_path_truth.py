@@ -8,6 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from hashlib import sha256
 from pathlib import Path
+from services.market_data.research_execution_context import research_market_execution_identity
 import numpy as np
 import pandas as pd
 from core.file_integrity import canonical_json_sha256, is_sha256_hex
@@ -51,7 +52,7 @@ def _init_worker(schedule, exchange, cutoff):
 
 def _stock_outcome(job, *, schedule, exchange, cutoff):
     index, ticker, path, dates = job
-    frame = load_dataset_frame(Path(path), ticker, min_rows=1)
+    frame = load_dataset_frame(Path(path), ticker, min_rows=1, include_execution_evidence=True)
     positions = pd.DatetimeIndex(frame.index).normalize().get_indexer(dates)
     if (positions < 0).any():
         raise DailyTrade40OracleBlockedError(
@@ -267,6 +268,7 @@ def build_filtered_daily_oracle_scores(
     ]
     identity = {
         "schema": 1,
+        "market_execution_inputs": research_market_execution_identity(root),
         "target_id": spec["target_id"],
         "seed": seed,
         "param_sha256": param_sha256,
@@ -311,7 +313,7 @@ def build_filtered_daily_oracle_scores(
     paths = {normalize_ticker(t): Path(p) for t, p in inputs}
     if duplicates or len(paths) != len(inputs):
         raise DailyTrade40OracleBlockedError("Filtered Daily duplicate price inputs")
-    calendar_key = str(root), dataset, price_sha256
+    calendar_key = str(root), dataset, price_sha256, canonical_json_sha256(research_market_execution_identity(root))
     exchange = (
         None
         if exchange_calendar_cache is None

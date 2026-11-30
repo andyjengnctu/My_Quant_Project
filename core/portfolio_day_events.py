@@ -134,6 +134,7 @@ def settle_and_execute_portfolio_day(
             replay_execution_rows=replay_execution_rows,
             fee_rebate_state=state.fee_rebate_state,
             extended_day_market_cache=extended_day_market_cache,
+            reserved_entry_plans=reservation.entry_orders,
         )
         buy_sec = time.perf_counter() - t0 if profile_timing_enabled else 0.0
 

@@ -303,6 +303,8 @@ def _apply_chart_sidebars(*, chart_context, stats_dict, sell_condition, trade_lo
 
 
 def run_debug_analysis(df, ticker, params, output_dir, colors, export_excel=True, export_chart=True, return_chart_payload=False, verbose=True, precomputed_signals=None):
+    from services.market_data.research_execution_context import bind_research_execution_context
+    bind_research_execution_context({ticker: df})
     """以正式核心邏輯為準，輸出可讀交易明細與 K 線圖 artifact。"""
     h = df['High'].to_numpy(dtype=np.float64, copy=False)
     l = df['Low'].to_numpy(dtype=np.float64, copy=False)

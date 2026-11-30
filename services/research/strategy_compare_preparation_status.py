@@ -43,6 +43,11 @@ from filters.breakout_quality.artifacts import (
     load_runtime_artifact_contract,
 )
 from core.console_report import project_relative_display_path
+from core.market_data_premarket_policy import (
+    load_premarket_evidence_context,
+    premarket_evidence_receipt_path,
+)
+from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
 from core.dataset_profiles import build_dataset_generation_identity, get_dataset_generation_namespace
 from core.research_orchestration import resolve_research_artifact_action
 from core.strategy_param_artifacts import (
@@ -1472,6 +1477,18 @@ def collect_preparation_status(
         comparison_end=comparison_end,
     )
 
+    # AI註: historical membership/publication truth is an external prerequisite,
+    # never something auto-prepare may fabricate by retraining a model.
+    evidence = load_premarket_evidence_context(root).to_payload()
+    execution_identity = premarket_execution_identity(root)
+    if (not evidence.get('memberships')
+            or execution_identity['exchange_calendar']['status'] != 'VERIFIED'):
+        actions.append(ResearchArtifactAction(
+            action_id='market:premarket_evidence', artifact_key='market:premarket_evidence',
+            action='BLOCKED', builder_type=None,
+            description='缺少可核對的歷史市場資格／08:30 公告／交易日曆證據；交易前置未完成',
+            path=premarket_evidence_receipt_path(root).relative_to(root).as_posix(),
+        ))
     plan = ResearchArtifactPlan.from_actions(actions)
     overall_status = plan.overall_status
     dataset_generation_identity = None
@@ -1487,6 +1504,7 @@ def collect_preparation_status(
         "expected_excess_r_calibrations": expected_excess_r_rows,
         "artifact_identities": artifact_identities,
         "research_dataset_generation_identity": dataset_generation_identity,
+        "market_execution_inputs": execution_identity,
         "resolved_parameter_paths": resolved_parameter_paths,
         "resolved_arm_parameter_paths": resolved_arm_parameter_paths,
         "resolved_arm_parameter_identities": resolved_arm_parameter_identities,

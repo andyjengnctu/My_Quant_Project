@@ -82,7 +82,7 @@ def historical_params_path(project_root: str | Path, seed: int) -> Path:
 
 
 def _optimizer_policy(root: Path):
-    policy = _canonical_schedule_build_contract(family="full")
+    policy = _canonical_schedule_build_contract(family="full", project_root=root)
     contract = _build_selection_full_roos_schedule_contract(
         first_oos_date=TRADE_PATH_SELECTION_BASELINE_FIRST_OOS_DATE,
         last_oos_date=TRADE_PATH_SELECTION_BASELINE_LAST_OOS_DATE,

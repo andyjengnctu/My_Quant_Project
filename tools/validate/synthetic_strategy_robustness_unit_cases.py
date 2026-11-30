@@ -699,7 +699,7 @@ class StrategyRobustnessUnitCases(unittest.TestCase):
                 self.assertEqual(baseline.rule_policy, model.rule_policy)
 
     def test_active_only_matches_paired_real_broker_cash_replay(self):
-        """Run the real engine; only fixture score/parameter I/O is injected."""
+        """Run the real engine with explicit synthetic market/score/parameter I/O."""
         from services.research import strategy_compare_engine as engine
         from core.strategy_params import V16StrategyParams
         from filters.breakout_quality.ranking_score_store import SCORE_SOURCE_SELECTION_POINT_IN_TIME
@@ -722,6 +722,9 @@ class StrategyRobustnessUnitCases(unittest.TestCase):
         # Exercise every currently registered Positive selector topology.
         # Retiring the last primary-only arm must not bypass dual-DL broker replay.
         fixture = build_synthetic_competing_candidates_case(V16StrategyParams())
+        from tools.validate.synthetic_premarket_evidence_cases import make_synthetic_premarket_evidence
+        from core.market_data_premarket_policy import PremarketEvidenceContext
+        evidence = PremarketEvidenceContext.from_payload(make_synthetic_premarket_evidence(fixture['frames']))
         dates = sorted({str(day)[:10] for frame in fixture["frames"].values() for day in frame["Date"]})
         start, end = dates[0], dates[-1]
         with tempfile.TemporaryDirectory() as temp:
@@ -785,6 +788,11 @@ class StrategyRobustnessUnitCases(unittest.TestCase):
                             calls.append(kwargs["name"])
                             return real_scenario(**kwargs)
                         with (
+                            patch('core.market_data_premarket_policy.load_premarket_evidence_context', return_value=evidence),
+                            patch('services.market_data.research_execution_context.load_premarket_evidence_context', return_value=evidence),
+                            patch('services.market_data.research_execution_context.load_research_exchange_calendar',
+                                  return_value=(dates, {'source_dataset':'synthetic-calendar',
+                                                       'calendar_sha256':'synthetic-calendar'})),
                             patch.object(engine, "resolve_strategy_compare_runtime_contract", return_value=runtime),
                             patch.object(engine, "load_strategy_param_evaluation_view", return_value=(
                                 {"kind": "single_param", "params": fixture["params"]}, "fixture-param")),

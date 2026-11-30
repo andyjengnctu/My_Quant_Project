@@ -875,6 +875,7 @@ def _schedule_training_policy_reuse_projection(policy: dict[str, Any]) -> dict[s
 
 def build_canonical_strategy_parameter_contract(
     *,
+    project_root: str | Path | None = None,
     family: str,
     dataset: str | None = None,
     max_positions: int | None = None,
@@ -898,7 +899,10 @@ def build_canonical_strategy_parameter_contract(
     family = normalize_strategy_param_family(family)
     policy = dict(get_strategy_parameter_training_policy_snapshot(evaluation_mode="rolling"))
     fitting_protocol = _canonical_family_fitting_seed_protocol(family)
+    from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
     return {
+        "market_execution_inputs": premarket_execution_identity(
+            Path(__file__).resolve().parents[2] if project_root is None else project_root),
         "family": family,
         "dataset": str(DEFAULT_DATASET_PROFILE if dataset in (None, "") else dataset),
         "search_space_sha256": canonical_json_sha256(BREAKOUT_OPTIMIZER_SEARCH_SPACE),
@@ -1116,6 +1120,7 @@ def _canonical_manifest_matches_current_schedule(
         return False, "POLICY_SELECTOR_MISMATCH"
     source = dict(record.get("source") or {})
     expected_build_contract = _canonical_schedule_build_contract(
+        project_root=root,
         family=family,
         dataset=dataset,
         max_positions=max_positions,
@@ -1212,6 +1217,7 @@ def _build_canonical_schedule(
     if mode not in {"oos", "rolling"}:
         raise ValueError("canonical schedule auto-build只支援oos/rolling")
     contract = _canonical_schedule_build_contract(
+        project_root=root,
         family=family,
         dataset=dataset,
         max_positions=max_positions,
@@ -1388,6 +1394,7 @@ def build_isolated_strategy_parameter_schedule(
         raise ValueError("isolated PIT schedule缺少data_identity")
 
     contract = _canonical_schedule_build_contract(
+        project_root=root,
         family=normalized_family,
         dataset=str(dataset),
     )
@@ -1795,12 +1802,16 @@ def _benchmark_schedule_build_contract(
     *, benchmark_id: str, seed: int, family: str, policy: str,
     dataset: str, max_positions: int, rotation: str, fixed_risk: float,
     max_position_cap_pct: float,
+    project_root: str | Path | None = None,
 ) -> dict[str, Any]:
     from strategies.breakout.search_space import BREAKOUT_OPTIMIZER_SEARCH_SPACE
 
     optimizer_policy = _benchmark_training_policy_snapshot(family=family, seed=int(seed))
     fitting_protocol = _canonical_family_fitting_seed_protocol(family)
+    from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
     return {
+        "market_execution_inputs": premarket_execution_identity(
+            Path(__file__).resolve().parents[2] if project_root is None else project_root),
         "schema": "robustness_strategy_schedule_work_v3",
         "benchmark_id": str(benchmark_id),
         "seed": int(seed),
@@ -2107,6 +2118,7 @@ def _resolve_robustness_benchmark_strategy_parameter_state(
         family=normalized_family, seed=int(seed)
     )
     build_contract = _benchmark_schedule_build_contract(
+        project_root=root,
         benchmark_id=str(benchmark_id), seed=int(seed), family=normalized_family,
         policy=normalized_policy, dataset=str(dataset), max_positions=int(max_positions),
         rotation=str(rotation), fixed_risk=float(fixed_risk),
@@ -2451,6 +2463,7 @@ def ensure_robustness_benchmark_strategy_parameter_artifact(
         _copy_json_payload(source_path, policy_target)
         initial_member_sha = _benchmark_effective_member_sha256(policy_target)
         policy_contract = _benchmark_schedule_build_contract(
+            project_root=root,
             benchmark_id=str(benchmark_id),
             seed=int(seed),
             family=family,
@@ -2671,6 +2684,7 @@ def fixed_multiseed_strategy_param_manifest_path(
 
 def _fixed_multiseed_build_contract(
     *,
+    project_root: str | Path | None = None,
     training_profile_id: str,
     dataset: str | None,
     max_positions: int | None,
@@ -2695,6 +2709,7 @@ def _fixed_multiseed_build_contract(
     elif seed_protocol.seed_count != 1 or profile.parameter_policy != "base-finalist-best":
         raise ValueError("fixed single-seed僅支援Min/Full base-finalist-best")
     base = _canonical_schedule_build_contract(
+        project_root=project_root,
         family=profile.filter_profile,
         dataset=(profile.dataset if dataset in (None, "") else dataset),
         max_positions=max_positions,
@@ -2802,6 +2817,7 @@ def run_fixed_multiseed_strategy_parameter_timing_benchmark(
     root = Path(project_root).resolve()
     profile = get_strategy_param_training_profile(training_profile_id)
     contract = _fixed_multiseed_build_contract(
+        project_root=root,
         training_profile_id=profile.profile_id,
         dataset=dataset,
         max_positions=max_positions,
@@ -3028,6 +3044,7 @@ def inspect_fixed_multiseed_strategy_parameter_artifact(
         root, training_profile_id=training_profile_id
     )
     contract = _fixed_multiseed_build_contract(
+        project_root=root,
         training_profile_id=training_profile_id,
         dataset=dataset,
         max_positions=max_positions,
@@ -3383,6 +3400,7 @@ def fixed_multiseed_robustness_strategy_param_manifest_path(
 
 def _fixed_multiseed_robustness_build_contract(
     *,
+    project_root: str | Path | None = None,
     training_profile_id: str,
     benchmark_id: str,
     replication_seed: int,
@@ -3407,6 +3425,7 @@ def _fixed_multiseed_robustness_build_contract(
         raise ValueError(f"replication seed不屬於current robustness benchmark題庫: {replicate}")
     profile = get_strategy_param_training_profile(training_profile_id)
     base = _fixed_multiseed_build_contract(
+        project_root=project_root,
         training_profile_id=training_profile_id,
         dataset=dataset,
         max_positions=max_positions,
@@ -3553,6 +3572,7 @@ def inspect_fixed_multiseed_robustness_strategy_parameter_artifact(
         replication_seed=replication_seed,
     )
     contract = _fixed_multiseed_robustness_build_contract(
+        project_root=root,
         training_profile_id=training_profile_id,
         benchmark_id=benchmark_id,
         replication_seed=replication_seed,
@@ -4064,6 +4084,7 @@ def _resolve_validation_budget_publication_identity(
 
 def _validation_budget_build_contract(
     *,
+    project_root: str | Path | None = None,
     family: str,
     dataset: str | None,
     max_positions: int | None,
@@ -4077,6 +4098,7 @@ def _validation_budget_build_contract(
     from services.optimizer.validation_budget_refit import resolve_validation_budget_spec
 
     base = _canonical_schedule_build_contract(
+        project_root=project_root,
         family=family,
         dataset=dataset,
         max_positions=max_positions,
@@ -4163,6 +4185,7 @@ def validation_budget_robustness_strategy_param_manifest_path(
 
 def _validation_budget_robustness_contract(
     *, benchmark_id: str, seed: int, dataset: str, max_positions: int,
+    project_root: str | Path | None = None,
     rotation: str, fixed_risk: float, max_position_cap_pct: float,
     parameter_set_identity: str = "PARAM-P5",
     validation_protocol_id: str = "validation_budget_refit_v1",
@@ -4175,6 +4198,7 @@ def _validation_budget_robustness_contract(
     if seed_value not in {int(value) for value in benchmark["resolved_seeds"]}:
         raise ValueError(f"seed不屬於current robustness benchmark題庫: {seed_value}")
     contract = _validation_budget_build_contract(
+        project_root=project_root,
         family="full", dataset=str(dataset), max_positions=int(max_positions),
         rotation=str(rotation), fixed_risk=float(fixed_risk),
         max_position_cap_pct=float(max_position_cap_pct), optimizer_seed=seed_value,
@@ -4213,6 +4237,7 @@ def inspect_validation_budget_robustness_strategy_parameter_artifact(
         validation_protocol_id=validation_protocol_id,
     )
     contract = _validation_budget_robustness_contract(
+        project_root=root,
         benchmark_id=benchmark_id, seed=seed, dataset=dataset,
         max_positions=max_positions, rotation=rotation, fixed_risk=fixed_risk,
         max_position_cap_pct=max_position_cap_pct,
@@ -4280,6 +4305,7 @@ def ensure_validation_budget_robustness_strategy_parameter_artifact(
     target = Path(state["path"])
     manifest_path = Path(state["manifest_path"])
     contract = _validation_budget_robustness_contract(
+        project_root=root,
         benchmark_id=benchmark_id, seed=seed, dataset=dataset,
         max_positions=max_positions, rotation=rotation, fixed_risk=fixed_risk,
         max_position_cap_pct=max_position_cap_pct,
@@ -4416,6 +4442,7 @@ def inspect_validation_budget_strategy_parameter_artifact(
         validation_protocol_id=validation_protocol_id,
     )
     contract = _validation_budget_build_contract(
+        project_root=root,
         family="full", dataset=dataset, max_positions=max_positions, rotation=rotation,
         fixed_risk=fixed_risk, max_position_cap_pct=max_position_cap_pct,
         parameter_set_identity=parameter_set_identity,

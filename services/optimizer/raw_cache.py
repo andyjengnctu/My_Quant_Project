@@ -641,12 +641,14 @@ def load_all_raw_data(data_dir, required_min_rows, output_dir, *, verbose=True):
     )
 
     if cache_hit:
-        return _persisted_payload_to_raw_data_cache(
+        raw_data_cache = _persisted_payload_to_raw_data_cache(
             persisted_payload,
             duplicate_file_issue_lines,
             output_dir=output_dir,
             verbose=verbose,
         )
+        from services.market_data.research_execution_context import bind_research_execution_context
+        return bind_research_execution_context(raw_data_cache, declare_batch_end=True)
 
     fresh_raw_data_cache = persisted_payload["raw_data_cache"]
     load_issues = list(persisted_payload.get("load_issues", []))
@@ -660,5 +662,6 @@ def load_all_raw_data(data_dir, required_min_rows, output_dir, *, verbose=True):
         cache_hit=False,
         verbose=verbose,
     )
-    return fresh_raw_data_cache
+    from services.market_data.research_execution_context import bind_research_execution_context
+    return bind_research_execution_context(fresh_raw_data_cache, declare_batch_end=True)
 

@@ -182,7 +182,11 @@ class OptimizerExecutionEquivalenceTests(unittest.TestCase):
     def test_calculation_owner_extraction_requires_entire_helper_and_provider(self):
         owner = (ROOT / 'services/research/oracle_artifact_contract.py').read_bytes()
         helper = (ROOT / 'core/source_calculation_syntax.py').read_bytes()
-        self.assertIsNotNone(proof._calculation_syntax_owner_predecessor(owner, helper))
+        # AI註: The current owner includes the approved market execution and
+        # receipt contract, so its real semantic change cannot inherit the
+        # historical extraction-only proof. Historical pins stay unchanged.
+        self.assertIn(b"market_execution_inputs", owner)
+        self.assertIsNone(proof._calculation_syntax_owner_predecessor(owner, helper))
         for mutation in (
             helper + b'\n_UNKNOWN_HELPER_GLOBAL = True\n',
             helper.replace(b'return payload, canonical_json_sha256(payload)', b'return payload, "0" * 64'),

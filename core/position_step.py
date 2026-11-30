@@ -181,7 +181,7 @@ from core.position_management import (
 )
 
 
-def execute_bar_step(position, y_atr, y_ind_sell, y_close, t_open, t_high, t_low, t_close, t_volume, params, current_date=None, y_high=None, return_milli=False, record_exec_contexts=True, sync_display_fields=True, fee_rebate_state=None, settlement_basis=None):
+def execute_bar_step(position, y_atr, y_ind_sell, y_close, t_open, t_high, t_low, t_close, t_volume, params, current_date=None, y_high=None, return_milli=False, record_exec_contexts=True, sync_display_fields=True, fee_rebate_state=None, settlement_basis=None, execution_unavailable_reason=None):
     """Research execution adapter over the canonical management transition."""
     validate_fee_rebate_settlement_basis(settlement_basis, fee_rebate_state)
     freed_cash_milli, pnl_realized_milli = 0, 0
@@ -207,6 +207,7 @@ def execute_bar_step(position, y_atr, y_ind_sell, y_close, t_open, t_high, t_low
         t_open=t_open, t_high=t_high, t_low=t_low, t_close=t_close, t_volume=t_volume,
         params=params, on_decision=execute, current_date=current_date, y_high=y_high,
         sync_display_fields=sync_display_fields,
+        execution_unavailable_reason=execution_unavailable_reason,
     )
     if return_milli:
         return position, freed_cash_milli, pnl_realized_milli, events

@@ -19,6 +19,12 @@ from core.portfolio_fast_data import (
 from core.portfolio_origin_context import get_portfolio_origin_context
 from core.portfolio_param_runtime import build_portfolio_params_signature
 from core.strategy_params import V16StrategyParams
+from tools.validate.synthetic_premarket_evidence_cases import make_synthetic_premarket_evidence
+from tools.validate.synthetic_portfolio_market import with_synthetic_portfolio_market
+
+build_daily_candidates = with_synthetic_portfolio_market(build_daily_candidates)
+track_normal_setup_signals_for_day = with_synthetic_portfolio_market(track_normal_setup_signals_for_day)
+run_portfolio_timeline = with_synthetic_portfolio_market(run_portfolio_timeline)
 
 
 def _fixture(*, missed_first=False, reentry=False):
@@ -56,7 +62,7 @@ def _fixture(*, missed_first=False, reentry=False):
     def context(data, stats):
         market = {"2330": pack_prepared_stock_data(data)}
         return {"all_dfs_fast": market, "all_pit_stats_index": {"2330": stats},
-                "normal_setup_index": build_normal_setup_index(market)}
+                "normal_setup_index": build_normal_setup_index(market, trading_dates=dates)}
 
     old = context(frame, old_stats)
     changed = frame.copy()
@@ -217,7 +223,7 @@ class PortfolioOriginContextTests(unittest.TestCase):
         new["all_pit_stats_index"] = old["all_pit_stats_index"]
         new["all_dfs_fast"]["2330"]["is_setup"][1] = True
         new["all_dfs_fast"]["2330"]["buy_limit"][1] = 101.
-        new["normal_setup_index"] = build_normal_setup_index(new["all_dfs_fast"])
+        new["normal_setup_index"] = build_normal_setup_index(new["all_dfs_fast"], trading_dates=dates)
         for mode in ("ordinary", "single_member", "multi_member"):
             actual, _ = _run_fixture((dates, params, new_params, old, new), mode, rollover=True)
             fills = actual[1][actual[1]["Type"].str.startswith("買進")]
@@ -303,6 +309,7 @@ class TradePathOriginContextTests(unittest.TestCase):
         dates, params, new_params, old, new = fixture
         data = old['all_dfs_fast']['2330']
         frame = pd.DataFrame({key: data[key] for key in ('Open', 'High', 'Low', 'Close', 'Volume')}, index=dates)
+        frame.attrs["premarket_evidence"] = make_synthetic_premarket_evidence(["2330"])
         caches = {build_portfolio_params_signature(p): tuple(
             context['all_dfs_fast']['2330'][key]
             for key in ('ATR', 'is_setup', 'ind_sell_signal', 'buy_limit'))
@@ -319,7 +326,7 @@ class TradePathOriginContextTests(unittest.TestCase):
             changed_cache = caches[build_portfolio_params_signature(new_params)]
             args = dict(ticker='2330', signal_pos=0, params=params,
                         teacher_effective_date=str(dates[0].date()),
-                        precomputed_signals=original_cache, horizon_end_date=dates[-1])
+                        precomputed_signals=original_cache, horizon_end_date=dates[-1], exchange_calendar=dates)
             expected = simulate_realized_trade_path_label(frame, **args)
             actual = simulate_realized_trade_path_label(
                 frame, **args, active_signal_cache_resolver=lambda day:

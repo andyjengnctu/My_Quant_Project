@@ -13,6 +13,7 @@ from core.console_report import project_relative_display_path
 from core.file_integrity import canonical_json_sha256, compute_file_sha256, load_json_strict
 from core.runtime_domains import RUNTIME_DOMAIN_TRADING, resolve_runtime_output_dir
 from services.trading.account_state import load_trading_account_state
+from services.trading.premarket_context import validate_trading_premarket_receipt
 from services.trading.scanner_state import (
     load_trading_scanner_runtime,
     resolve_trading_candidate_snapshot_path,
@@ -84,6 +85,7 @@ def load_current_trading_proposed_order_plan(
     expected_fingerprint = canonical_json_sha256(payload_core)
     if str(payload.get("plan_fingerprint") or "") != expected_fingerprint:
         raise RuntimeError("Trading proposed-order plan fingerprint 不一致")
+    validate_trading_premarket_receipt(payload)
     if not require_current:
         return payload
 

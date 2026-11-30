@@ -3,6 +3,7 @@ import time
 
 from core.exact_accounting import milli_to_money, money_to_milli
 from core.portfolio_run_state import PortfolioRunState, PremarketReservation
+from core.portfolio_entry_plans import reserve_entry_plans_for_day
 from core.fee_rebate import (
     get_fee_rebate_receivable_milli,
     get_fee_rebate_settled_milli,
@@ -50,6 +51,7 @@ from core.portfolio_fast_data import (
 from core.portfolio_stats import calc_curve_stats, find_sim_start_idx
 from core.portfolio_candidates import build_daily_candidates, track_normal_setup_signals_for_day
 from core.portfolio_entry_policy import resolve_portfolio_execution_contract, resolve_portfolio_entry_source
+from core.portfolio_market_context import bind_portfolio_market_context, current_market_context
 from functools import partial
 from core.portfolio_entries import cleanup_extended_signals_for_day
 from core.portfolio_entry_selection import (
@@ -80,6 +82,7 @@ from core.portfolio_entry_selection_max_dl import (
 )
 
 
+@bind_portfolio_market_context
 def run_portfolio_timeline(
     all_dfs_fast,
     all_standalone_logs,
@@ -103,7 +106,13 @@ def run_portfolio_timeline(
     ensemble_min_agree=None,
     replay_selector_trace_rows=None,
     execution_contract=None, daily_entry_source=None,
+    trading_calendar=None, premarket_evidence_context=None,
 ):
+    # AI註: evaluation boundaries do not turn a ticker's compressed quote index
+    # into a market clock. Include every canonical session inside the request.
+    if len(sorted_dates):
+        first_session, last_session = pd.Timestamp(sorted_dates[0]), pd.Timestamp(sorted_dates[-1])
+        sorted_dates = [d for d in current_market_context()[0] if first_session <= d <= last_session]
     profile_timing_enabled = bool(profile_stats.get("_timing_enabled", True)) if profile_stats is not None else False
     capture_equity_curve = bool(profile_stats.get("capture_equity_curve", False)) if profile_stats is not None else False
     t_portfolio_start = time.perf_counter() if profile_timing_enabled else None
@@ -145,7 +154,7 @@ def run_portfolio_timeline(
     execution_contract = resolve_portfolio_execution_contract(execution_contract)
     daily_source = resolve_portfolio_entry_source(execution_contract, daily_entry_source)
     if daily_source is not None:
-        daily_source.configure_calendar(sorted_dates)
+        daily_source.configure_calendar(current_market_context()[0])
     t0 = time.perf_counter() if profile_timing_enabled else None
     if active_context_resolver is None:
         if pit_stats_index is None:
@@ -156,10 +165,10 @@ def run_portfolio_timeline(
                 for ticker, logs in all_standalone_logs.items():
                     if pit_stats_index.get(ticker) is None:
                         pit_stats_index[ticker] = build_trade_stats_index(logs)
-        normal_setup_index = build_normal_setup_index(all_dfs_fast)
+        normal_setup_index = build_normal_setup_index(all_dfs_fast, current_market_context()[0])
     else:
         pit_stats_index = dict(pit_stats_index or {})
-        normal_setup_index = build_normal_setup_index(all_dfs_fast)
+        normal_setup_index = build_normal_setup_index(all_dfs_fast, current_market_context()[0])
     if profile_timing_enabled:
         build_trade_index_sec = time.perf_counter() - t0
 
@@ -497,6 +506,12 @@ def run_portfolio_timeline(
                     available_cash=available_cash, sizing_equity=sizing_equity,
                     action_candidates=resource_action_candidates_today,
                     max_positions=max_positions, no_entry_capacity=no_entry_capacity_today,
+                    entry_orders=reserve_entry_plans_for_day(
+                        resource_action_candidates_today, available_cash=available_cash,
+                        sizing_equity=sizing_equity, pre_market_occupied=pre_market_position_count,
+                        max_positions=max_positions, params=day_params,
+                        compact_training=bool(is_training and replay_execution_rows is None),
+                    ),
                 )
                 if resource_action_candidates_today:
                     rotation_result = rotate_portfolio_day(
@@ -518,6 +533,7 @@ def run_portfolio_timeline(
                     available_cash=available_cash, sizing_equity=sizing_equity,
                     action_candidates=resource_action_candidates_today,
                     max_positions=max_positions, no_entry_capacity=no_entry_capacity_today,
+                    entry_orders=(),
                 )
             event_result = settle_and_execute_portfolio_day(
                 state=state, reservation=reservation,
@@ -672,6 +688,7 @@ def run_portfolio_timeline(
     last_date = sorted_dates[-1] if len(sorted_dates) > 0 else None
     closeout_params = active_params_resolver(last_date) if (active_params_resolver is not None and last_date is not None) else params
     today_equity, state.normal_trade_count, state.extended_trade_count = closeout_open_positions(
+        all_dfs_fast=all_dfs_fast,
         portfolio=state.portfolio,
         cash=state.cash,
         params=closeout_params,

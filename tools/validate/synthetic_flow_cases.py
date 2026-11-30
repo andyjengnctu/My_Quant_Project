@@ -27,6 +27,12 @@ from .synthetic_portfolio_common import (
     run_synthetic_portfolio_case_checks,
 )
 from .tool_adapters import run_portfolio_sim_tool_check_for_dir, run_scanner_tool_check
+from .synthetic_portfolio_market import with_synthetic_portfolio_market
+
+# These legacy fixtures declare complete synthetic market-date grids.
+build_daily_candidates = with_synthetic_portfolio_market(build_daily_candidates)
+execute_reserved_entries_for_day = with_synthetic_portfolio_market(execute_reserved_entries_for_day)
+cleanup_extended_signals_for_day = with_synthetic_portfolio_market(cleanup_extended_signals_for_day)
 
 
 def _run_failed_fill_no_switch_scenario(base_params, *, case_id, module_name, include_alternate_candidate):
@@ -221,7 +227,7 @@ def validate_synthetic_non_candidate_setup_does_not_seed_extended_signal_case(ba
 
     ticker = "9811"
     all_dfs_fast = {ticker: pack_prepared_stock_data(df)}
-    normal_setup_index = build_normal_setup_index(all_dfs_fast)
+    normal_setup_index = build_normal_setup_index(all_dfs_fast, trading_dates=dates)
     pit_stats_index = {
         ticker: build_trade_stats_index(
             [
@@ -718,7 +724,7 @@ def validate_synthetic_portfolio_entry_preserves_fill_based_first_actionable_cas
 
     ticker = "9832"
     all_dfs_fast = {ticker: pack_prepared_stock_data(df)}
-    normal_setup_index = build_normal_setup_index(all_dfs_fast)
+    normal_setup_index = build_normal_setup_index(all_dfs_fast, trading_dates=dates)
     pit_stats_index = {
         ticker: build_trade_stats_index(
             [
@@ -1129,6 +1135,8 @@ def validate_synthetic_ensemble_reentry_consensus_watchlist_case(base_params):
     from core.portfolio_ensemble import _aggregate_ensemble_candidate_rows
     from core.portfolio_levels import _append_portfolio_extended_shadow_level_rows
     from core.portfolio_exits import settle_portfolio_positions
+    settle_portfolio_positions = with_synthetic_portfolio_market(settle_portfolio_positions)
+    activate_breakout_reentry_signals_for_day = with_synthetic_portfolio_market(activate_breakout_reentry_signals_for_day)
 
     case_id = "SYNTH_ENSEMBLE_REENTRY_CONSENSUS_WATCHLIST"
     results, summary, check, check_true = bind_synthetic_case(case_id, 'ensemble_reentry')

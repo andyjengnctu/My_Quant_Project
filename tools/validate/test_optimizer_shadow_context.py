@@ -15,6 +15,9 @@ from core import entry_plans, extended_signals, portfolio_entries, price_utils
 from core.exact_accounting import infer_security_profile
 from core.portfolio_fast_data import pack_prepared_stock_data
 from core.strategy_params import V16StrategyParams
+from core.market_data_premarket_policy import MarketEvidenceBlocked
+from core.portfolio_market_context import portfolio_market_context
+from tools.validate.synthetic_premarket_evidence_cases import make_synthetic_premarket_evidence
 
 
 STOP_REUSE = '''        # The usual target reference is the same fill used for the initial stop.
@@ -127,15 +130,22 @@ class OptimizerShadowContextTests(unittest.TestCase):
                 100., 3., self.params, ticker=ticker,
                 security_profile=profile, signal_date=dates[0],
             )
-        # A held ticker is removed and a missing market series remains untouched.
+        # Missing required outcomes are blocked under P3, never silently kept.
         seeds['MISSING'] = deepcopy(next(iter(seeds.values())))
         common = dict(portfolio={'2300': {}}, all_dfs_fast=all_fast,
                       today=dates[1], params=self.params, sizing_capital=1000000.)
+        evidence = make_synthetic_premarket_evidence(seeds)
+        with portfolio_market_context(dates, evidence):
+            with self.assertRaises(MarketEvidenceBlocked):
+                portfolio_entries.cleanup_extended_signals_for_day(deepcopy(seeds), **common)
+        del seeds['MISSING']
         expected = deepcopy(seeds)
-        with patch.object(entry_plans, '_resolve_entry_fill_levels', self.reference_levels):
+        with portfolio_market_context(dates, evidence), \
+             patch.object(entry_plans, '_resolve_entry_fill_levels', self.reference_levels):
             portfolio_entries.cleanup_extended_signals_for_day(expected, **common)
         actual = deepcopy(seeds)
         with ExitStack() as stack:
+            stack.enter_context(portfolio_market_context(dates, evidence))
             stack.enter_context(patch.object(portfolio_entries, '_NATIVE_LIVE_SHADOW_BATCH_ENABLED', False))
             stack.enter_context(patch.object(portfolio_entries, '_NATIVE_LIVE_SHADOW_CACHED_BATCH_ENABLED', False))
             capital = stack.enter_context(patch.object(extended_signals, 'build_position_sizing_capital_context',

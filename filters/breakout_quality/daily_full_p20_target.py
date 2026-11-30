@@ -61,7 +61,7 @@ def compute_daily_full_p20_batch(
     maturity = np.full(len(positions), np.datetime64("NaT"), dtype="datetime64[D]")
     forced = np.zeros(len(positions), dtype=bool)
     reasons: list[str] = []
-    prepped = prepare_trade_path_inputs(frame)
+    prepped = prepare_trade_path_inputs(frame, exchange)
     signal_cache: dict[str, tuple] = {}
     entry_cache: dict[str, tuple[np.ndarray, np.ndarray]] = {}
 
@@ -89,15 +89,14 @@ def compute_daily_full_p20_batch(
     forced_count = 0
     for idx, position in enumerate(positions):
         position = int(position)
-        if position + 1 >= len(dates) or dates[position] >= final_session:
+        if dates[position] >= final_session:
             reasons.append("no_future_executable_research_session")
             continue
-        trade_day = dates[position + 1]
         day_at_exchange = int(exchange_positions[idx])
-        if (day_at_exchange + 1 >= len(exchange) or
-                trade_day != exchange[day_at_exchange + 1]):
-            reasons.append("next_exchange_session_quote_unavailable")
+        if day_at_exchange + 1 >= len(exchange):
+            reasons.append("no_future_executable_research_session")
             continue
+        trade_day = exchange[day_at_exchange + 1]
         if trade_day > final_session:
             reasons.append("no_future_executable_research_session")
             continue

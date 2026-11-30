@@ -1626,6 +1626,12 @@ def validate_exact_accounting_single_vs_portfolio_parity_case(_base_params):
         extended_trade_count=0,
         last_date=pd.Timestamp("2025-01-03"),
         fee_rebate_state=portfolio_rebate_state,
+        all_dfs_fast={"2330": {
+            pd.Timestamp("2025-01-03"): {
+                "Open":110.,"High":111.,"Low":109.,"Close":110.,"Volume":1000.,
+            },
+            "premarket_evidence": {},
+        }},
     )
 
     check("single_and_portfolio_closeout_final_cash_match", single_state["current_capital_milli"], portfolio_cash_milli)

@@ -9,6 +9,7 @@ from core.data_utils import get_required_min_rows
 from core.trading_lifecycle_plans import frozen_lineage_origin_date, resolve_confirmed_entry_plan_from_frame
 from services.trading.lifecycle_context import resolve_trading_lifecycle_context
 from services.trading.market_data_consumer import load_trading_v2_sanitized_ohlcv_frame
+from services.trading.premarket_context import bind_trading_session_path_evidence
 
 
 def resolve_trading_confirmed_entry_seed(project_root, *, ticker, lineage, params,
@@ -34,6 +35,10 @@ def resolve_trading_confirmed_entry_seed(project_root, *, ticker, lineage, param
     frame = load_trading_v2_sanitized_ohlcv_frame(
         context.view, ticker=ticker, through_date=fill.strftime("%Y-%m-%d"),
         min_rows=get_required_min_rows(params),
+    )
+    bind_trading_session_path_evidence(
+        project_root, view=context.view, ticker=ticker, frame=frame,
+        through_date=fill.strftime("%Y-%m-%d"), context=getattr(context, "market_evidence", None),
     )
     intent = deepcopy(entry) if entry is not None else {
         "ticker": ticker, "origin": "scanner_strategy", "management_lineage": lineage,

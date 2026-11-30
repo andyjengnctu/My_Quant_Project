@@ -230,6 +230,7 @@ def step_position_management(
     position, *, y_atr, y_ind_sell, y_close, t_open, t_high, t_low,
     t_close, t_volume, params, on_decision: Callable[[PositionExitDecision], bool],
     current_date=None, y_high=None, sync_display_fields=True,
+    execution_unavailable_reason=None,
 ):
     """Run the sole ordered existing-position session transition.
 
@@ -237,6 +238,8 @@ def step_position_management(
     applied by its execution adapter. A read-only adapter returns False, leaving
     quantity, sold-half and deferred obligations untouched. An unacknowledged
     half-exit never suppresses a later full protection decision.
+    AI註: a verified session without execution can consume completed information
+    and retain exit obligations without inventing an intraday price or touch.
     """
     events = []
     if int(position.get("qty", 0) or 0) <= 0:
@@ -245,7 +248,7 @@ def step_position_management(
     pending = position.get("pending_exit_action")
     pending_tp_unfilled = False
     if pending in {"STOP", "TP_HALF"}:
-        block = get_exit_sell_block_reason(t_open, t_high, t_low, t_close, t_volume, y_close, ticker=position.get("ticker"))
+        block = execution_unavailable_reason or get_exit_sell_block_reason(t_open, t_high, t_low, t_close, t_volume, y_close, ticker=position.get("ticker"))
         qty = position["qty"] if pending == "STOP" else int(position.get("pending_exit_remaining_qty", calc_half_take_profit_sell_qty(position["qty"], params.tp_percent)))
         if block is not None:
             _deliver_position_exit_decision(
@@ -274,12 +277,15 @@ def step_position_management(
 
     _update_trailing_stop(position, y_high=y_high, y_atr=y_atr, params=params, sync_display_fields=sync_display_fields)
     if y_ind_sell:
-        block = get_exit_sell_block_reason(t_open, t_high, t_low, t_close, t_volume, y_close, ticker=position.get("ticker"))
+        block = execution_unavailable_reason or get_exit_sell_block_reason(t_open, t_high, t_low, t_close, t_volume, y_close, ticker=position.get("ticker"))
         reference = None if block is not None else adjust_long_sell_fill_price(t_open, ticker=position.get("ticker"))
         _deliver_position_exit_decision(
             position, on_decision=on_decision, events=events, current_date=current_date,
             event="IND_SELL", qty=position["qty"], reference=reference, block=block,
         )
+        return events
+
+    if execution_unavailable_reason is not None:
         return events
 
     stop, tp = resolve_position_intraday_exit_hits(position, t_high=t_high, t_low=t_low, params=params)

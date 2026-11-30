@@ -927,6 +927,11 @@ def fill_trading_pending_entry(
         context.view, ticker=entry["ticker"], through_date=fill_date,
         min_rows=get_required_min_rows(params),
     )
+    from services.trading.premarket_context import bind_trading_session_path_evidence
+    bind_trading_session_path_evidence(
+        project_root, view=context.view, ticker=entry["ticker"], frame=frame,
+        through_date=fill_date, context=getattr(context, "market_evidence", None),
+    )
     acquisition_seed = resolve_confirmed_entry_plan_from_frame(
         entry=entry, frame=frame, params=params, fill_date=fill_date,
     )

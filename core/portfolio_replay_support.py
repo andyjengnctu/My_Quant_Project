@@ -4,6 +4,7 @@ import time
 import pandas as pd
 
 from core.trade_plans import clone_shadow_position
+from core.market_data_premarket_policy import MarketEvidenceBlocked
 
 
 def _format_replay_elapsed(seconds):
@@ -22,6 +23,9 @@ def _format_replay_date(today):
 def _run_portfolio_replay_phase(today, phase, callback, /, *args, **kwargs):
     try:
         return callback(*args, **kwargs)
+    except MarketEvidenceBlocked:
+        # AI註: missing external truth is not a failed trial or a no-fill result.
+        raise
     except Exception as exc:
         raise RuntimeError(
             f"portfolio replay 失敗 | date={_format_replay_date(today)} | "

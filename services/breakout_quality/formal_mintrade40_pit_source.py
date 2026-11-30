@@ -19,6 +19,7 @@ import pandas as pd
 
 from core.mintrade40_teacher_asof import mintrade40_teacher_asof_sha256
 from core.portfolio_param_runtime import build_portfolio_params_signature
+from filters.breakout_quality.trade_path_label import next_trade_path_sessions
 from filters.breakout_quality.daily_trade40_target import (
     ExecutableMinPeriod, resolve_historical_min_period,
     HORIZON_SESSIONS, compute_counterfactual_trade40_batch,
@@ -274,18 +275,11 @@ def materialize_formal_mintrade40_pit_labels(
     positions = np.asarray(positions, dtype=np.int64)
     if positions.ndim != 1 or not len(positions):
         raise FormalMinTrade40PITBlocked("No historical training candidate positions")
-    if np.any(positions < 0) or np.any(positions + 1 >= len(frame)):
+    if np.any(positions < 0) or np.any(positions >= len(frame)):
         raise FormalMinTrade40PITBlocked("Candidate lacks a pre-FIT-cutoff executable session")
     dates = pd.DatetimeIndex(frame.index).normalize()
     if np.any(np.diff(positions) <= 0):
         raise FormalMinTrade40PITBlocked("Training sample positions must be unique and ordered")
-    preflight = verify_formal_mintrade40_pit_source(
-        source, expected_seed=expected_seed,
-        information_dates=dates.take(positions),
-        executable_dates=dates.take(positions + 1),
-        fit_cutoff=cutoff,
-    )
-    preflight["fold_teacher_as_of_sha256"] = as_of_digest
     calendar = pd.DatetimeIndex(exchange_calendar).normalize()
     if calendar.has_duplicates or not calendar.is_monotonic_increasing:
         raise FormalMinTrade40PITBlocked("Non-canonical market session calendar")
@@ -293,6 +287,13 @@ def materialize_formal_mintrade40_pit_labels(
     market_pos = calendar.get_indexer(dates.take(positions))
     if np.any(market_pos < 0):
         raise FormalMinTrade40PITBlocked("Training stock-day is absent from exchange calendar")
+    preflight = verify_formal_mintrade40_pit_source(
+        source, expected_seed=expected_seed,
+        information_dates=dates.take(positions),
+        executable_dates=next_trade_path_sessions(dates.take(positions), calendar),
+        fit_cutoff=cutoff,
+    )
+    preflight["fold_teacher_as_of_sha256"] = as_of_digest
     def compute_batch(*, include_net_pnl: bool):
         return compute_counterfactual_trade40_batch(
             frame, positions, ticker=ticker, schedule=source.schedule,

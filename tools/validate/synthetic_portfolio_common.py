@@ -10,6 +10,7 @@ from core.portfolio_engine import run_portfolio_timeline
 from core.portfolio_fast_data import pack_prepared_stock_data, prep_stock_data_and_trades
 
 from .checks import add_check, build_portfolio_stats_payload, make_synthetic_validation_params
+from .synthetic_portfolio_market import with_synthetic_portfolio_market
 from .synthetic_fixtures import (
     build_synthetic_competing_candidates_case as fixture_build_synthetic_competing_candidates_case,
     build_synthetic_extended_miss_buy_case as fixture_build_synthetic_extended_miss_buy_case,
@@ -18,6 +19,8 @@ from .synthetic_fixtures import (
     build_synthetic_same_day_sell_block_case as fixture_build_synthetic_same_day_sell_block_case,
     build_synthetic_unexecutable_half_tp_case as fixture_build_synthetic_unexecutable_half_tp_case,
 )
+
+run_portfolio_timeline = with_synthetic_portfolio_market(run_portfolio_timeline)
 
 
 def build_synthetic_half_tp_full_year_case(base_params):

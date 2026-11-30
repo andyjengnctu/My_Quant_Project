@@ -316,7 +316,7 @@ def activate_breakout_reentry_signals_for_day(
     if not active_reentry_watchlist:
         return 0
 
-    from core.portfolio_fast_access import get_fast_close, get_fast_dates, get_fast_pos, get_fast_security_profile, get_fast_value
+    from core.portfolio_fast_access import get_fast_extended_day_market_values, get_fast_security_profile
 
     activated = 0
     watch_tickers = tuple(active_reentry_watchlist) if training_fast_path else tuple(sorted(active_reentry_watchlist))
@@ -340,32 +340,28 @@ def activate_breakout_reentry_signals_for_day(
         state_all_dfs_fast = resolve_portfolio_origin_market_data(state, all_dfs_fast)
         fast_df = state_all_dfs_fast.get(ticker)
         if fast_df is None:
+            from core.market_data_premarket_policy import MarketEvidenceBlocked
+            raise MarketEvidenceBlocked(f'BLOCKED: reentry watch has no market data: {ticker} {today}')
+
+        # AI註: completed-bar reentry checks cannot depend on today's quote
+        # existence. Keep the original bar clock and check each bar only once.
+        snapshot = get_fast_extended_day_market_values(fast_df, today)
+        if snapshot[1] is None:
             continue
-
-        if training_fast_path and isinstance(fast_df, dict) and fast_df.get("_packed_market_data", False) is True:
-            t_pos = int(fast_df["date_to_pos"].get(today, -1))
-            if t_pos <= 0:
-                continue
-            y_pos = t_pos - 1
-            signal_date = fast_df["dates"][y_pos]
-            y_close = float(fast_df["Close"][y_pos])
-            y_atr = float(fast_df["ATR"][y_pos])
-            state["bars_checked"] = int(state.get("bars_checked", 0) or 0) + 1
-        else:
-            t_pos = get_fast_pos(fast_df, today)
-            if t_pos <= 0:
-                continue
-            y_pos = t_pos - 1
-            dates = get_fast_dates(fast_df)
-            signal_date = dates[y_pos]
-            signal_date_key = _format_date_key(signal_date)
-            if state.get("last_checked_date") == signal_date_key:
-                continue
-
-            y_close = get_fast_close(fast_df, pos=y_pos)
-            y_atr = get_fast_value(fast_df, "ATR", pos=y_pos)
-            state["last_checked_date"] = signal_date_key
-            state["bars_checked"] = int(state.get("bars_checked", 0) or 0) + 1
+        from core.market_data_premarket_policy import require_completed_prefix_gaps
+        from core.portfolio_market_context import current_market_context, resolve_portfolio_evidence
+        require_completed_prefix_gaps(
+            stock_id=ticker, frame=fast_df, information_date=snapshot[2],
+            execution_date=today, trading_dates=current_market_context()[0],
+            context=resolve_portfolio_evidence(fast_df),
+        )
+        signal_date = snapshot[2]
+        signal_date_key = _format_date_key(signal_date)
+        if state.get("last_checked_date") == signal_date_key:
+            continue
+        y_atr, _, y_close, _ = snapshot[1]
+        state["last_checked_date"] = signal_date_key
+        state["bars_checked"] = int(state.get("bars_checked", 0) or 0) + 1
 
         signal_state = create_breakout_reentry_signal_state(
             state,

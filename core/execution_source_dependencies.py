@@ -18,6 +18,7 @@ class ExecutionSourceCapability:
 
 
 _TRADE_NUMERICS = ('core/position_step.py',
+ 'core/market_data_premarket_policy.py',
  'core/position_management.py',
  'core/exit_priority.py',
  'core/entry_plans.py',
@@ -33,6 +34,7 @@ _TRADE_NUMERICS = ('core/position_step.py',
  'core/capital_policy.py')
 
 _PORTFOLIO_CANDIDATES = ('core/portfolio_engine.py',
+ 'core/portfolio_market_context.py',
  'core/portfolio_day_candidates.py',
  'core/portfolio_candidate_admission.py',
  'core/portfolio_candidates.py',
@@ -64,6 +66,7 @@ _PORTFOLIO_CANDIDATES = ('core/portfolio_engine.py',
  'core/backtest_core.py',
  'core/backtest_finalize.py',
  'core/history_filters.py',
+ 'services/market_data/research_execution_context.py',
  'services/portfolio_replay.py',
  'services/portfolio_replay_runtime.py')
 

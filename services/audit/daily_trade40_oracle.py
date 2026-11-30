@@ -16,6 +16,7 @@ import os
 import tempfile
 import zipfile
 from pathlib import Path
+from services.market_data.research_execution_context import research_market_execution_identity
 from typing import Any, Callable, Mapping
 
 import numpy as np
@@ -245,7 +246,7 @@ def _compute_ticker_outcome(
     horizon: int | None, cutoff: pd.Timestamp, metric: str,
 ) -> tuple[int, pd.DataFrame, int, int]:
     index, ticker, path, dates = job
-    frame = load_dataset_frame(Path(path), ticker, min_rows=1)
+    frame = load_dataset_frame(Path(path), ticker, min_rows=1, include_execution_evidence=True)
     positions = pd.DatetimeIndex(frame.index).normalize().get_indexer(dates)
     if (positions < 0).any():
         raise DailyTrade40OracleBlockedError(f"Feature stock-day missing sanitized price: {ticker}")
@@ -444,6 +445,7 @@ def build_daily_universal_trade40_oracle_scores(
                 raise DailyTrade40OracleBlockedError("Oracle truth REUSE requires verified OHLCV SHA")
             cache_identity = {
                 "schema": _TRUTH_CACHE_SCHEMA,
+                "market_execution_inputs": research_market_execution_identity(root),
                 "target_id": target_id, "dataset": str(dataset),
                 "filter_id": str(filter_id), "profile_id": str(profile_id),
                 "evaluation_start": str(start_day.date()),
@@ -481,7 +483,8 @@ def build_daily_universal_trade40_oracle_scores(
             raise DailyTrade40OracleBlockedError("Duplicate canonical price ticker source")
         # Calendar depends only on the certified price inventory, not on
         # horizon or P16 seed; reuse within this worker for subsequent Targets.
-        calendar_key = (str(root), str(dataset), str(price_sha256))
+        calendar_key = (str(root), str(dataset), str(price_sha256),
+                        canonical_json_sha256(research_market_execution_identity(root)))
         exchange = (exchange_calendar_cache.get(calendar_key)
                     if exchange_calendar_cache is not None and is_sha256_hex(price_sha256)
                     else None)

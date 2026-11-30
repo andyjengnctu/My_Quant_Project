@@ -1,6 +1,8 @@
 from math import isfinite
 
-from core.exact_accounting import milli_to_money
+from core.exact_accounting import milli_to_money, coerce_money_like_to_milli
+from core.portfolio_origin_context import get_portfolio_origin_context
+from types import MappingProxyType
 from core.trade_plans import (
     build_cash_capped_entry_plan,
     clone_shadow_position,
@@ -120,4 +122,30 @@ def _resolve_training_entry_plan(candidate_row, available_cash_milli, params, si
             and candidate_row.get('_ensemble_context') is None
         ),
     )
+
+
+def reserve_entry_plans_for_day(candidates, *, available_cash, sizing_equity,
+                                pre_market_occupied, max_positions, params,
+                                compact_training=False):
+    """Freeze every order and spending reservation before reading any outcome."""
+    budget = coerce_money_like_to_milli(available_cash)
+    occupied = int(pre_market_occupied)
+    orders = []
+    for candidate in candidates:
+        if occupied >= int(max_positions):
+            break
+        if candidate.get('is_orderable') is False:
+            continue
+        origin = get_portfolio_origin_context(candidate)
+        policy = origin.params if origin is not None else candidate.get('params_obj') or params
+        plan = (_resolve_training_entry_plan(candidate, budget, policy, sizing_equity)
+                if compact_training else _build_cash_capped_entry_plan_for_candidate(
+                    candidate, None, budget, policy, sizing_equity, copy_shadow_position=False))
+        if plan is None:
+            continue
+        cost = int(plan.get('reserved_cost_milli', plan.get('proj_cost_milli', 0)) or 0)
+        orders.append((MappingProxyType(dict(candidate)), MappingProxyType(dict(plan)), policy, budget))
+        budget -= cost
+        occupied += 1
+    return tuple(orders)
 

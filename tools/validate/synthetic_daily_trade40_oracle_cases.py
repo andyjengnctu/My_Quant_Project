@@ -58,6 +58,7 @@ def definition(*, full_cycle: bool = False):
 
 
 def source_fixture():
+    from tools.validate.synthetic_premarket_evidence_cases import make_synthetic_premarket_evidence
     trading = pd.bdate_range("2020-10-01", periods=160).difference(
         pd.DatetimeIndex(["2021-01-01"]))
     frames = {}
@@ -65,6 +66,8 @@ def source_fixture():
     for ticker, price_delta in (("2330", .22), ("2317", -.15)):
         base_days, frame, params, period = fixture(count=len(trading))
         frame.index = trading
+        frame.attrs["premarket_evidence"] = make_synthetic_premarket_evidence((ticker,))
+        frame.attrs["exchange_calendar"] = trading.strftime("%Y-%m-%d").tolist()
         close = 100. + price_delta * np.arange(len(trading))
         for c in ("Open", "High", "Low", "Close"):
             frame[c] = close + ({"Open":0.,"High":2.,"Low":-2.,"Close":0.}[c])

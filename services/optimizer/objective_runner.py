@@ -357,6 +357,7 @@ def evaluate_prepared_train_score(session, *, ai_params, prep_result, search_sco
                 profile_stats=pf_profile,
                 verbose=False,
                 pit_stats_index=all_pit_stats_index,
+                trading_calendar=sorted(prep_result["master_dates"]),
             )
         )
         normal_trade_count = portfolio_metrics.normal_trade_count
@@ -578,6 +579,7 @@ def evaluate_prepared_inner_validate_score(session, *, ai_params, prep_result, v
                 profile_stats=pf_profile,
                 verbose=False,
                 pit_stats_index=all_pit_stats_index,
+                trading_calendar=sorted(prep_result["master_dates"]),
             )
         )
     min_full_year_return_pct = float(pf_profile.get("min_full_year_return_pct", 0.0))

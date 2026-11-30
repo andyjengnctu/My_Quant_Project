@@ -31,6 +31,9 @@ from core.portfolio_fast_data import calc_mark_to_market_equity, pack_static_mar
 from core.runtime_domains import RUNTIME_DOMAIN_TRADING
 from services.trading.account_state import load_trading_account_state
 from services.trading.market_data_consumer import load_trading_v2_sanitized_ohlcv_frame, open_trading_v2_consumer_view
+from services.trading.premarket_context import (
+    require_trading_lifecycle_observations, resolve_trading_premarket_context,
+)
 from services.trading.proposed_order_state import (
     PROPOSED_ORDER_SCHEMA_VERSION,
     PROPOSED_ORDER_STATUS,
@@ -59,12 +62,12 @@ def _position_security_profile(record: dict[str, Any]):
     return None
 
 
-def _build_account_mark_inputs(*, project_root: Path, state: dict[str, Any], information_date: str):
+def _build_account_mark_inputs(*, project_root: Path, state: dict[str, Any], information_date: str, view=None):
     target_date = pd.Timestamp(information_date)
     portfolio: dict[str, dict[str, Any]] = {}
     all_dfs_fast: dict[str, dict[pd.Timestamp, dict[str, float]]] = {}
     marks: list[dict[str, Any]] = []
-    view = open_trading_v2_consumer_view(project_root)
+    view = view if view is not None else open_trading_v2_consumer_view(project_root)
 
     for ticker, record in sorted((state.get("positions") or {}).items()):
         broker = record.get("broker") or {}
@@ -81,6 +84,10 @@ def _build_account_mark_inputs(*, project_root: Path, state: dict[str, Any], inf
         if usable.empty:
             raise RuntimeError(f"Trading 持股 {ticker} 在 {information_date} 前沒有合法收盤價")
         mark_date = pd.Timestamp(usable.index[-1])
+        require_trading_lifecycle_observations(
+            project_root, view=view, ticker=ticker, frame=usable,
+            start_date=mark_date.strftime("%Y-%m-%d"), through_date=information_date,
+        )
         mark_close = float(usable["Close"].iloc[-1])
         remaining_cost_milli = int(broker.get("remaining_cost_basis_milli") or 0)
         average_cost = calc_average_price_from_total_milli(remaining_cost_milli, qty)
@@ -230,10 +237,16 @@ def build_trading_proposed_order_plan(*, project_root: str | Path) -> dict[str, 
     occupied = len(state.get("positions") or {})
     free_slots = max(0, max_positions - occupied)
 
+    view = open_trading_v2_consumer_view(root)
+    premarket = resolve_trading_premarket_context(
+        root, view=view, information_date=str(runtime["latest_data_date"]),
+    )
+
     portfolio, all_dfs_fast, marks = _build_account_mark_inputs(
         project_root=root,
         state=state,
         information_date=str(runtime["latest_data_date"]),
+        view=view,
     )
     sizing_equity = float(
         calc_mark_to_market_equity(
@@ -256,11 +269,15 @@ def build_trading_proposed_order_plan(*, project_root: str | Path) -> dict[str, 
     allocator_candidates: list[dict[str, Any]] = []
     skipped_held: list[str] = []
     skipped_zero_qty: list[str] = []
+    skipped_premarket: list[str] = []
     for raw_row in list(snapshot.get("candidate_rows") or []):
         row = dict(raw_row)
         ticker = str(row.get("ticker") or "").strip()
         if ticker in held_tickers:
             skipped_held.append(ticker)
+            continue
+        if not premarket.permits(ticker):
+            skipped_premarket.append(ticker)
             continue
         candidate_params, _representative_member = resolve_trading_candidate_frozen_params(row)
         candidate = _build_allocator_candidate(row, sizing_equity=sizing_equity, params=candidate_params)
@@ -340,6 +357,8 @@ def build_trading_proposed_order_plan(*, project_root: str | Path) -> dict[str, 
         "strategy_id": runtime["profile"].strategy_id,
         "param_selector": runtime["profile"].param_selector,
         "information_date": str(runtime["latest_data_date"]),
+        "execution_date": premarket.execution_date,
+        "premarket_eligibility": premarket.receipt(),
         "account_revision": account_revision,
         "selected_params_sha256": current_param_sha,
         "param_member_count": int(runtime["member_count"]),
@@ -358,6 +377,7 @@ def build_trading_proposed_order_plan(*, project_root: str | Path) -> dict[str, 
         "cash_after_reservation": milli_to_money(int(reservation["remaining_cash_milli"])),
         "held_tickers_skipped": sorted(set(skipped_held)),
         "zero_qty_candidates_skipped": sorted(set(skipped_zero_qty)),
+        "premarket_excluded_tickers": sorted(set(skipped_premarket)),
         "position_marks": marks,
         "orders": orders,
         "account_mutated": False,

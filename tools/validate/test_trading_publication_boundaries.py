@@ -156,12 +156,16 @@ class JournalGateTests(unittest.TestCase):
             reserved_cost_milli=100000, management_lineage=lineage,
         ))
         tx = resolve_trading_pending_entry_transaction_path(self.root)
+        import pandas as pd
+        from tools.validate.trading_premarket_fixtures import SyntheticTradingEvidenceView
+        frame = pd.DataFrame({"Open": 100., "High": 101., "Low": 99., "Close": 100., "Volume": 1000.},
+                             index=pd.to_datetime(["2026-11-20", "2026-11-23"]))
         with ExitStack() as stack:
             stack.enter_context(patch.object(transfers, "preview_trading_pending_entry_fill",
                                              return_value={"entry": entry}))
             stack.enter_context(patch.object(transfers, "resolve_trading_lifecycle_context",
-                                             return_value=SimpleNamespace(finalized_date="2026-11-24", view=object())))
-            stack.enter_context(patch.object(transfers, "load_trading_v2_sanitized_ohlcv_frame", return_value=object()))
+                                             return_value=SimpleNamespace(finalized_date="2026-11-24", view=SyntheticTradingEvidenceView({"2330": frame}))))
+            stack.enter_context(patch.object(transfers, "load_trading_v2_sanitized_ohlcv_frame", return_value=frame))
             stack.enter_context(patch.object(transfers, "resolve_confirmed_entry_plan_from_frame", return_value=seed))
             def transfer():
                 return transfers.fill_trading_pending_entry(

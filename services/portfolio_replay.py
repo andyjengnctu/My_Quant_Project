@@ -42,6 +42,7 @@ from core.portfolio_entry_policy import (
     resolve_portfolio_execution_contract, daily_execution_uses_common_filters,
 )
 from core.portfolio_run_result import append_portfolio_replay_profile
+from services.market_data.research_execution_context import research_market_execution_identity as premarket_execution_identity
 from core.portfolio_fast_data import (
     build_normal_setup_index,
     build_score_single_stock_profile_fields,
@@ -280,7 +281,9 @@ def _load_contexts_for_active_schedule(
                     ticker: build_trade_stats_index(logs)
                     for ticker, logs in (context.get("all_trade_logs") or {}).items()
                 }
-            context["normal_setup_index"] = build_normal_setup_index(context.get("all_dfs_fast") or {})
+            context["normal_setup_index"] = build_normal_setup_index(
+                context.get("all_dfs_fast") or {}, context.get("sorted_dates"),
+            )
             contexts_by_signature[signature] = context
         contexts_by_effective_date[record["effective_date_text"]] = contexts_by_signature[signature]
     return contexts_by_effective_date
@@ -293,7 +296,9 @@ def _prepare_context_for_ensemble_replay(context, *, keep_trade_logs=False):
             ticker: build_trade_stats_index(logs)
             for ticker, logs in (replay_context.get("all_trade_logs") or {}).items()
         }
-    replay_context["normal_setup_index"] = build_normal_setup_index(replay_context.get("all_dfs_fast") or {})
+    replay_context["normal_setup_index"] = build_normal_setup_index(
+        replay_context.get("all_dfs_fast") or {}, replay_context.get("sorted_dates"),
+    )
     if not keep_trade_logs and replay_context.get("all_pit_stats_index"):
         replay_context["all_trade_logs"] = {}
     return replay_context
@@ -499,6 +504,7 @@ def _build_portfolio_prepared_cache_paths(data_dir, csv_inputs, params, *, inclu
         "params_signature": params_sig,
         "include_trade_logs": bool(include_trade_logs),
         "raw_universe_required_min_rows": coerce_raw_universe_required_min_rows(raw_universe_required_min_rows, allow_none=True),
+        "market_execution_inputs": premarket_execution_identity(PROJECT_ROOT),
     }
     mode = execution_contract.daily_execution_contract
     if mode != "legacy_daily_close_v1":
@@ -534,9 +540,10 @@ def _load_portfolio_prepared_cache(cache_paths):
         "params_signature",
         "include_trade_logs",
         "raw_universe_required_min_rows",
+        "market_execution_inputs",
         *(("daily_execution_contract",) if "daily_execution_contract" in expected_meta else ()),
     ):
-        if str(meta.get(key, "")) != str(expected_meta.get(key, "")):
+        if meta.get(key) != expected_meta.get(key):
             return None
     try:
         with open(payload_path, "rb") as handle:
@@ -617,119 +624,25 @@ def _resolve_portfolio_prep_workers(raw_data_count: int) -> int:
 
 
 def _load_portfolio_market_context_sequential(data_dir, params, *, verbose=True, raw_universe_required_min_rows=None, execution_contract=None):
+    # Share the canonical raw loader and sequential preparation owner. Loading
+    # the complete eligible batch first fixes its original DATA_END before any
+    # ticker can compute a standalone trade path or PIT history.
     execution_contract = resolve_portfolio_execution_contract(execution_contract)
-    def vprint(*args, **kwargs):
-        if verbose:
-            print(*args, **kwargs)
-
-    vprint(f"{C_CYAN}📦 正在預載入歷史軌跡，構建真實時間軸...{C_RESET}")
-    all_dfs_fast, all_trade_logs, master_dates = {}, {}, set()
-    load_issue_lines = []
-    total_invalid_rows = 0
-    total_duplicate_dates = 0
-    total_dropped_rows = 0
-    total_skipped_insufficient = 0
-    total_sanitize_issue_tickers = 0
-
-    csv_inputs, duplicate_file_issue_lines = discover_unique_csv_inputs(data_dir)
-    load_issue_lines.extend(duplicate_file_issue_lines)
-    total_files = len(csv_inputs)
     min_rows_needed = _resolve_required_min_rows_for_raw_universe(
-        [params],
-        raw_universe_required_min_rows=raw_universe_required_min_rows,
+        [params], raw_universe_required_min_rows=raw_universe_required_min_rows,
     )
-
-    for count, (ticker, file_path) in enumerate(csv_inputs, start=1):
-        try:
-            raw_df = pd.read_csv(file_path)
-
-            if len(raw_df) < min_rows_needed:
-                total_skipped_insufficient += 1
-                load_issue_lines.append(
-                    f"[資料不足] {ticker}: 原始資料列數不足 ({len(raw_df)})，至少需要 {min_rows_needed} 筆"
-                )
-                continue
-
-            df, sanitize_stats = sanitize_ohlcv_dataframe(raw_df, ticker, min_rows=min_rows_needed)
-            invalid_row_count = sanitize_stats['invalid_row_count']
-            duplicate_date_count = sanitize_stats['duplicate_date_count']
-            dropped_row_count = sanitize_stats['dropped_row_count']
-
-            total_invalid_rows += invalid_row_count
-            total_duplicate_dates += duplicate_date_count
-            total_dropped_rows += dropped_row_count
-
-            if dropped_row_count > 0:
-                total_sanitize_issue_tickers += 1
-                load_issue_lines.append(
-                    f"[清洗] {ticker}: 清洗移除 {dropped_row_count} 列 "
-                    f"(異常OHLCV={invalid_row_count}, 重複日期={duplicate_date_count})"
-                )
-
-            if daily_execution_uses_common_filters(execution_contract.daily_execution_contract):
-                # Daily Full's is_setup is a daily eligibility mask, not a
-                # Breakout entry. Reuse the canonical dynamic-signal producer
-                # instead of inventing standalone Breakout trade history.
-                dynamic, logs, _ = prep_optimizer_stock_data_bundle(
-                    df, params, ticker=ticker, include_trade_logs=True,
-                    include_pit_stats_index=False,
-                    execution_contract=execution_contract,
-                )
-                all_dfs_fast[ticker] = merge_static_market_with_dynamic(
-                    pack_static_market_data(df), dynamic,
-                )
-                master_dates.update(df.index)
-            else:
-                prep_df, logs = prep_stock_data_and_trades(df, params)
-                master_dates.update(prep_df.index)
-                all_dfs_fast[ticker] = pack_prepared_stock_data(prep_df)
-            all_trade_logs[ticker] = logs
-
-        except (OSError, pd.errors.EmptyDataError, pd.errors.ParserError, ValueError, KeyError, IndexError, TypeError, RuntimeError) as e:
-            if is_insufficient_data_error(e):
-                total_skipped_insufficient += 1
-                load_issue_lines.append(f"[資料不足] {ticker}: {type(e).__name__}: {e}")
-                continue
-            raise RuntimeError(
-                f"預載入失敗: ticker={ticker} | {format_exception_summary(e)}"
-            ) from e
-
-        if count % LOAD_PROGRESS_EVERY == 0 or count == total_files:
-            vprint(
-                f"{C_GRAY}   預載入進度: [{count}/{total_files}] "
-                f"成功:{len(all_dfs_fast)} | 資料不足:{total_skipped_insufficient}{C_RESET}",
-                end="\r",
-                flush=True,
-            )
-
-    load_log_path = write_issue_log("portfolio_sim_load_issues", load_issue_lines, log_dir=OUTPUT_DIR) if load_issue_lines else None
-
-    vprint(" " * 160, end="\r")
-    if load_log_path:
-        vprint(f"{C_YELLOW}注意：預載入摘要已寫入: {project_relative_display_path(load_log_path, project_root=PROJECT_ROOT)}{C_RESET}")
-    if not all_dfs_fast:
-        raise RuntimeError("未能成功載入任何股票資料！")
-
-    sorted_dates = sorted(master_dates)
-    vprint(
-        f"\n{C_GREEN}✅ 預處理完成！共載入 {len(all_dfs_fast)} 檔標的，"
-        f"移除 {total_dropped_rows} 列資料 "
-        f"(異常OHLCV={total_invalid_rows}, 重複日期={total_duplicate_dates})，"
-        f"候選清洗 {total_sanitize_issue_tickers} 檔，"
-        f"資料不足跳過 {total_skipped_insufficient} 檔。{C_RESET}\n"
+    raw_data_cache = load_all_raw_data(data_dir, min_rows_needed, OUTPUT_DIR, verbose=verbose)
+    if not raw_data_cache:
+        raise RuntimeError("No usable raw market data for sequential portfolio preparation")
+    return _prepare_portfolio_context_from_raw_sequential(
+        raw_data_cache, params, verbose=verbose, execution_contract=execution_contract,
     )
-    return {
-        "all_dfs_fast": all_dfs_fast,
-        "all_trade_logs": all_trade_logs,
-        "all_pit_stats_index": {},
-        "sorted_dates": sorted_dates,
-        "prep_wall_sec": 0.0,
-        "prep_mode": "sequential",
-    }
-
 
 
 def _prepare_portfolio_context_from_raw_sequential(raw_data_cache, params, *, verbose=True, execution_contract=None):
+    from core.market_data_premarket_policy import MarketEvidenceBlocked
+    from services.market_data.research_execution_context import bind_research_execution_context
+    bind_research_execution_context(raw_data_cache, declare_batch_end=True)
     execution_contract = resolve_portfolio_execution_contract(execution_contract)
     def vprint(*args, **kwargs):
         if verbose:
@@ -754,6 +667,10 @@ def _prepare_portfolio_context_from_raw_sequential(raw_data_cache, params, *, ve
             all_trade_logs[ticker] = logs
             all_pit_stats_index[ticker] = pit_stats_index
             master_dates.update(df.index)
+        except MarketEvidenceBlocked:
+            # A necessary missing outcome aborts preparation; it is not a
+            # deficient ticker that may be removed from the execution pool.
+            raise
         except (OSError, pd.errors.EmptyDataError, pd.errors.ParserError, ValueError, KeyError, IndexError, TypeError, RuntimeError) as exc:
             if is_insufficient_data_error(exc):
                 prep_issue_lines.append(f"[資料不足] {ticker}: {type(exc).__name__}: {exc}")
@@ -1000,6 +917,7 @@ def run_portfolio_simulation_prepared(all_dfs_fast, all_trade_logs, sorted_dates
         replay_execution_rows=replay_execution_rows,
         replay_selector_trace_rows=replay_selector_trace_rows,
         execution_contract=execution_contract,
+        trading_calendar=sorted_dates,
     )
     return append_portfolio_replay_profile(result, pf_profile)
 
@@ -1132,6 +1050,7 @@ def run_portfolio_simulation_with_param_schedule(
         pit_stats_index=base_context.get("all_pit_stats_index"),
         active_params_resolver=active_params_resolver,
         active_context_resolver=active_context_resolver,
+        trading_calendar=merged_dates,
         replay_counts=replay_counts,
         replay_execution_rows=replay_execution_rows,
         replay_selector_trace_rows=replay_selector_trace_rows,
@@ -1319,6 +1238,7 @@ def run_portfolio_simulation_with_param_ensemble(
         pit_stats_index=base_context.get("all_pit_stats_index"),
         active_param_ensemble_resolver=active_param_ensemble_resolver,
         active_context_ensemble_resolver=active_context_ensemble_resolver,
+        trading_calendar=merged_dates,
         ensemble_min_agree=int(policy["min_agree"]),
         replay_counts=replay_counts,
         replay_execution_rows=replay_execution_rows,

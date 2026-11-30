@@ -42,10 +42,11 @@ class PremarketReservation:
     action_candidates: tuple[Mapping[str, Any], ...]
     max_positions: int
     no_entry_capacity: bool
+    entry_orders: tuple | None = None
 
     @classmethod
     def capture(cls, *, available_cash, sizing_equity, action_candidates,
-                max_positions, no_entry_capacity):
+                max_positions, no_entry_capacity, entry_orders=None):
         return cls(available_cash, sizing_equity,
                    tuple(MappingProxyType(dict(candidate)) for candidate in action_candidates),
-                   max_positions, no_entry_capacity)
+                   max_positions, no_entry_capacity, entry_orders)

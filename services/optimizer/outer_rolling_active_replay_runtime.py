@@ -195,7 +195,9 @@ def _load_active_replay_contexts_by_signature(
                     ticker: build_trade_stats_index(logs)
                     for ticker, logs in (context.get("all_trade_logs") or {}).items()
                 }
-            context["normal_setup_index"] = build_normal_setup_index(context.get("all_dfs_fast") or {})
+            context["normal_setup_index"] = build_normal_setup_index(
+                context.get("all_dfs_fast") or {}, context.get("sorted_dates"),
+            )
             contexts_by_signature[signature] = context
     finally:
         if reusable_prep_executor_bundle is not None and reusable_prep_executor_bundle.get("executor") is not None:
@@ -326,6 +328,7 @@ def _run_active_replay_metrics_from_schedule_records(
             pit_stats_index=base_context.get("all_pit_stats_index"),
             active_param_ensemble_resolver=active_param_ensemble_resolver,
             active_context_ensemble_resolver=active_context_ensemble_resolver,
+            trading_calendar=all_market_dates,
             ensemble_min_agree=int(ensemble_min_agree),
         )
         return _extract_active_replay_metrics(append_portfolio_replay_profile(result, pf_profile))
@@ -379,6 +382,7 @@ def _run_active_replay_metrics_from_schedule_records(
         pit_stats_index=base_context.get("all_pit_stats_index"),
         active_params_resolver=active_params_resolver,
         active_context_resolver=active_context_resolver,
+        trading_calendar=all_market_dates,
     )
     return _extract_active_replay_metrics(append_portfolio_replay_profile(result, pf_profile))
 

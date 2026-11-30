@@ -56,6 +56,16 @@ class ProviderSnapshotView:
     def dataset_artifacts(self, dataset: str):
         return self._artifacts_by_dataset.get(str(dataset or "").strip(), ())
 
+    def read_premarket_evidence_context(self):
+        """Read execution evidence separately from the scientific data universe.
+
+        Current StockInfo and raw date presence cannot replace a reviewed P1/P2
+        receipt. The neutral reader leaves absent evidence explicitly missing.
+        """
+        from core.market_data_premarket_policy import load_premarket_evidence_context
+
+        return load_premarket_evidence_context(self.project_root)
+
     def iter_verified_frames(
         self,
         dataset: str,
