@@ -498,7 +498,8 @@ def _oracle_target_strategy(definition, target: str) -> str:
     treatment is never inferred from its name, Target values, or model scores.
     """
     if target == str(definition.source["baseline_arm_id"]):
-        return "Breakout"
+        settings = get_strategy_comparison_settings(str(definition.source["strategy_profile_id"]))
+        return str(settings.arms[target].entry_strategy)
     matches = [row for row in definition.source["oracle_comparisons"]
                if row["target"] == target]
     if len(matches) != 1:
@@ -1991,9 +1992,11 @@ def _canonical_oracle_replay_policy(definition, *, base_arm, exact_arm=None) -> 
     }
     # Resolve the execution capability from the canonical parameter producer,
     # never a C-number, filename, model ID, or a second family-specific list.
-    # This field exists ONLY for a new opt-in execution contract; historical
-    # P16/P18 policy bytes must remain identical to their signed receipts.
+    # Historical Breakout policy bytes remain identical to signed receipts.
     if base_arm.entry_strategy == "Daily":
+        # Older Daily receipts ran the control through Breakout's default.
+        # Bind the corrected control route into every dependent Daily receipt.
+        replay_policy["baseline_entry_strategy"] = str(base_arm.entry_strategy)
         from config.strategy_params import STRATEGY_PARAM_PROFILES
         from strategies.daily.search_space import resolve_daily_search_profile
         from core.portfolio_entry_policy import DAILY_EXECUTION_LEGACY
@@ -2011,6 +2014,7 @@ def _canonical_oracle_replay_policy(definition, *, base_arm, exact_arm=None) -> 
         daily_execution = resolve_daily_search_profile(
             declared.get("daily_search_profile"),
         )["execution_contract"]
+        # The execution-contract field remains exclusive to opt-in Daily rules.
         if daily_execution != DAILY_EXECUTION_LEGACY:
             replay_policy["daily_execution_contract"] = daily_execution
     return replay_policy
@@ -2931,6 +2935,7 @@ def _execute_single_stage_missing(
                     played = _run_scenario(
                         name=f"{_baseline_target(definition)} Fixed seed={seed} same-window",
                         params=base_params, param_source_kind=kind, **replay_kwargs,
+                        entry_strategy=base_arm.entry_strategy,
                     )
                 else:
                     with ExitStack() as stack:
@@ -3987,7 +3992,7 @@ def _run_single_stage_oracle(
             "target_truth_closeout_policy": "min_natural_exit_horizon_research_cutoff",
         }
     baseline = _aggregate(observations[_baseline_target(definition)], target=_baseline_target(definition), period_start=start, period_end=end)
-    baseline["strategy"] = "Breakout"
+    baseline["strategy"] = str(base_arm.entry_strategy)
     oracles = []
     for name in targets[1:]:
         item = _aggregate(observations[name], target=name, period_start=start, period_end=end)
