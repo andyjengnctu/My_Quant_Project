@@ -191,7 +191,9 @@ def _evaluate_finalist_ensemble_oos_metrics(*, session, item: dict, policy_name:
         start_year=int(pd.Timestamp(start_text).year),
         end_year=int(pd.Timestamp(end_text).year),
         start_date=start_text,
-        end_date=end_text,
+        # AI: This owner evaluates the OOS window within the original batch.
+        # The payload already carries its exact end ceiling; keep that
+        # schedule-bound meaning instead of requesting an absent tail.
         benchmark_ticker="0050",
         verbose=False,
         use_prepared_cache=False,

@@ -241,8 +241,10 @@ def _run_active_replay_metrics_from_schedule_records(
     )
 
     from services.portfolio_replay import _context_execution_dates
+    # AI: Fold dates delimit an OOS selection window inside the original batch;
+    # they do not extend its declared DATA_END to a natural period-end ceiling.
     trading_calendar, execution_dates = _context_execution_dates(
-        contexts_by_signature.values(), start_date=start_date, end_date=end_date,
+        contexts_by_signature.values(), start_date=start_date, default_end_date=end_date,
         start_year=int(start_year), end_year=int(end_year))
     resolved_sorted_dates = list(execution_dates)
     if start_date or end_date:

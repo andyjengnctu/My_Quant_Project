@@ -242,6 +242,27 @@ def _check_execution_scope_contract(check, *, params, calendar, evidence, base):
     check('outer_prepared_replay_retains_prefix', original_index,
           tuple(engine.call_args.args[0]['2330']['dates']))
     check('outer_prepared_replay_retains_calendar', calendar, engine.call_args.kwargs['trading_calendar'])
+    with patch.object(portfolio_engine, 'run_portfolio_timeline', wraps=portfolio_engine.run_portfolio_timeline) as engine:
+        _run_active_replay_metrics_from_schedule_records(
+            schedule_records=[record], contexts_by_signature={record['params_signature']: context},
+            start_year=2024, end_year=2024, max_positions=1, enable_rotation=False,
+            start_date='2024-01-02', end_date='2024-12-31')
+    check('outer_oos_window_keeps_original_partial_batch', list(calendar[1:]), engine.call_args.args[2])
+
+    # A missing quote tail cannot shorten a declared original batch. The OOS
+    # ceiling may intersect that declaration, never replace it with quote max.
+    declared_tail = calendar[-1] + pd.Timedelta(days=1)
+    tail_frame = frame.copy()
+    tail_frame.attrs['execution_evaluation_end'] = str(declared_tail.date())
+    tail_context = {'all_dfs_fast': {'2330': pack_prepared_stock_data(tail_frame)}}
+    check('oos_window_does_not_hide_uncovered_declared_tail', True, raises_expected(
+        MarketEvidenceBlocked, lambda: replay_service._context_execution_dates(
+            [tail_context], start_date=calendar[1], default_end_date='2024-12-31')))
+    tail_frame.attrs['exchange_calendar'] = [*calendar, declared_tail]
+    tail_context = {'all_dfs_fast': {'2330': pack_prepared_stock_data(tail_frame)}}
+    check('oos_window_keeps_declared_tail_without_quote', (*calendar[1:], declared_tail),
+          replay_service._context_execution_dates(
+              [tail_context], start_date=calendar[1], default_end_date='2024-12-31')[1])
 
 
 def _check_rotation_and_terminal_contract(check, *, params, calendar, evidence, base, no_fill, halted):

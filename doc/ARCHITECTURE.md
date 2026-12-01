@@ -325,6 +325,8 @@ consumer 明確要求的執行日期。精確日期或年度範圍先由同一 o
 個股日期聯集或傳入的缺列日期清單取代市場日曆。原價格／特徵 prefix 不裁切；真正產生
 歷史交易 logs／PIT stats、Optimizer 或 Teacher 的上游仍需自己的完整執行證據，
 不能僅因下游 OOS 起點較晚而免除早期驗證。
+Optimizer fold／chain 的自然 OOS 終點作為 schedule 上限，與已宣告的原 batch 終點取交集；
+使用者直接傳入的 `end_date` 維持硬終點。單股缺 quote 不會縮短原 batch 範圍。
 Filter 透過 `core/market_data_execution_port.py` 的唯讀介面取得同一日曆與執行身分，
 由 service composition 接線；未接線即 BLOCKED，不反向匯入 service 或複製第二個資料讀取 owner。
 已確認無成交不重新分配當日預留，必要行情結果未知即 BLOCKED；不改 sanitizer 或補造行情。
