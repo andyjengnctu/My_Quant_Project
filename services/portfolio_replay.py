@@ -38,7 +38,7 @@ from core.active_param_ensemble import (
 from filters.breakout_quality import runtime as _breakout_quality_runtime_adapter
 
 from core.portfolio_engine import run_portfolio_timeline
-from services.market_data.research_execution_context import research_execution_dates
+from services.market_data.research_execution_context import research_execution_dates, research_execution_source_bounds
 from core.portfolio_entry_policy import (
     resolve_portfolio_execution_contract, daily_execution_uses_common_filters,
 )
@@ -389,19 +389,18 @@ def _load_contexts_for_active_ensemble_schedule(
     return contexts_by_effective_date
 
 
-def _merge_context_market_dates_from_ensemble(contexts_by_effective_date):
-    contexts = [context for group in contexts_by_effective_date.values() for context in group]
-    return list(_context_execution_dates(contexts)[1])
-
-
-def _merge_context_market_dates(contexts_by_effective_date):
-    return list(_context_execution_dates(contexts_by_effective_date.values())[1])
-
-
-def _context_execution_dates(contexts):
-    return research_execution_dates({(index, ticker): data
+def _context_execution_dates(contexts, *, start_date=None, end_date=None, default_end_date=None,
+                             start_year=None, end_year=None):
+    frames = {(index, ticker): data
         for index, context in enumerate(contexts)
-        for ticker, data in (context.get('all_dfs_fast') or {}).items()})
+        for ticker, data in (context.get('all_dfs_fast') or {}).items()}
+    if end_date is None and default_end_date is not None:
+        # A schedule/year ceiling retains the original available input tail.
+        # An explicitly requested end_date is never shortened this way.
+        _, source_end = research_execution_source_bounds(frames)
+        end_date = min(pd.Timestamp(default_end_date), source_end) if source_end is not None else default_end_date
+    return research_execution_dates(frames, start_date=start_date, end_date=end_date,
+                                    start_year=start_year, end_year=end_year)
 
 def _collect_dataset_market_dates(data_dir: str):
     csv_inputs, _ = discover_unique_csv_inputs(data_dir)
@@ -487,7 +486,7 @@ def _build_portfolio_data_signature(csv_inputs):
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _build_portfolio_prepared_cache_paths(data_dir, csv_inputs, params, *, include_trade_logs: bool = False, raw_universe_required_min_rows=None, execution_contract=None):
+def _build_portfolio_prepared_cache_paths(data_dir, csv_inputs, params, *, include_trade_logs: bool = False, raw_universe_required_min_rows=None, execution_contract=None, market_evidence_stock_ids=None):
     execution_contract = resolve_portfolio_execution_contract(execution_contract)
     profile_key = infer_dataset_profile_key_from_data_dir(data_dir)
     data_sig = _build_portfolio_data_signature(csv_inputs)
@@ -505,7 +504,12 @@ def _build_portfolio_prepared_cache_paths(data_dir, csv_inputs, params, *, inclu
         "params_signature": params_sig,
         "include_trade_logs": bool(include_trade_logs),
         "raw_universe_required_min_rows": coerce_raw_universe_required_min_rows(raw_universe_required_min_rows, allow_none=True),
-        "market_execution_inputs": premarket_execution_identity(PROJECT_ROOT),
+        # AI: Preparation consumes every input ticker, including rejected and
+        # unselected candidates. Keep their entire evidence history and the
+        # complete market calendar; do not scope this key to executed trades.
+        "market_execution_inputs": (premarket_execution_identity(PROJECT_ROOT)
+            if market_evidence_stock_ids is None else premarket_execution_identity(
+                PROJECT_ROOT, stock_ids=market_evidence_stock_ids)),
     }
     mode = execution_contract.daily_execution_contract
     if mode != "legacy_daily_close_v1":
@@ -813,6 +817,8 @@ def load_portfolio_market_context(
             include_trade_logs=include_trade_logs,
             raw_universe_required_min_rows=raw_universe_required_min_rows,
             execution_contract=execution_contract,
+            market_evidence_stock_ids=(tuple(str(ticker) for ticker, _path in csv_inputs)
+                if raw_data_loader is None or raw_data_loader is load_all_raw_data else None),
         )
     if use_prepared_cache and cache_paths is not None:
         cached_context = _load_portfolio_prepared_cache(cache_paths)
@@ -893,13 +899,16 @@ def load_portfolio_market_context(
 
 
 def run_portfolio_simulation_prepared(all_dfs_fast, all_trade_logs, sorted_dates, params, max_positions=5, enable_rotation=False, start_year=None, end_year=None, start_date=None, end_date=None, benchmark_ticker=PORTFOLIO_DEFAULT_BENCHMARK_TICKER, verbose=True, pit_stats_index=None, replay_counts=None, replay_execution_rows=None, replay_selector_trace_rows=None, execution_contract=None):
-    trading_calendar, _source_dates = research_execution_dates(all_dfs_fast)
     execution_contract = resolve_portfolio_execution_contract(execution_contract)
     resolved_start_year = resolve_default_portfolio_start_year() if start_year is None else int(start_year)
     if start_date is not None or end_date is not None:
-        resolved_sorted_dates = _filter_market_dates_by_date_range(sorted_dates, start_date=start_date, end_date=end_date)
+        trading_calendar, execution_dates = research_execution_dates(
+            all_dfs_fast, start_date=start_date, end_date=end_date,
+            start_year=resolved_start_year)
     else:
-        resolved_sorted_dates = _filter_market_dates_by_end_year(sorted_dates, start_year=resolved_start_year, end_year=end_year)
+        trading_calendar, execution_dates = research_execution_dates(
+            all_dfs_fast, start_year=resolved_start_year, end_year=end_year)
+    resolved_sorted_dates = list(execution_dates)
     benchmark_data = all_dfs_fast.get(benchmark_ticker, None)
     if verbose:
         print(" " * 120, end="\r")
@@ -989,12 +998,13 @@ def run_portfolio_simulation_with_param_schedule(
             execution_contract=execution_contract,
         ),
     )
-    merged_dates = _merge_context_market_dates(contexts_by_effective_date)
-    resolved_sorted_dates = _filter_market_dates_by_date_range(
-        merged_dates,
+    trading_calendar, execution_dates = _context_execution_dates(
+        contexts_by_effective_date.values(),
         start_date=resolved_start_date,
-        end_date=resolved_end_date,
+        end_date=resolved_end_date if end_date is not None else None,
+        default_end_date=resolved_end_date,
     )
+    resolved_sorted_dates = list(execution_dates)
     if not resolved_sorted_dates:
         raise ValueError("active-param replay 沒有可回測日期")
 
@@ -1056,7 +1066,7 @@ def run_portfolio_simulation_with_param_schedule(
         pit_stats_index=base_context.get("all_pit_stats_index"),
         active_params_resolver=active_params_resolver,
         active_context_resolver=active_context_resolver,
-        trading_calendar=_context_execution_dates(contexts_by_effective_date.values())[0],
+        trading_calendar=trading_calendar,
         replay_counts=replay_counts,
         replay_execution_rows=replay_execution_rows,
         replay_selector_trace_rows=replay_selector_trace_rows,
@@ -1166,12 +1176,13 @@ def run_portfolio_simulation_with_param_ensemble(
             prepared_context_resolver=prepared_context_resolver,
         ),
     )
-    merged_dates = _merge_context_market_dates_from_ensemble(contexts_by_effective_date)
-    resolved_sorted_dates = _filter_market_dates_by_date_range(
-        merged_dates,
+    trading_calendar, execution_dates = _context_execution_dates(
+        (context for group in contexts_by_effective_date.values() for context in group),
         start_date=resolved_start_date,
-        end_date=resolved_end_date,
+        end_date=resolved_end_date if end_date is not None else None,
+        default_end_date=resolved_end_date,
     )
+    resolved_sorted_dates = list(execution_dates)
     if not resolved_sorted_dates:
         raise ValueError("active-param ensemble replay 沒有可回測日期")
 
@@ -1244,7 +1255,7 @@ def run_portfolio_simulation_with_param_ensemble(
         pit_stats_index=base_context.get("all_pit_stats_index"),
         active_param_ensemble_resolver=active_param_ensemble_resolver,
         active_context_ensemble_resolver=active_context_ensemble_resolver,
-        trading_calendar=_context_execution_dates(context for group in contexts_by_effective_date.values() for context in group)[0],
+        trading_calendar=trading_calendar,
         ensemble_min_agree=int(policy["min_agree"]),
         replay_counts=replay_counts,
         replay_execution_rows=replay_execution_rows,

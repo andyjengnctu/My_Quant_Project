@@ -20,9 +20,7 @@ from services.optimizer.outer_rolling_active_replay import (
     _build_active_replay_schedule_records,
     _empty_unavailable_chain_metrics,
     _extract_active_replay_metrics,
-    _filter_market_dates_by_date_range,
     _iter_active_replay_context_records,
-    _merge_active_replay_market_dates,
     _policy_has_complete_active_schedule,
 )
 from services.optimizer.outer_rolling_formatting import _fmt_duration, _period_label
@@ -239,25 +237,17 @@ def _run_active_replay_metrics_from_schedule_records(
     from core.portfolio_stats import find_sim_start_idx
     from services.portfolio_replay import (
         _apply_active_single_stock_score_stats,
-        _filter_market_dates_by_end_year,
         _resolve_active_schedule_record,
     )
 
     from services.portfolio_replay import _context_execution_dates
-    trading_calendar, all_market_dates = _context_execution_dates(contexts_by_signature.values())
+    trading_calendar, execution_dates = _context_execution_dates(
+        contexts_by_signature.values(), start_date=start_date, end_date=end_date,
+        start_year=int(start_year), end_year=int(end_year))
+    resolved_sorted_dates = list(execution_dates)
     if start_date or end_date:
-        resolved_sorted_dates = _filter_market_dates_by_date_range(
-            all_market_dates,
-            start_date=start_date or f"{int(start_year)}-01-01",
-            end_date=end_date or f"{int(end_year)}-12-31",
-        )
         resolved_start_year = int(pd.Timestamp(resolved_sorted_dates[0]).year) if resolved_sorted_dates else int(start_year)
     else:
-        resolved_sorted_dates = _filter_market_dates_by_end_year(
-            all_market_dates,
-            start_year=int(start_year),
-            end_year=int(end_year),
-        )
         resolved_start_year = int(start_year)
     if not resolved_sorted_dates:
         raise ValueError("active-param replay 沒有可回測日期")

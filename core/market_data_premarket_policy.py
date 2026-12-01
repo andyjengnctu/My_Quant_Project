@@ -30,12 +30,14 @@ PREMARKET_TIMEZONE = "Asia/Taipei"
 def premarket_execution_contract() -> dict:
     """Implementation evidence identity; not a new model/strategy identity."""
     return {
-        "contract_version": 1,
+        "contract_version": 2,
         "membership": "positive_historical_as_of_twse_tpex_original_etf_rule",
         "current_security_master_is_historical_permission": False,
         "announcement_cutoff": "08:30:00",
         "timezone": PREMARKET_TIMEZONE,
-        "announcement_source": "verified_official_original_timestamp_no_revision_conflict",
+        "announcement_source": "verified_official_publication_time_or_proven_upper_bound_no_revision_conflict",
+        "publication_upper_bound": "verified_date_next_taipei_midnight_or_verified_historical_vintage",
+        "declared_source_integrity_failure": "BLOCKED",
         "resumption": "independent_original_publication",
         "premarket_uses_execution_day_quotes": False,
         "reservation_clock": "canonical_market_session",
@@ -147,9 +149,68 @@ def load_premarket_evidence_context(project_root) -> PremarketEvidenceContext:
     return load_premarket_evidence_receipt(premarket_evidence_receipt_path(project_root))
 
 
-def premarket_execution_identity(project_root) -> dict:
+def premarket_evidence_fingerprint(context, *, stock_ids=None) -> str:
+    """Bind the complete evidence needed by an explicitly declared ticker set.
+
+    This is a cache dependency projection, not permission to reuse a scientific
+    result. Time ranges and record order are retained, including unknown-scope
+    records and every top-level coverage assertion. Source references are never
+    removed or repaired when their target is absent or malformed.
+    """
+    evidence = get_premarket_evidence_context(context=context)
+    if stock_ids is None:
+        return evidence.fingerprint
+    if isinstance(stock_ids, (str, bytes, Mapping)):
+        raise ValueError("stock_ids must be an explicit collection of ticker strings")
+    try:
+        supplied = tuple(stock_ids)
+    except TypeError as exc:
+        raise ValueError("stock_ids must be an explicit collection of ticker strings") from exc
+    if any(not isinstance(value, str) or not value.strip() for value in supplied):
+        raise ValueError("stock_ids must contain nonempty ticker strings")
+    tickers = tuple(sorted({value.strip() for value in supplied}))
+    selected = set(tickers)
+    payload = evidence.to_payload()
+    originals = payload.pop("sources")
+    for collection in ("memberships", "announcements", "outcomes"):
+        payload[collection] = [record for record in payload[collection]
+                               if record.get("stock_id") in (None, "")
+                               or str(record["stock_id"]) in selected]
+
+    def referenced_sources(value):
+        if isinstance(value, Mapping):
+            for key, item in value.items():
+                if key == "source_id" or key.endswith("_source_id"):
+                    if item is not None:
+                        yield str(item)
+                elif key == "source_ids" or key.endswith("_source_ids"):
+                    if isinstance(item, list):
+                        yield from (entry for entry in item if isinstance(entry, str))
+                else:
+                    yield from referenced_sources(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from referenced_sources(item)
+
+    pending = list(referenced_sources(payload))
+    visited, sources = set(), {}
+    while pending:
+        source_id = pending.pop()
+        if source_id in visited:
+            continue
+        visited.add(source_id)
+        source = originals.get(source_id)
+        if source is not None:
+            sources[source_id] = source
+            pending.extend(referenced_sources(source))
+    payload["sources"] = sources
+    return canonical_json_sha256({"projection_version": 1, "stock_ids": tickers, "evidence": payload})
+
+
+def premarket_execution_identity(project_root, *, stock_ids=None) -> dict:
     return {"contract": premarket_execution_contract(),
-            "evidence_sha256": load_premarket_evidence_context(project_root).fingerprint}
+            "evidence_sha256": premarket_evidence_fingerprint(
+                load_premarket_evidence_context(project_root), stock_ids=stock_ids)}
 
 
 def _is_audit_path(path) -> bool:
@@ -231,26 +292,86 @@ def _review_sources_status(payload, source_id) -> str:
         status = _source_archive_status(source)
         if status != "READY":
             return status
-        dependencies = source.get("review_source_ids", [])
-        if (not isinstance(dependencies, list)
-                or any(not isinstance(value, str) or not value for value in dependencies)
-                or len(set(dependencies)) != len(dependencies)):
-            return "INVALID_REVIEW_SOURCE_DEPENDENCY"
+        dependencies = []
+        for field in ("review_source_ids", "availability_source_ids"):
+            references = source.get(field, [])
+            if (not isinstance(references, list)
+                    or any(not isinstance(value, str) or not value for value in references)
+                    or len(set(references)) != len(references)):
+                return "INVALID_REVIEW_SOURCE_DEPENDENCY"
+            dependencies.extend(references)
         reviewed.add(current_id)
         pending.extend((value, (*ancestors, current_id)) for value in dependencies)
     return "READY"
 
 
-def _source_status(payload, source_id, cutoff) -> str:
-    source = payload["sources"].get(str(source_id), {})
+def _strict_source_date(value) -> pd.Timestamp:
+    """A reviewed publication/as-of date is not an effective or retrieval date."""
+    if not isinstance(value, str):
+        raise ValueError("A source date must be YYYY-MM-DD")
+    stamp = pd.Timestamp(value)
+    if (pd.isna(stamp) or stamp.tzinfo is not None
+            or value != stamp.strftime("%Y-%m-%d")):
+        raise ValueError("A source date must be YYYY-MM-DD")
+    return stamp.tz_localize(PREMARKET_TIMEZONE)
+
+
+def _verified_publication_bound(source):
+    """AI: Accept an explicitly reviewed upper bound, never invent a timestamp.
+
+    ``original_publication_date`` requires the original publication's Taipei
+    date, not its legal effective date. ``historical_vintage`` requires an
+    archived as-of snapshot and independent evidence for its public availability.
+    Both proofs are checked through the same source-dependency graph below.
+    """
+    if source.get("original_published_at") not in (None, ""):
+        return "AMBIGUOUS_PUBLICATION_TIME_EVIDENCE", None
+    if source.get("available_by_verified") is not True:
+        return "PUBLICATION_UPPER_BOUND_NOT_VERIFIED", None
+    references = source.get("availability_source_ids")
+    if not isinstance(references, list) or not references:
+        return "PUBLICATION_UPPER_BOUND_EVIDENCE_REQUIRED", None
     try:
-        published = pd.Timestamp(source.get("original_published_at"))
-        if pd.isna(published) or published.tzinfo is None:
-            return "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING"
-        if published > cutoff:
-            return "NOT_YET_PUBLISHED"
+        available = pd.Timestamp(source.get("available_by"))
+        if pd.isna(available) or available.tzinfo is None:
+            return "PUBLICATION_UPPER_BOUND_TIMESTAMP_REQUIRED", None
+        basis = source.get("availability_basis")
+        if basis == "original_publication_date":
+            date = _strict_source_date(source.get("original_published_on"))
+            if available != date + pd.Timedelta(days=1):
+                return "PUBLICATION_DATE_UPPER_BOUND_MISMATCH", None
+        elif basis == "historical_vintage":
+            if source.get("kind") != "historical_vintage":
+                return "HISTORICAL_VINTAGE_SOURCE_REQUIRED", None
+            if available < _strict_source_date(source.get("vintage_as_of")):
+                return "HISTORICAL_VINTAGE_AVAILABILITY_CONFLICT", None
+        else:
+            return "PUBLICATION_UPPER_BOUND_BASIS_REQUIRED", None
     except (ValueError, TypeError):
-        return "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING"
+        return "INVALID_PUBLICATION_UPPER_BOUND_EVIDENCE", None
+    return "READY", available
+
+
+def _source_status(payload, source_id, cutoff) -> str:
+    source = payload["sources"].get(str(source_id))
+    if source is None:
+        return "ORIGINAL_SOURCE_MISSING"
+    bounded = "available_by" in source
+    if bounded:
+        status, published = _verified_publication_bound(source)
+        if status != "READY":
+            return status
+    else:
+        try:
+            published = pd.Timestamp(source.get("original_published_at"))
+            if pd.isna(published) or published.tzinfo is None:
+                status = _review_sources_status(payload, source_id)
+                return status if status != "READY" else "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING"
+            if published > cutoff:
+                return "NOT_YET_PUBLISHED"
+        except (ValueError, TypeError):
+            status = _review_sources_status(payload, source_id)
+            return status if status != "READY" else "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING"
     status = _review_sources_status(payload, source_id)
     if status != "READY":
         return status
@@ -260,7 +381,31 @@ def _source_status(payload, source_id, cutoff) -> str:
         return "ORIGINAL_PUBLICATION_NOT_VERIFIED"
     if source.get("revision_review_complete") is not True or source.get("revision_conflict") is not False:
         return "REVISION_EVIDENCE_UNRESOLVED"
+    # A claimed upper bound is usable only after its proof has been verified.
+    # An unverified future bound must not hide a corrupt already-declared source.
+    if published > cutoff:
+        return "NOT_YET_PUBLISHED"
     return "READY"
+
+
+def _membership_scope_status(payload, record) -> str:
+    source = payload["sources"][str(record["source_id"])]
+    if source.get("kind") != "historical_vintage":
+        return "READY"
+    try:
+        snapshot = _strict_source_date(source.get("vintage_as_of"))
+        start = _strict_source_date(record.get("effective_from"))
+        end = _strict_source_date(record.get("effective_through"))
+        if start < snapshot or end < start:
+            return "HISTORICAL_VINTAGE_MEMBERSHIP_SCOPE_CONFLICT"
+    except (ValueError, TypeError):
+        return "BOUNDED_HISTORICAL_VINTAGE_MEMBERSHIP_REQUIRED"
+    return "READY"
+
+
+_UNAVAILABLE_PUBLICATION_STATUSES = frozenset({
+    "NOT_YET_PUBLISHED", "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING",
+})
 
 
 def _active(record, day):
@@ -269,31 +414,47 @@ def _active(record, day):
     return start <= day and (not end or day <= _day(end))
 
 
-def _known_full_session_stop(payload, stock_id, day, cutoff):
-    """A resumption needs its own independently published source."""
+def _known_full_session_stop(payload, stock_id, day, cutoff, *, require_resumption=True):
+    """Validate stop sources; admission also needs independent resumption proof.
+
+    An expired stop cannot prove a later session's outcome. Observed outcomes
+    therefore continue past it, while still checking every related source.
+    """
     records = [r for r in payload["announcements"] if str(r.get("stock_id")) == stock_id]
+    excluded = []
     for stop in records:
         if stop.get("kind") != "suspend" or _day(stop["effective_from"]) > day:
             continue
-        if _source_status(payload, stop.get("source_id"), cutoff) != "READY":
+        status = _source_status(payload, stop.get("source_id"), cutoff)
+        if status in _UNAVAILABLE_PUBLICATION_STATUSES:
             continue
-        resumed = any(
-            r.get("kind") == "resume"
-            and r.get("resumes_event_id") == stop.get("record_id")
-            and r.get("source_id") != stop.get("source_id")
-            and payload["sources"].get(str(r.get("source_id")), {}).get("source_sha256")
-            != payload["sources"].get(str(stop.get("source_id")), {}).get("source_sha256")
-            and _day(r["effective_from"]) <= day
-            and _source_status(payload, r.get("source_id"), cutoff) == "READY"
-            for r in records
-        )
+        if status != "READY":
+            return PremarketDecision("BLOCKED", status, (str(stop["record_id"]),))
+        resumed = False
+        for resume in records:
+            if (resume.get("kind") != "resume"
+                    or resume.get("resumes_event_id") != stop.get("record_id")
+                    or resume.get("source_id") == stop.get("source_id")
+                    or _day(resume["effective_from"]) > day):
+                continue
+            status = _source_status(payload, resume.get("source_id"), cutoff)
+            if status in _UNAVAILABLE_PUBLICATION_STATUSES:
+                continue
+            if status != "READY":
+                return PremarketDecision("BLOCKED", status, (str(stop["record_id"]), str(resume["record_id"])))
+            if (payload["sources"][str(resume["source_id"])]["source_sha256"]
+                    != payload["sources"][str(stop["source_id"])]["source_sha256"]):
+                resumed = True
         if resumed:
             continue
         if not _active(stop, day):
-            return PremarketDecision("BLOCKED", "RESUMPTION_EVIDENCE_REQUIRED", (str(stop["record_id"]),))
+            if require_resumption:
+                return PremarketDecision("BLOCKED", "RESUMPTION_EVIDENCE_REQUIRED", (str(stop["record_id"]),))
+            continue
         if stop.get("full_session") is True:
-            return PremarketDecision("EXCLUDE", "ANNOUNCED_FULL_SESSION_SUSPENSION", (str(stop["record_id"]),))
-    return None
+            excluded.append(str(stop["record_id"]))
+    return (PremarketDecision("EXCLUDE", "ANNOUNCED_FULL_SESSION_SUSPENSION", tuple(sorted(excluded)))
+            if excluded else None)
 
 
 def evaluate_premarket_eligibility(*, stock_id, information_date, execution_date,
@@ -316,6 +477,9 @@ def evaluate_premarket_eligibility(*, stock_id, information_date, execution_date
             status = _source_status(payload, record.get("source_id"), cutoff)
             if status == "NOT_YET_PUBLISHED":
                 continue
+            if status != "READY":
+                return PremarketDecision("BLOCKED", status, cutoff=cutoff.isoformat())
+            status = _membership_scope_status(payload, record)
             if status != "READY":
                 return PremarketDecision("BLOCKED", status, cutoff=cutoff.isoformat())
             usable.append(record)
@@ -405,11 +569,20 @@ def require_session_outcome(*, stock_id, session, frame, context=None, known_at=
         # caller constrains knowledge time here; premarket eligibility has its
         # separate immutable 08:30 cutoff above.
         outcome_cutoff = information_cutoff or pd.Timestamp.max.tz_localize("UTC")
-        stop = _known_full_session_stop(payload, sid, day, outcome_cutoff)
-        observed = [r for r in payload["outcomes"] if str(r.get("stock_id")) == sid
-                    and _day(r.get("session")) == day and r.get("status") == "NO_EXECUTION"
-                    and r.get("full_session") is True
-                    and _source_status(payload, r.get("source_id"), outcome_cutoff) == "READY"]
+        stop = _known_full_session_stop(payload, sid, day, outcome_cutoff, require_resumption=False)
+        if stop is not None and stop.status == "BLOCKED":
+            raise MarketEvidenceBlocked(f"{sid} {day}: {stop.reason}")
+        observed = []
+        for record in payload["outcomes"]:
+            if (str(record.get("stock_id")) != sid or _day(record.get("session")) != day
+                    or record.get("status") != "NO_EXECUTION" or record.get("full_session") is not True):
+                continue
+            status = _source_status(payload, record.get("source_id"), outcome_cutoff)
+            if status in _UNAVAILABLE_PUBLICATION_STATUSES:
+                continue
+            if status != "READY":
+                raise MarketEvidenceBlocked(f"{sid} {day}: {status}")
+            observed.append(record)
         no_execution = (stop is not None and stop.status == "EXCLUDE") or bool(observed)
         if valid and volume > 0:
             if no_execution:

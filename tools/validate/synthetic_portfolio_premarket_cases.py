@@ -145,8 +145,103 @@ def run_portfolio_premarket_separation_checks(base_params):
     check('receipt_change_invalidates_only_economic_reuse',False,_market_execution_inputs_match(status={'market_execution_inputs':policy},run_payload={'market_execution_inputs':{**policy,'receipt_sha256':'synthetic-v2'}}))
     _check_rotation_and_terminal_contract(check, params=params, calendar=calendar, evidence=evidence,
                                           base=base, no_fill=no_fill, halted=halted)
+    _check_execution_scope_contract(check, params=params, calendar=calendar, evidence=evidence, base=base)
     summary['market_replay_executed'] = False
     return results,summary
+
+
+def _check_execution_scope_contract(check, *, params, calendar, evidence, base):
+    """AI: Consumer bounds do not turn a feature prefix into earlier execution."""
+    from services.market_data.research_execution_context import (
+        research_execution_dates, research_execution_source_bounds,
+    )
+    from services import portfolio_replay as replay_service
+
+    old_day = pd.Timestamp('1992-01-06')
+    old_prefix = base.iloc[:1].copy()
+    old_prefix.index = pd.DatetimeIndex([old_day])
+    frame = pd.concat([old_prefix, base.drop(calendar[1])]).assign(is_setup=False)
+    frame.attrs.update(exchange_calendar=list(calendar), premarket_evidence=deepcopy(evidence),
+                       execution_evaluation_end=str(calendar[-1].date()))
+    frames = {'2330': frame}
+    original_index = tuple(frame.index)
+    check('scope_inspection_does_not_claim_old_calendar_coverage', (old_day, calendar[-1]),
+          research_execution_source_bounds(frames))
+    check('unbounded_historical_execution_still_requires_early_calendar', True, raises_expected(
+        MarketEvidenceBlocked, lambda: research_execution_dates(frames)))
+    observed_calendar, observed = research_execution_dates(
+        frames, start_date=calendar[1], end_date=calendar[-1])
+    check('explicit_execution_scope_resolved_before_calendar_coverage', tuple(calendar[1:]), observed)
+    check('explicit_execution_keeps_full_prior_session_calendar', calendar, observed_calendar)
+    check('execution_scope_does_not_truncate_feature_prefix', original_index, tuple(frame.index))
+    check('year_selector_does_not_extend_partial_year_tail', tuple(calendar[1:]),
+          research_execution_dates(frames, start_year=2024, end_year=2024)[1])
+    for label, bound in (
+        ('unknown_date', 'not-a-date'), ('nat', pd.NaT),
+        ('intraday', '2024-01-02 09:00'), ('timezone', '2024-01-02T00:00:00+08:00'),
+    ):
+        check('invalid_execution_start_' + label, True, raises_expected(
+            MarketEvidenceBlocked, lambda bound=bound: research_execution_dates(
+                frames, start_date=bound, end_date=calendar[-1])))
+    check('explicit_uncovered_tail_is_not_clamped', True, raises_expected(
+        MarketEvidenceBlocked, lambda: research_execution_dates(
+            frames, start_date=calendar[1], end_date=calendar[-1] + pd.Timedelta(days=1))))
+
+    packed = {'2330': pack_prepared_stock_data(frame)}
+    context = {'all_dfs_fast': packed}
+    for contexts in ([context], [context, context]):
+        observed_calendar, observed = replay_service._context_execution_dates(
+            iter(contexts), start_date=calendar[1], end_date=calendar[-1])
+        label = 'single' if len(contexts) == 1 else 'ensemble'
+        check(label + '_context_has_same_bounded_session_grid', tuple(calendar[1:]), observed)
+        check(label + '_context_retains_prior_calendar', calendar, observed_calendar)
+    check('schedule_default_end_keeps_original_partial_year', tuple(calendar[1:]),
+          replay_service._context_execution_dates([context], start_date=calendar[1],
+              default_end_date='2024-12-31')[1])
+    check('schedule_explicit_uncovered_end_still_blocks', True, raises_expected(
+        MarketEvidenceBlocked, lambda: replay_service._context_execution_dates(
+            [context], start_date=calendar[1], end_date='2024-12-31',
+            default_end_date='2024-12-31')))
+
+    # Execute the real shared engine on synthetic prices. A missing session in
+    # the supplied legacy date list must still be in the requested market grid.
+    with patch.object(replay_service, 'run_portfolio_timeline', wraps=replay_service.run_portfolio_timeline) as engine:
+        result = replay_service.run_portfolio_simulation_prepared(
+            packed, {}, [calendar[0], calendar[-1]], params,
+            start_year=2024, start_date=calendar[1], end_date=calendar[-1], verbose=False)
+    check('prepared_replay_consumes_explicit_canonical_grid', list(calendar[1:]), engine.call_args.args[2])
+    check('prepared_replay_keeps_feature_history_rows', original_index,
+          tuple(engine.call_args.args[0]['2330']['dates']))
+    check('prepared_replay_has_both_requested_sessions', 2, len(result[0]))
+    check('prepared_replay_does_not_change_input_history', original_index, tuple(frame.index))
+
+    # Frozen end dates commonly pair with an execution start year. The engine's
+    # existing year boundary must be consumed before validating old prefixes.
+    with patch.object(replay_service, 'run_portfolio_timeline', wraps=replay_service.run_portfolio_timeline) as engine:
+        result = replay_service.run_portfolio_simulation_prepared(
+            packed, {}, [calendar[0], calendar[-1]], params,
+            start_year=2024, end_date=calendar[-1], verbose=False)
+    check('prepared_mixed_year_and_date_resolves_before_coverage', list(calendar[1:]), engine.call_args.args[2])
+    check('prepared_mixed_year_and_date_executes_original_start', 2, len(result[0]))
+    result = replay_service.run_portfolio_simulation_prepared(
+        packed, {}, list(calendar), params, start_year=2024,
+        start_date=calendar[1], end_year=2023, verbose=False)
+    check('prepared_exact_date_preserves_existing_end_year_precedence', 2, len(result[0]))
+
+    from core import portfolio_engine
+    from services.optimizer.outer_rolling_active_replay_runtime import _run_active_replay_metrics_from_schedule_records
+    record = dict(effective_date_text='2024-01-02', effective_end_date_text='2024-01-03',
+                  effective_date=calendar[1].date(), year=2024, params_obj=params,
+                  params_signature='synthetic-execution-scope')
+    with patch.object(portfolio_engine, 'run_portfolio_timeline', wraps=portfolio_engine.run_portfolio_timeline) as engine:
+        _run_active_replay_metrics_from_schedule_records(
+            schedule_records=[record], contexts_by_signature={record['params_signature']: context},
+            start_year=2024, end_year=2024, max_positions=1, enable_rotation=False,
+            start_date='2024-01-02', end_date='2024-01-03')
+    check('outer_prepared_replay_consumes_declared_scope', list(calendar[1:]), engine.call_args.args[2])
+    check('outer_prepared_replay_retains_prefix', original_index,
+          tuple(engine.call_args.args[0]['2330']['dates']))
+    check('outer_prepared_replay_retains_calendar', calendar, engine.call_args.kwargs['trading_calendar'])
 
 
 def _check_rotation_and_terminal_contract(check, *, params, calendar, evidence, base, no_fill, halted):

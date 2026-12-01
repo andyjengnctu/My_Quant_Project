@@ -114,6 +114,9 @@ def run_premarket_evidence_checks(base_params=None):
     invalid = frame.copy()
     invalid.loc[calendar[1], "Open"] = 50
     check_true("invalid_open_not_repaired", raises_expected(MarketEvidenceBlocked, lambda: require_session_outcome(stock_id="2330", session=calendar[1], frame=invalid)))
+    _check_publication_upper_bounds(payload, arguments, check, check_true)
+    _check_independent_optional_source_integrity(payload, stopped, frame, arguments, check, check_true)
+    _check_expired_stop_outcome_boundary(stopped, frame, arguments, check, check_true)
     zero_prices = frame.copy()
     zero_prices.loc[calendar[1], :] = 0
     check_true("all_zero_raw_possible_no_quote_not_assumed_no_execution", raises_expected(MarketEvidenceBlocked, lambda: require_session_outcome(stock_id="2330", session=calendar[1], frame=zero_prices)))
@@ -312,6 +315,222 @@ def run_premarket_evidence_checks(base_params=None):
     check('trial_preserves_full_calendar_for_first_session',tuple(trade_dates),prepared['trading_calendar'])
     summary["scope"] = "synthetic evidence only; no frozen data or market execution"
     return results, summary
+
+
+def _check_publication_upper_bounds(payload, arguments, check, check_true):
+    """A proof of public availability is distinct from an invented exact time."""
+    bounded = deepcopy(payload)
+    source = bounded["sources"]["synthetic_original"]
+    source.pop("original_published_at")
+    source.update(available_by="2024-01-03T00:00:00+08:00", available_by_verified=True,
+                  availability_basis="original_publication_date", original_published_on="2024-01-02",
+                  availability_source_ids=["availability_proof"])
+    bounded["sources"]["availability_proof"] = {
+        "authority": "TWSE", "source_url": "https://www.twse.com.tw/synthetic-availability-proof",
+        "source_sha256": "c" * 64, "kind": "review_dependency",
+    }
+    def decision(context):
+        return evaluate_premarket_eligibility(**arguments, context=context)
+    check("verified_publication_date_upper_bound_allows_next_day", "ALLOW", decision(bounded).status)
+    check("upper_bound_is_not_written_as_original_timestamp", False,
+          "original_published_at" in bounded["sources"]["synthetic_original"])
+    for field, value in (("available_by_verified", False), ("availability_source_ids", []),
+                         ("availability_source_ids", ["absent_availability_proof"]),
+                         ("availability_source_ids", ["availability_proof", "availability_proof"]),
+                         ("available_by", "2024-01-03"),
+                         ("available_by", "2024-01-02T08:00:00+08:00"),
+                         ("original_published_on", None),
+                         ("original_publication_verified", False),
+                         ("revision_conflict", True),
+                         ("availability_basis", "retrieved_at"),
+                         ("original_published_at", "2024-01-02T09:00:00+08:00")):
+        bad = deepcopy(bounded)
+        bad["sources"]["synthetic_original"][field] = value
+        check(f"upper_bound_invalid_{field}_{value}", "BLOCKED", decision(bad).status)
+    not_published = deepcopy(bounded)
+    not_published["sources"]["synthetic_original"].update(
+        original_published_on="2024-01-03", available_by="2024-01-04T00:00:00+08:00")
+    check("publication_date_cannot_authorize_same_day_premarket", "HISTORICAL_MARKET_MEMBERSHIP_MISSING",
+          decision(not_published).reason)
+    not_published["sources"]["availability_proof"]["verification_error"] = "ORIGINAL_SOURCE_SHA256_MISMATCH"
+    check("unverified_future_bound_cannot_hide_corrupt_source", "ORIGINAL_SOURCE_SHA256_MISMATCH",
+          decision(not_published).reason)
+    for field in ("effective_from", "retrieved_at", "captured_at"):
+        not_publication_date = deepcopy(bounded)
+        not_publication_date["sources"]["synthetic_original"].pop("original_published_on")
+        not_publication_date["sources"]["synthetic_original"][field] = "2024-01-02"
+        check(f"{field}_never_substitutes_publication_date", "BLOCKED", decision(not_publication_date).status)
+    cycle = deepcopy(bounded)
+    cycle["sources"]["availability_proof"]["review_source_ids"] = ["synthetic_original"]
+    check("availability_review_dependency_cycle_blocks", "CYCLIC_REVIEW_SOURCE_DEPENDENCY", decision(cycle).reason)
+    late = deepcopy(bounded)
+    late["sources"]["synthetic_original"].update(kind="historical_vintage",
+        availability_basis="historical_vintage", vintage_as_of="2024-01-02",
+        available_by="2024-01-03T08:30:00+08:00")
+    late["sources"]["synthetic_original"].pop("original_published_on")
+    late["memberships"][0].update(effective_from="2024-01-02", effective_through="2024-01-05")
+    check("bounded_historical_vintage_available_at_cutoff", "ALLOW", decision(late).status)
+    unavailable = deepcopy(late)
+    unavailable["sources"]["synthetic_original"]["available_by"] = "2024-01-03T08:30:01+08:00"
+    check("historical_vintage_after_cutoff_not_usable", "BLOCKED", decision(unavailable).status)
+    for field, value in (("effective_from", "2024-01-01"), ("effective_through", None)):
+        bad = deepcopy(late)
+        bad["memberships"][0][field] = value
+        check(f"vintage_membership_invalid_{field}", "BLOCKED", decision(bad).status)
+    for field, value in (("vintage_as_of", None), ("kind", "current_vintage"),
+                         ("available_by", "2024-01-01T23:59:59+08:00")):
+        bad = deepcopy(late)
+        bad["sources"]["synthetic_original"][field] = value
+        check(f"vintage_source_invalid_{field}", "BLOCKED", decision(bad).status)
+    check_true("upper_bound_fixture_preserves_original_payload", "available_by" not in payload["sources"]["synthetic_original"])
+
+
+def _check_independent_optional_source_integrity(payload, stopped, frame, arguments, check, check_true):
+    """Independent stop/resume/outcome proofs cannot silently become absent."""
+    independent = deepcopy(stopped)
+    independent["sources"]["stop_source"]["review_source_ids"] = ["stop_review"]
+    independent["sources"]["stop_review"] = {
+        "authority": "TWSE", "source_url": "https://www.twse.com.tw/synthetic-stop-review",
+        "source_sha256": "d" * 64, "kind": "review_dependency",
+    }
+    def decision(context, **overrides):
+        return evaluate_premarket_eligibility(**{**arguments, **overrides}, context=context)
+    check("independent_stop_valid_source_excludes", "EXCLUDE", decision(independent).status)
+    mutations = (
+        ("missing_bytes", "verification_error", "ORIGINAL_SOURCE_BYTES_MISSING"),
+        ("changed_bytes", "verification_error", "ORIGINAL_SOURCE_SHA256_MISMATCH"),
+        ("unofficial", "source_url", "https://unofficial.invalid/stop"),
+        ("missing_digest", "source_sha256", ""),
+        ("cycle", "review_source_ids", ["stop_source"]),
+        ("missing_nested", "review_source_ids", ["absent_review"]),
+    )
+    for label, field, value in mutations:
+        broken = deepcopy(independent)
+        broken["sources"]["stop_review"][field] = value
+        check(f"independent_stop_{label}_blocks_admission", "BLOCKED", decision(broken).status)
+        for volume in (100., 0.):
+            observed = frame.copy()
+            observed.loc[arguments["execution_date"], "Volume"] = volume
+            check_true(f"independent_stop_{label}_blocks_outcome_volume_{volume}", raises_expected(
+                MarketEvidenceBlocked, lambda observed=observed, broken=broken: require_session_outcome(
+                    stock_id="2330", session=arguments["execution_date"], frame=observed, context=broken)))
+    missing_reference = deepcopy(independent)
+    missing_reference["sources"].pop("stop_review")
+    check("independent_stop_missing_review_record_blocks", "BLOCKED", decision(missing_reference).status)
+    missing_primary = deepcopy(independent)
+    missing_primary["sources"].pop("stop_source")
+    check("independent_stop_missing_primary_record_blocks", "BLOCKED", decision(missing_primary).status)
+    undated_broken = deepcopy(missing_reference)
+    undated_broken["sources"]["stop_source"]["original_published_at"] = "2024-01-03"
+    check("undated_stop_does_not_hide_missing_review", "BLOCKED", decision(undated_broken).status)
+    undated_broken = deepcopy(stopped)
+    undated_broken["sources"]["stop_source"].update(original_published_at=None,
+        verification_error="ORIGINAL_SOURCE_SHA256_MISMATCH")
+    check("undated_stop_does_not_hide_corrupt_original", "BLOCKED", decision(undated_broken).status)
+    future = deepcopy(missing_reference)
+    future["sources"]["stop_source"]["original_published_at"] = "2024-01-03T08:30:01+08:00"
+    check("future_stop_missing_review_does_not_rewrite_decision_prefix", "ALLOW", decision(future).status)
+    unrelated = deepcopy(missing_reference)
+    unrelated["announcements"][0]["stock_id"] = "2317"
+    check("unrelated_stock_broken_stop_does_not_block", "ALLOW", decision(unrelated).status)
+    duplicate_stop = deepcopy(missing_reference)
+    duplicate_stop["announcements"].insert(0, {**stopped["announcements"][0], "record_id": "valid_stop", "source_id": "valid_source"})
+    duplicate_stop["sources"]["valid_source"] = deepcopy(stopped["sources"]["stop_source"])
+    check("valid_stop_cannot_hide_later_broken_stop", "BLOCKED", decision(duplicate_stop).status)
+    duplicate_stop["announcements"].reverse()
+    check("stop_integrity_does_not_depend_on_record_order", "BLOCKED", decision(duplicate_stop).status)
+    check_true("broken_stop_propagates_through_path", raises_expected(MarketEvidenceBlocked, lambda: require_session_path(
+        stock_id="2330", frame=frame, start_date=arguments["information_date"], through_date=arguments["execution_date"],
+        evidence=SessionPathEvidence(tuple(arguments["trading_dates"]), frame, missing_reference, arguments["execution_date"]))))
+    check_true("broken_stop_propagates_through_completed_prefix", raises_expected(MarketEvidenceBlocked,
+        lambda: require_completed_prefix_gaps(stock_id="2330", frame=frame.iloc[:1],
+            information_date=arguments["information_date"], execution_date="2024-01-04",
+            trading_dates=arguments["trading_dates"], context=missing_reference)))
+    resumed = deepcopy(stopped)
+    resumed["announcements"][0]["effective_through"] = "2024-01-03"
+    resumed["announcements"].append(dict(record_id="resume", source_id="resume_source", stock_id="2330",
+        kind="resume", effective_from="2024-01-04", resumes_event_id="stop"))
+    resumed["sources"]["resume_source"] = {**payload["sources"]["synthetic_original"],
+        "source_sha256": "e" * 64, "original_published_at": "2024-01-03T18:00:00+08:00",
+        "review_source_ids": ["absent_resume_review"]}
+    check("independent_resume_bad_review_blocks", "BLOCKED", decision(resumed,
+        information_date="2024-01-03", execution_date="2024-01-04").status)
+    resume_quote = frame.iloc[-1:].copy()
+    resume_quote.index = pd.to_datetime(["2024-01-04"])
+    check_true("resume_integrity_propagates_to_quote_outcome", raises_expected(MarketEvidenceBlocked,
+        lambda: require_session_outcome(stock_id="2330", session="2024-01-04", frame=resume_quote, context=resumed)))
+    observed = deepcopy(payload)
+    observed["sources"]["outcome_source"] = {**payload["sources"]["synthetic_original"],
+        "review_source_ids": ["missing_outcome_review"]}
+    observed["outcomes"] = [dict(record_id="no_execution", source_id="outcome_source", stock_id="2330",
+        session=arguments["execution_date"], status="NO_EXECUTION", full_session=True)]
+    check_true("declared_no_execution_bad_review_cannot_fall_back_to_quote", raises_expected(MarketEvidenceBlocked,
+        lambda: require_session_outcome(stock_id="2330", session=arguments["execution_date"], frame=frame, context=observed)))
+    with TemporaryDirectory(prefix="independent-stop-integrity-") as directory:
+        root = Path(directory)
+        receipt = deepcopy(independent)
+        for source_id, source in receipt["sources"].items():
+            path = root / f"{source_id}.txt"
+            path.write_text(f"synthetic official bytes: {source_id}", encoding="utf-8")
+            source.update(source_path=path.name, source_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+        receipt_path = root / "receipt.json"
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+        check("independent_stop_real_files_valid", "EXCLUDE", decision(load_premarket_evidence_receipt(receipt_path)).status)
+        review_path = root / "stop_review.txt"
+        review_path.write_text("changed review bytes", encoding="utf-8")
+        check("independent_stop_real_file_sha_mismatch_blocks", "BLOCKED", decision(load_premarket_evidence_receipt(receipt_path)).status)
+        review_path.unlink()
+        check("independent_stop_real_missing_file_blocks", "BLOCKED", decision(load_premarket_evidence_receipt(receipt_path)).status)
+
+
+def _check_expired_stop_outcome_boundary(stopped, frame, arguments, check, check_true):
+    """A later legal observation resolves outcomes, never premarket admission."""
+    expired = deepcopy(stopped)
+    expired["announcements"][0]["effective_through"] = arguments["execution_date"]
+    later_day = "2024-01-04"
+    later_quote = frame.iloc[-1:].copy()
+    later_quote.index = pd.to_datetime([later_day])
+    later_zero = later_quote.copy()
+    later_zero["Volume"] = 0.
+    missing_later = frame.iloc[:1].copy()
+    admission = evaluate_premarket_eligibility(**{**arguments,
+        "information_date": arguments["execution_date"], "execution_date": later_day}, context=expired)
+    check("expired_stop_without_resume_still_blocks_admission", ("BLOCKED", "RESUMPTION_EVIDENCE_REQUIRED"),
+          (admission.status, admission.reason))
+    for label, observed, expected in (("positive", later_quote, "QUOTE"), ("zero", later_zero, "NO_EXECUTION")):
+        check(f"expired_stop_allows_exact_{label}_outcome", expected, require_session_outcome(
+            stock_id="2330", session=later_day, frame=observed, context=expired).status)
+        broken = deepcopy(expired)
+        broken["sources"]["stop_source"]["verification_error"] = "ORIGINAL_SOURCE_SHA256_MISMATCH"
+        check_true(f"expired_stop_broken_source_blocks_{label}_outcome", raises_expected(MarketEvidenceBlocked,
+            lambda observed=observed, broken=broken: require_session_outcome(
+                stock_id="2330", session=later_day, frame=observed, context=broken)))
+    check_true("expired_stop_does_not_prove_later_missing_outcome", raises_expected(MarketEvidenceBlocked,
+        lambda: require_session_outcome(stock_id="2330", session=later_day, frame=missing_later, context=expired)))
+    observed_path = pd.concat([missing_later, later_quote])
+    original_path = observed_path.copy(deep=True)
+    check("expired_stop_allows_verified_holding_path", None, require_session_path(
+        stock_id="2330", frame=observed_path, start_date=arguments["information_date"], through_date=later_day,
+        evidence=SessionPathEvidence(tuple(arguments["trading_dates"]), observed_path, expired, later_day)))
+    check_true("expired_stop_path_does_not_create_quote_or_resume", observed_path.equals(original_path)
+               and len(expired["announcements"]) == 1)
+    for order in ("expired_first", "expired_last"):
+        multiple = deepcopy(expired)
+        multiple["announcements"].append({**expired["announcements"][0], "record_id": "later_stop",
+            "source_id": "later_source", "effective_from": later_day, "effective_through": later_day})
+        multiple["sources"]["later_source"] = deepcopy(expired["sources"]["stop_source"])
+        if order == "expired_last":
+            multiple["announcements"].reverse()
+        broken = deepcopy(multiple)
+        broken["sources"]["later_source"]["review_source_ids"] = ["missing_later_review"]
+        check_true(f"{order}_cannot_hide_later_source_failure", raises_expected(MarketEvidenceBlocked,
+            lambda broken=broken: require_session_outcome(stock_id="2330", session=later_day,
+                                                          frame=later_quote, context=broken)))
+        check_true(f"{order}_cannot_hide_active_stop_quote_conflict", raises_expected(MarketEvidenceBlocked,
+            lambda multiple=multiple: require_session_outcome(stock_id="2330", session=later_day,
+                                                              frame=later_quote, context=multiple)))
+        check(f"{order}_retains_active_stop_no_execution", "NO_EXECUTION", require_session_outcome(
+            stock_id="2330", session=later_day, frame=missing_later, context=multiple).status)
 
 
 def _check_cross_year_service_calendars(params, check):

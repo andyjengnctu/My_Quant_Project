@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import zipfile
+from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -250,6 +251,7 @@ def validate_research_generation_execution_cache_isolation_case(_base_params):
                       f"{label}_uses_canonical_cleaning_contract",
                       OHLCV_SANITIZATION_CONTRACT_VERSION,
                       payload.get("ohlcv_sanitization_contract_version"))
+        _check_prepared_cache_evidence_scope(v1_dir, v1_inputs, params, results, case_id)
         for label, before, after in (
             ("raw_cache", raw_v1, raw_next),
             ("prepared_cache", portfolio_v1["payload_path"], portfolio_next["payload_path"]),
@@ -295,6 +297,81 @@ def validate_research_generation_execution_cache_isolation_case(_base_params):
 
     summary["checks"] = len(results)
     return results, summary
+
+
+def _check_prepared_cache_evidence_scope(data_dir, csv_inputs, params, results, case_id):
+    """AI: Exercise the real cache key with the complete input ticker universe."""
+    from core.market_data_premarket_policy import PremarketEvidenceContext
+    from .synthetic_market_evidence_fixtures import make_synthetic_premarket_evidence
+
+    payload = make_synthetic_premarket_evidence(["2330"])
+    payload["sources"]["other_original"] = {
+        **payload["sources"]["synthetic_original"], "source_sha256": "b" * 64,
+    }
+    payload["memberships"].append({
+        **payload["memberships"][0], "record_id": "other_membership",
+        "stock_id": "2317", "source_id": "other_original",
+    })
+    calendar = ["2024-01-02", "2024-01-03"]
+    proof = {"source_dataset": "TaiwanStockTradingDate", "calendar_sha256": "c" * 64}
+
+    def cache(value, inputs=csv_inputs):
+        with patch("core.market_data_premarket_policy.load_premarket_evidence_context",
+                   return_value=PremarketEvidenceContext.from_payload(value)), \
+             patch("services.market_data.research_execution_context.load_research_exchange_calendar",
+                   return_value=(calendar, proof)):
+            return _build_portfolio_prepared_cache_paths(str(data_dir), inputs, params,
+                market_evidence_stock_ids=tuple(ticker for ticker, _path in inputs))
+
+    def check(name, expected, actual):
+        add_check(results, "synthetic_regression", case_id, name, expected, actual)
+
+    before = deepcopy(payload)
+    original = cache(payload)
+    unrelated = deepcopy(payload)
+    unrelated["sources"]["other_original"]["source_sha256"] = "d" * 64
+    unrelated["memberships"][-1]["effective_from"] = "2023-01-01"
+    check("unrelated_ticker_evidence_keeps_prepared_cache", original["payload_path"],
+          cache(unrelated)["payload_path"])
+    check("evidence_projection_does_not_mutate_source", before, payload)
+
+    related = deepcopy(payload)
+    related["sources"]["synthetic_original"]["source_sha256"] = "e" * 64
+    check("consumed_ticker_source_invalidates_prepared_cache", True,
+          original["payload_path"] != cache(related)["payload_path"])
+    related = deepcopy(payload)
+    related["memberships"][0]["effective_from"] = "2023-01-01"
+    check("consumed_ticker_membership_invalidates_prepared_cache", True,
+          original["payload_path"] != cache(related)["payload_path"])
+
+    other_file = data_dir / "2317.csv"
+    other_file.write_text("synthetic input\n", encoding="utf-8")
+    full_inputs = [*csv_inputs, ("2317", str(other_file))]
+    check("all_input_candidates_enter_prepared_evidence_scope", True,
+          cache(payload, full_inputs)["payload_path"] != cache(unrelated, full_inputs)["payload_path"])
+
+    for dependency_field in ("review_source_ids", "availability_source_ids"):
+        linked = deepcopy(payload)
+        linked["sources"]["synthetic_original"][dependency_field] = ["other_original"]
+        linked_changed = deepcopy(linked)
+        linked_changed["sources"]["other_original"]["source_sha256"] = "f" * 64
+        check(f"{dependency_field}_closure_enters_prepared_cache", True,
+              cache(linked)["payload_path"] != cache(linked_changed)["payload_path"])
+        missing = deepcopy(linked)
+        missing["sources"].pop("other_original")
+        check(f"{dependency_field}_missing_reference_is_not_erased", True,
+              cache(linked)["payload_path"] != cache(missing)["payload_path"])
+
+    changed_history = deepcopy(payload)
+    changed_history["outcomes"].append({
+        "record_id": "earlier_outcome", "stock_id": "2330", "session": "2000-01-03",
+        "source_id": "synthetic_original", "status": "NO_EXECUTION", "full_session": True,
+    })
+    check("complete_ticker_history_remains_in_prepared_identity", True,
+          original["payload_path"] != cache(changed_history)["payload_path"])
+    proof["calendar_sha256"] = "d" * 64
+    check("complete_calendar_remains_in_prepared_identity", True,
+          original["payload_path"] != cache(payload)["payload_path"])
 
 
 def _build_raw_universe_contract_ohlcv_df(row_count: int) -> pd.DataFrame:

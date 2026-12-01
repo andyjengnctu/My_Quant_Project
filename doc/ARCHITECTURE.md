@@ -299,12 +299,32 @@ project/
 
 盤前市場資格與當日結果由 `core/market_data_premarket_policy.py` 統一判定。
 歷史上市櫃／原規則 ETF 身分與停復牌原始公告，使用台灣時間 08:30 截止、
-原始來源 SHA／發布時間／修訂檢查證據；正式 receipt 位於
+原始來源 SHA／已證實可知時間／修訂檢查證據；正式 receipt 位於
 `data/market_evidence/premarket_receipt.json`，不得把 Audit 分類或目前身分回填成歷史資格。
+來源時間只有兩種互斥表示：原有帶時區的 `original_published_at`，或有獨立來源支持的
+`available_by` 最晚可知上界。後者必須有 `available_by_verified=true`、非空的
+`availability_source_ids`，並保留原有公開性與修訂驗證；availability 與 review 來源均驗原始
+bytes／官方 URL／SHA 及完整遞迴依賴。`original_publication_date` basis 的
+`original_published_on` 必須是已核驗的原發布日，owner 只接受台北次日 00:00 的上界，
+不將該上界冒充實際發布時刻，也不由生效日或擷取日推導。`historical_vintage` basis
+必須是原歷史快照，保存 `vintage_as_of` 與已證實的公開上界；身分區間不得早於快照日期，
+且必須有界至 `effective_through`。現有精確時間 receipt 不需補寫或轉換；新增證據仍須
+先核對真實來源，程式不會因存在欄位自動補齊市場覆蓋。
+已聲明的相關停牌、復牌或必要結果來源完整性失敗一律傳播 `BLOCKED`，不能忽略成
+「沒有已知停牌」。合法但尚未發布的公告不改變過去盤前決策；完整但無法證明可知時間的
+公告不能作盤前排除。兩者均不得代替必要的成交結果證據。
+盤前缺少獨立復牌公告時仍不能取得新單資格；有界停牌結束後，既有持倉的當日結果可由
+合法 quote（含原契約允許的零量列）核對，不能由此回填盤前復牌資格。兩種讀取目的
+共用同一來源完整性驗證，損壞來源不能被實際行情掩蓋；缺必要當日結果仍 `BLOCKED`。
 `core/portfolio_market_context.py` 只傳遞市場日曆與證據；Daily／Breakout 新訊號、
 延續候選、Exact／Direct 共用資格、排序與預留 owner，先凍結全部掛單與資金再查當日結果。
 `services/market_data/research_execution_context.py` 從已驗證的交易所日曆提供完整日曆與
-原資料批次起訖範圍內的執行日期；不得以個股日期聯集取代市場交易日，或因個股缺尾列提前結算。
+consumer 明確要求的執行日期。精確日期或年度範圍先由同一 owner 解析，再驗證日曆覆蓋；
+未指定範圍時保留原資料批次起訖。年度範圍限制原資料期間，明確指定的終點則不能因缺尾列
+自動縮短。Prepared、active-parameter 與 ensemble Replay 共用完整 session grid，不以
+個股日期聯集或傳入的缺列日期清單取代市場日曆。原價格／特徵 prefix 不裁切；真正產生
+歷史交易 logs／PIT stats、Optimizer 或 Teacher 的上游仍需自己的完整執行證據，
+不能僅因下游 OOS 起點較晚而免除早期驗證。
 Filter 透過 `core/market_data_execution_port.py` 的唯讀介面取得同一日曆與執行身分，
 由 service composition 接線；未接線即 BLOCKED，不反向匯入 service 或複製第二個資料讀取 owner。
 已確認無成交不重新分配當日預留，必要行情結果未知即 BLOCKED；不改 sanitizer 或補造行情。
@@ -314,6 +334,11 @@ Filter 透過 `core/market_data_execution_port.py` 的唯讀介面取得同一�
 Optimizer、交易路徑 Teacher、Oracle 與 Trading 使用同一資格／結果契約；掛單效期、Target
 視窗與模型 FIT 母體依原科學契約獨立管理。交易工件身分包含執行契約、receipt digest 與日曆內容 SHA，
 不將這項執行依賴注入無關的價格 Target FIT；舊交易結果缺此身分不得假 REUSE。
+執行契約 v2 識別上述可知上界與錯誤傳播，不改 MR／Target／FIT 科學版本。準備快取只有在
+canonical CSV loader 已提供完整輸入股票集合時，才由同一 evidence owner 投影 ticker
+依賴；包含未入選股票、全部歷史記錄、頂層覆蓋聲明及 review／availability 來源閉包，
+完整日曆 SHA 保留。未知或自訂 loader 母體仍使用完整 evidence 身分。此投影不把舊
+scientific receipt 重新認證，也不表示全體 Optimizer／Teacher／Replay 已可精準重用。
 
 Optimizer 的 execution settings 持有每次執行不可變的儲存路徑；main 在獨立 context 內傳遞至工作階段與發布 helper，同程序重跑、threads 或重用 worker 都不沿用前次路徑，也不暫時改寫 module globals。
 

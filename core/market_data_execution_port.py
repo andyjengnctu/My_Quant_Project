@@ -43,5 +43,7 @@ def load_research_exchange_calendar(project_root=None):
     return _require_port().calendar_loader(project_root)
 
 
-def research_market_execution_identity(project_root=None):
-    return _require_port().identity_resolver(project_root)
+def research_market_execution_identity(project_root=None, *, stock_ids=None):
+    resolver = _require_port().identity_resolver
+    return (resolver(project_root) if stock_ids is None
+            else resolver(project_root, stock_ids=stock_ids))

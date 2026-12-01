@@ -35,7 +35,7 @@ def load_research_exchange_calendar(project_root=None):
         raise MarketEvidenceBlocked(f"BLOCKED: Research requires a verified exchange calendar: {exc}") from exc
 
 
-def research_market_execution_identity(project_root=None):
+def research_market_execution_identity(project_root=None, *, stock_ids=None):
     """Content identity of execution inputs, separate from every price FIT.
 
     The verified reader retains the archive proof. Only canonical calendar
@@ -43,7 +43,10 @@ def research_market_execution_identity(project_root=None):
     it. A missing calendar is a BLOCKED descriptor, never an empty READY source.
     """
     root = Path(project_root) if project_root is not None else Path(__file__).resolve().parents[2]
-    identity = premarket_execution_identity(root)
+    # AI: Only callers that know their complete input universe may project it.
+    # Unscoped scientific producers retain the full evidence identity.
+    identity = (premarket_execution_identity(root) if stock_ids is None
+                else premarket_execution_identity(root, stock_ids=stock_ids))
     try:
         _dates, proof = load_research_exchange_calendar(root)
         identity["exchange_calendar"] = {
@@ -109,14 +112,42 @@ def bind_research_execution_context(frames, project_root=None, *, evaluation_end
     return frames
 
 
-def research_execution_dates(frames, *, start_date=None, end_date=None):
-    """Return the full declared calendar and its original input-scope grid.
+def _execution_scope_date(value, name):
+    """AI: A session bound is a local date, never a silently truncated instant."""
+    try:
+        stamp = pd.Timestamp(value)
+        if pd.isna(stamp) or stamp.tzinfo is not None or stamp != stamp.normalize():
+            raise ValueError("expected a normalized local date")
+        return stamp
+    except (ValueError, TypeError) as exc:
+        raise MarketEvidenceBlocked(f"BLOCKED: invalid execution {name}: {exc}") from exc
+
+
+def research_execution_source_bounds(frames):
+    """AI: Inspect input bounds without claiming calendar or execution readiness."""
+    starts, ends = [], []
+    for data in frames.values():
+        metadata = data.attrs if isinstance(data, pd.DataFrame) else data
+        dates = data.index if isinstance(data, pd.DataFrame) else data.get('dates', ())
+        if len(dates) == 0:
+            continue
+        starts.append(_execution_scope_date(metadata.get('execution_evaluation_start') or dates[0], 'source start'))
+        ends.append(_execution_scope_date(metadata.get('execution_evaluation_end') or dates[-1], 'source end'))
+    return (min(starts), max(ends)) if starts else (None, None)
+
+
+def research_execution_dates(frames, *, start_date=None, end_date=None,
+                             start_year=None, end_year=None):
+    """Return one calendar and the consumer's declared execution grid.
 
     Supports sanitized frames and packed market data. Quote endpoints establish
-    source bounds only; missing sessions inside those bounds remain in the grid.
+    default source bounds only. An explicit consumer date range is resolved
+    before calendar coverage, independently of the retained feature/history
+    prefix. Year selectors restrict the original input range; exact dates are
+    authoritative, including an explicitly requested missing tail. This does
+    not waive evidence for upstream work that actually executes earlier paths.
     """
     calendar = None
-    starts, ends = [], []
     for ticker, data in frames.items():
         metadata = data.attrs if isinstance(data, pd.DataFrame) else data
         dates = data.index if isinstance(data, pd.DataFrame) else data.get('dates', ())
@@ -133,12 +164,18 @@ def research_execution_dates(frames, *, start_date=None, end_date=None):
         if calendar is not None and not calendar.equals(declared):
             raise MarketEvidenceBlocked('BLOCKED: market inputs declare conflicting exchange calendars')
         calendar = declared
-        starts.append(pd.Timestamp(metadata.get('execution_evaluation_start') or dates[0]))
-        ends.append(pd.Timestamp(metadata.get('execution_evaluation_end') or dates[-1]))
     if calendar is None:
         return (), ()
-    lower = min(starts) if start_date is None else pd.Timestamp(start_date)
-    upper = max(ends) if end_date is None else pd.Timestamp(end_date)
+    source_start, source_end = research_execution_source_bounds(frames)
+    lower = source_start if start_date is None else _execution_scope_date(start_date, 'start')
+    upper = source_end if end_date is None else _execution_scope_date(end_date, 'end')
+    try:
+        if start_date is None and start_year is not None:
+            lower = max(lower, pd.Timestamp(year=int(start_year), month=1, day=1))
+        if end_date is None and end_year is not None:
+            upper = min(upper, pd.Timestamp(year=int(end_year), month=12, day=31))
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise MarketEvidenceBlocked(f'BLOCKED: invalid execution year: {exc}') from exc
     if lower > upper or lower < calendar[0] or upper > calendar[-1]:
         raise MarketEvidenceBlocked('BLOCKED: canonical calendar does not cover original execution scope')
     return tuple(calendar), tuple(calendar[(calendar >= lower) & (calendar <= upper)])
@@ -150,8 +187,8 @@ def _port_calendar_loader(project_root=None):
     return load_research_exchange_calendar(project_root)
 
 
-def _port_identity_resolver(project_root=None):
-    return research_market_execution_identity(project_root)
+def _port_identity_resolver(project_root=None, *, stock_ids=None):
+    return research_market_execution_identity(project_root, stock_ids=stock_ids)
 
 
 from core.market_data_execution_port import bind_market_data_execution_port
