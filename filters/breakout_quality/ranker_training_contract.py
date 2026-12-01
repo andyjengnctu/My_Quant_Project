@@ -430,6 +430,8 @@ def _pairwise_contract_for_recipe(recipe) -> dict[str, Any]:
     contract["pair_weighting"] = str(recipe.pairwise_reduction)
     if recipe.objective_policy.pair_membership is not None:
         contract["pair_membership"] = recipe.objective_policy.pair_membership.as_dict()
+    if recipe.objective_policy.ndcg_gain is not None:
+        contract["ndcg_gain"] = recipe.objective_policy.ndcg_gain.as_dict()
     context_policy = recipe.context_policy
     if context_policy.source == CONTINUOUS_RANKER_CONTEXT_SOURCE_PREDICTED_UPSIDE:
         contract["predicted_upside_context_contract"] = get_predicted_upside_context_contract()

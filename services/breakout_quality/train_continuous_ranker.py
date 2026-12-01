@@ -26,6 +26,7 @@ from filters.breakout_quality.phase_supervision import (
     build_phase_supervision, supervision_source_mask,
 )
 from filters.breakout_quality.pair_membership import build_pair_membership
+from filters.breakout_quality.ndcg_gains import build_ndcg_gains
 from core.breakout_quality_runtime import (
     CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR,
     CONTINUOUS_RANKER_PAIRWISE_REDUCTION_TARGET_GAP_WEIGHTED,
@@ -886,6 +887,7 @@ def _train_ranker_fitting_epoch(
     raw_r_loss_name,
     raw_r_delta,
     adaptive_horizon_target_provider,
+    raw_training_target=None,
 ) -> float:
     """Single profile/recipe-to-epoch mapping for inner selection and final refit.
 
@@ -915,6 +917,9 @@ def _train_ranker_fitting_epoch(
             or CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR
         ),
         pair_weight_policy=execution_recipe.objective_policy.pair_weight_policy,
+        ndcg_gains=build_ndcg_gains(
+            execution_recipe.objective_policy.ndcg_gain, raw_training_target, group_ids
+        ),
         pair_partition_membership=build_pair_membership(
             execution_recipe.objective_policy.pair_membership, feature_bank
         ),
@@ -1082,6 +1087,7 @@ def _pairwise_logistic_loss(
     pair_truth_weight_values=None,
     pair_truth_weight_policy: str = CONTINUOUS_RANKER_PRIMARY_PAIR_WEIGHT_POLICY_NONE,
     ndcg_top_k_threshold: float | None = None,
+    ndcg_gains=None,
 ) -> tuple[Any | None, int]:
     """Return the configured RankNet loss over comparable within-day pairs.
 
@@ -1108,6 +1114,9 @@ def _pairwise_logistic_loss(
     comparable pairs by a binary cohort relation *after* the full item list has established
     predicted rank positions and IDCG; unlike ``item_eligibility``, it never changes list
     membership or Delta-NDCG geometry.
+    ``ndcg_gains`` is an independent, phase-scoped loss-gain channel. When
+    supplied it replaces DCG gains and relevance gaps only; pair direction,
+    percentile targets, score-rank discounts and final reductions are unchanged.
     """
 
     import torch.nn.functional as F
@@ -1146,6 +1155,18 @@ def _pairwise_logistic_loss(
         raise ValueError(f"不支援的pairwise reduction: {reduction!r}")
 
     date_values = pd.to_datetime(pd.Series(dates), errors="raise").dt.normalize().to_numpy()
+    gain_tensor = None
+    if ndcg_gains is not None:
+        if (base_reduction != CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG
+                or weighted_pairwise or ndcg_top_k_threshold is not None):
+            raise ValueError("independent gains require scalar full-list Delta-NDCG")
+        gain_tensor = torch.as_tensor(ndcg_gains, dtype=torch.float64, device=margins.device).detach()
+        if gain_tensor.ndim != 1 or len(gain_tensor) != int(margins.shape[0]):
+            raise ValueError("NDCG gains must match the complete margin list")
+        if not bool(torch.isfinite(gain_tensor).all().item()):
+            raise FloatingPointError("NDCG gains must be finite")
+        if bool((gain_tensor < 0.0).any().item()):
+            raise ValueError("NDCG gains must be nonnegative")
     eligibility_values = None
     if item_eligibility is not None:
         eligibility_tensor = item_eligibility.detach() if hasattr(item_eligibility, "detach") else item_eligibility
@@ -1222,6 +1243,11 @@ def _pairwise_logistic_loss(
         pos = torch.as_tensor(positions, dtype=torch.long, device=margins.device)
         day_margin = margins.index_select(0, pos)
         day_target = targets.index_select(0, pos)
+        day_gain = gain_tensor.index_select(0, pos) if gain_tensor is not None else None
+        if day_gain is not None and not bool((day_gain > 0.0).any().item()):
+            # Nonnegative gains have zero IDCG exactly when they are all zero.
+            # This is legal zero supervision, without an epsilon or a repair.
+            continue
         if truth_weight_values is not None:
             day_truth_weight = torch.as_tensor(
                 truth_weight_values[positions], dtype=day_margin.dtype, device=day_margin.device
@@ -1345,8 +1371,9 @@ def _pairwise_logistic_loss(
         predicted_order = torch.argsort(detached_margin, descending=True, stable=True)
         discount_by_item = torch.empty_like(rank_discounts)
         discount_by_item[predicted_order] = rank_discounts
-        ideal_order = torch.argsort(detached_target, descending=True, stable=True)
-        ideal_dcg = (detached_target.index_select(0, ideal_order) * rank_discounts).sum()
+        detached_gain = detached_target if day_gain is None else day_gain
+        ideal_order = torch.argsort(detached_gain, descending=True, stable=True)
+        ideal_dcg = (detached_gain.index_select(0, ideal_order) * rank_discounts).sum()
         ideal_dcg_value = float(ideal_dcg.detach().cpu().item())
         if not math.isfinite(ideal_dcg_value) or ideal_dcg_value <= 0.0:
             raise FloatingPointError("full-list Delta-NDCG ideal DCG必須為正有限值")
@@ -1359,7 +1386,10 @@ def _pairwise_logistic_loss(
         # is detached, so selecting the same comparable entries before the
         # elementwise multiply/divide avoids two unnecessary full N×N float
         # materializations without changing any model result.
-        selected_relevance_delta = torch.abs(selected_target_diff.detach())
+        selected_relevance_delta = (
+            torch.abs(selected_target_diff.detach()) if day_gain is None else
+            torch.abs((detached_gain[:, None] - detached_gain[None, :])[comparable])
+        )
         selected_discount_delta = discount_delta[comparable]
         weights = selected_relevance_delta * selected_discount_delta / ideal_dcg
         if weighted_pairwise:
@@ -2265,6 +2295,7 @@ def _train_epoch(
     pair_weight_policy: str = CONTINUOUS_RANKER_PAIR_WEIGHT_POLICY_NONE,
     pair_partition_membership=None,
     pair_partition_relation: str = CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL,
+    ndcg_gains=None,
     secondary_pair_scope: str = CONTINUOUS_RANKER_SECONDARY_PAIR_SCOPE_ALL,
     secondary_pair_scope_threshold: float | None = None,
     raw_r_loss_name: str | None = None,
@@ -2464,6 +2495,7 @@ def _train_epoch(
                         group_dates_series.iloc[ids].to_numpy(),
                         reduction=str(pairwise_reduction),
                         pair_weight_policy=str(pair_weight_policy),
+                        ndcg_gains=(ndcg_gains[ids] if ndcg_gains is not None else None),
                         pair_partition_membership=(
                             pair_partition_membership[ids]
                             if pair_partition_membership is not None else None
@@ -4439,6 +4471,7 @@ def select_epoch(
             raw_r_loss_name=raw_r_loss_name,
             raw_r_delta=raw_r_delta,
             adaptive_horizon_target_provider=adaptive_horizon_target_provider,
+            raw_training_target=train_supervision.raw_target,
         )
         validation_evaluation = _evaluate_epoch_split(
             torch,
@@ -4930,6 +4963,7 @@ def fit_final(
             raw_r_loss_name=raw_r_loss_name,
             raw_r_delta=raw_r_delta,
             adaptive_horizon_target_provider=adaptive_horizon_target_provider,
+            raw_training_target=final_supervision.raw_target,
         )
         elapsed = time.perf_counter() - started
         history.append({"epoch": int(epoch), "batch_loss": float(loss), "elapsed_sec": round(float(elapsed), 3)})

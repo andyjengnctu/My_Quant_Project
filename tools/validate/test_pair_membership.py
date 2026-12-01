@@ -43,7 +43,7 @@ class EndpointPairMembershipCases(TestCase):
             membership = np.array([True, False, True])
             args = SimpleNamespace(batch_size=128, seed=42, gradient_clip_norm=1., train_prefetch_batches=0)
             with patch.object(trainer, 'build_pair_membership', return_value=membership) as build, patch.object(trainer, '_train_epoch', return_value=.2) as epoch:
-                trainer._train_ranker_fitting_epoch(torch, None, None, object(), None, np.arange(3), np.arange(3), pd.Series(pd.date_range('2020-01-01', periods=3)), profile=profile, execution_recipe=recipe, args=args, plan=None, grad_scaler=None, epoch=1, raw_r_loss_name=None, raw_r_delta=None, adaptive_horizon_target_provider=None)
+                trainer._train_ranker_fitting_epoch(torch, None, None, object(), None, np.arange(3), np.arange(3), pd.Series(pd.date_range('2020-01-01', periods=3)), profile=profile, execution_recipe=recipe, args=args, plan=None, grad_scaler=None, epoch=1, raw_r_loss_name=None, raw_r_delta=None, adaptive_horizon_target_provider=None, raw_training_target=np.array([-1., 0., 5.]))
             self.assertEqual(build.call_args.args[0], policy)
             self.assertIs(epoch.call_args.kwargs['pair_partition_membership'], membership)
             self.assertEqual(epoch.call_args.kwargs['pair_partition_relation'], policy.relation)
