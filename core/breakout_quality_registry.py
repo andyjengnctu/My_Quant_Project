@@ -460,8 +460,13 @@ class BreakoutQualityExperimentProfile:
     score_calibration: str | None = None
     numerical_execution_policy: str = NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT
     bf16_backward_retry_scales: tuple[float, ...] = ()
+    pair_membership: ContinuousRankerPairMembershipPolicy | None = None
 
     def __post_init__(self) -> None:
+        if self.pair_membership is not None and not isinstance(
+            self.pair_membership, ContinuousRankerPairMembershipPolicy
+        ):
+            raise ValueError("pair membership requires its canonical policy")
         normalized_name = str(self.name).strip().lower()
         if not normalized_name or normalized_name != self.name:
             raise ValueError("experiment profile name 必須是非空白小寫名稱")
@@ -660,6 +665,8 @@ class BreakoutQualityExperimentProfile:
             payload["bf16_backward_retry_scales"] = [
                 float(value) for value in self.bf16_backward_retry_scales
             ]
+        if self.pair_membership is not None:
+            payload["pair_membership"] = self.pair_membership.as_dict()
         return payload
 
 
@@ -828,6 +835,7 @@ _EXPERIMENT_PROFILES = {
     ),
     DAILY_UNIVERSAL_T40_FIXED_BREAKOUT_PAIR_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_T40_FIXED_BREAKOUT_PAIR_PROFILE,
+        pair_membership=ContinuousRankerPairMembershipPolicy("fixed_high_len_breakout_union"),
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
@@ -1060,13 +1068,8 @@ class ContinuousRankerResearchSpec:
     # execution is governed separately by current_time_validation_authorized.
     selection_pit_authorized: bool = True
     current_time_validation_authorized: bool = False
-    pair_membership: ContinuousRankerPairMembershipPolicy | None = None
 
     def __post_init__(self) -> None:
-        if self.pair_membership is not None and not isinstance(
-            self.pair_membership, ContinuousRankerPairMembershipPolicy
-        ):
-            raise ValueError("pair membership requires its canonical policy")
         if self.safety_supervision_source not in SUPPORTED_CONTINUOUS_RANKER_SAFETY_SUPERVISION_SOURCES:
             raise ValueError(f"unsupported safety supervision source: {self.safety_supervision_source!r}")
         if self.profile_name not in _EXPERIMENT_PROFILES:
@@ -1131,6 +1134,11 @@ class ContinuousRankerResearchSpec:
                 raise ValueError(
                     f"continuous ranker research spec缺少{field_name}: {self.profile_name}"
                 )
+
+    @property
+    def pair_membership(self) -> ContinuousRankerPairMembershipPolicy | None:
+        """Training profile owns the policy, including the persisted FIT identity."""
+        return get_breakout_quality_experiment_profile(self.profile_name).pair_membership
 
     @property
     def display_name(self) -> str:
@@ -1431,7 +1439,6 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
         metric_scope="all_stock_days_terminal_mae_gated_t40",
         score_semantic_id="daily_terminal_mae_gated_t40_rank",
         pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
-        pair_membership=ContinuousRankerPairMembershipPolicy("fixed_high_len_breakout_union"),
         selection_pit_authorized=True,
         current_time_validation_authorized=True,
     ),

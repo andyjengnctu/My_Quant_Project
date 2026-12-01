@@ -1,5 +1,6 @@
 """Endpoint masks preserve full-list geometry, PIT prices, and update semantics."""
 from types import SimpleNamespace
+from dataclasses import replace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -46,6 +47,21 @@ class EndpointPairMembershipCases(TestCase):
             self.assertEqual(build.call_args.args[0], policy)
             self.assertIs(epoch.call_args.kwargs['pair_partition_membership'], membership)
             self.assertEqual(epoch.call_args.kwargs['pair_partition_relation'], policy.relation)
+
+    def test_membership_is_persisted_and_changes_the_canonical_fit_key(self):
+        from core.breakout_quality_registry import SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES, get_breakout_quality_experiment_profile
+        from services.breakout_quality.fitted_model_artifacts import fold_training_identity
+        for name in SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES:
+            profile = get_breakout_quality_experiment_profile(name)
+            policy = profile.pair_membership
+            if policy is None:
+                self.assertNotIn('pair_membership', profile.as_manifest_payload())
+                continue
+            original = profile.as_manifest_payload()
+            self.assertEqual(original['pair_membership'], policy.as_dict())
+            changed = replace(profile, pair_membership=replace(policy, relation='cross')).as_manifest_payload()
+            self.assertNotEqual(fold_training_identity({'experiment_settings': original}), fold_training_identity({'experiment_settings': changed}))
+            self.assertNotEqual(fold_training_identity({'experiment_settings': original}), fold_training_identity({'experiment_settings': replace(profile, pair_membership=None).as_manifest_payload()}))
 
     def test_masked_loss_and_gradient_use_full_day_ranks_gains_and_idcg(self):
         dates = pd.to_datetime(['2020-01-01'] * 4 + ['2020-01-02'] * 4)
