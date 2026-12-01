@@ -5756,3 +5756,37 @@ DS−CJ 的 RoMD 為 Exact **−2.24**、Direct **−2.54**；MDD 分別 **+0.80
 **穩定性與判讀。** 原四 Seed 順序的 C217 RoMD 為 `5.885882／6.218395／9.356813／5.009360`。相對 C181 僅 **1/4** 勝出，配對差平均 `+0.049474`、中位數 `−0.686810`；C217 自身中位數 `6.052139`、標準差 `1.896005`，對照為 `6.300688／1.744013`。相對 C179 則 4/4 勝出、平均差 `+2.796588`，DL 選擇 R 平均 `+42.453156 R`，C181 為 `+42.290493 R`。年度平均收益差（C217−C181）依序為 2021 `−1.290963pp`、2022 `+0.541127pp`、2023 `+13.896466pp`、2024 `−2.072311pp`、2025 `−3.216666pp`、2026 部分年 `−3.362680pp`；年度差不能相加冒充複利收益歸因。
 
 **決策界線。** Seed42 總報酬 `230.459759%`、MDD `20.054103%`，均高於 C181 的 `116.698949%／15.167769%`；五 Seed 加權 Mean 為 `7.592459` 對 `6.793276`，但不能掩蓋四 Seed 僅 1/4 改善。現有結果支持 MR-0008 在 P21 Direct 有經濟價值，尚不支持穩定優於 C181；維持 `RESULT_AVAILABLE_PENDING_REVIEW / NO_TRADING_PROMOTION`。沒有依 OOS 調門檻、混分、選最好 Seed、重算 Oracle 或啟動下一方案。這仍是迭代研究 OOS，四 Seed 不構成顯著性或部署資格；C217 保留比較，退役與後續研究由使用者另決。
+
+
+## 2026-12-02 MR-0017 Breakout T40 endpoint pair：Seed42 品質改善、Exact 回撤增加而停止
+
+**設計與合法比較。** 使用者授權以新 MR-0017／FIT v1、C218 Exact／C219 Direct／Replay v1，對照現行修正後 MR-0005（canonical MR-13CJ FIT v2）的 C107／C109。T40、300×10、InceptionTime、原 daily-universal 合法股票日、Full-list Delta-NDCG、Adam、原 Daily Spearman 選模／early-stop／refit、Seed42、六折、P16、費稅與交易契約不變；唯一變數為同日兩端皆在原固定 high_len 原始突破聯集 B_t 的 pair 才監督。保留全日 gains／predicted ranks／discount／IDCG，分子分母共同 mask，零 pair batch 不更新 optimizer。B_t 從資訊日前綴價格重建，不取 P16 選參、label、未來資料或全期候選快取。三階段合法成熟來源及百分位各自核對、4,114 前綴與 563 價格同比例檢查通過；沒有使用已撤回 DU 的部分工件。
+
+**模型結果。** 六折完整發布，selected epochs=`[1,1,1,3,4,2]`（控制均為 1）；選模規則不變，選出的 epoch 是新監督下的實際結果。PIT coverage=630,589/630,589（100%），無重複、缺漏、額外 group，Global／Breakout 共同成熟 cohort=608,204／17,346。原模型品質 Gate 為新模型 PASS、控制 FAIL；新模型完整年度正 ρ 5/5、正 Top−Bottom 3/5，控制正 Top−Bottom 1/5。
+
+| 模型／範圍 | Daily ρ | Pair | 前十分位 raw T40 | 後十分位 raw T40 |
+|---|---:|---:|---:|---:|
+| MR-0005 Global | 0.208987 | 57.7515% | -0.223457 | -0.079931 |
+| MR-0005 Breakout | 0.182460 | 57.2899% | -0.150864 | -0.089456 |
+| MR-0017 Global | 0.247145 | 58.9935% | -0.078066 | -0.073026 |
+| MR-0017 Breakout | 0.245437 | 59.9831% | 0.047646 | 0.086905 |
+
+平均排序改善並不等於最前端全面改善。新模型 pooled Global／Breakout Top−Bottom 仍為 `−0.005040／−0.039259`；Breakout 每日 Top-10 的 raw T40／lift 為 `−0.026553／+0.000406`，控制為 `−0.012907／+0.014051`。Global 每日 Top-10 lift 為 `−0.006119`，控制 `+0.103363`。十分位與每日 Top-K 是原不同口徑，不能互代。原漂移診斷仍報 2025 Fold score mean shift，最大 `1.233582 pooled σ`、flag=true；沒有依此事後校準或改 Gate。
+
+**同 Seed 策略結果（2021-01-01～2026-03-02）。**
+
+| 策略 | RoMD | 總報酬 | MDD | EV(A) | 成交數 |
+|---|---:|---:|---:|---:|---:|
+| C96 | 8.812383 | 120.570590% | 13.681851% | 0.772589 R | 342 |
+| C107 | 7.385449 | 107.033435% | 14.492374% | 0.565385 R | 345 |
+| C218 | 7.864788 | 119.457903% | 15.188853% | 0.729190 R | 358 |
+| C109 | 5.601732 | 85.673963% | 15.294091% | 0.427786 R | 401 |
+| C219 | 4.122370 | 54.499007% | 13.220210% | 0.458672 R | 400 |
+| C125 | 16.989470 | 184.451132% | 10.856692% | 1.002987 R | 263 |
+| C126 | 14.197505 | 160.456403% | 11.301633% | 0.824328 R | 279 |
+
+主要 Exact（C218−C107）ΔRoMD=`+0.479339`、Δ報酬=`+12.424468pp`，但 ΔMDD=`+0.696479pp`；Direct（C219−C109）ΔRoMD=`−1.479362`、Δ報酬=`−31.174956pp`、ΔMDD=`−2.073881pp`。C218 的 RoMD 亦低於同 P16 無 DL 參考 C96；C125／C126 只是不同模型／Target 的既有參考，不混作單變因控制。原 15 個模型及 34 個策略結果重用、數值不變；新增兩列共用同一組新 FIT／PIT scores，未追加參數搜尋。C181／C217 與其四 Seed 原證據維持。
+
+**決策與限制。** 狀態=`SEED42_ROLLING_COMPLETE / MODEL_QUALITY_GATE_PASS / EXACT_MDD_INCREASE / NO_ADVANCEMENT / FOUR_SEED_NOT_RUN / RESULT_AVAILABLE_PENDING_REVIEW / NO_TRADING`。模型品質 Gate 與 Exact RoMD 雖改善，但 Exact MDD 增加已觸發使用者事前停止條件，故不建議本版直接追加原四 Seed；未跑不能稱為四 Seed FAIL 或 0/4。不擅自退役、調 K／門檻／權重、啟動其他研究、重算市場 Oracle 或 Trading promotion。2021 起仍是迭代研究 OOS，2026 為部分年；單 Seed 不構成穩健性或顯著性證明，Q01 資格／資料 vintage 仍未解，沿用原 quote-adjacency 契約。
+
+**成果來源。** 模型正式 owner 為新 profile 下 `point_in_time/selection_point_in_time_audit.json` 與六折 manifest；策略 owner 為 `outputs/strategy_compare/broker_cash_dl_conversion/rolling_2021_forward/latest/strategy_comparison.json`，其 immutable comparison SHA256=`a283c7fb760b8f3ab0aa9fab72306cc04ff7d206d1338ef348fc34cd1b1a3dd6`。一次性完整數值、原始與重繪 run、同源七 contrasts、PIT／來源保護證據見 `outputs/audit/breakout_quality/one_time/t40_breakout_pairs_20261201/scientific_acceptance_and_results.json` 與同目錄證據。所有數字直接核對本機正式工件；正負結果均保留。
