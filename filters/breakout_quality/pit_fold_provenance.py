@@ -8,6 +8,7 @@ aggregate SCORE hashes alone.  Keep this read-only and independent of services.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -111,8 +112,11 @@ def validate_pit_fold_evidence(
             verify(record)
     else:
         with ThreadPoolExecutor(max_workers=workers) as executor:
-            for _ in executor.map(verify, records):
-                pass
+            # AI: Carry the caller's read-only observation into each worker.
+            # Its owner still rehashes every observed file before returning.
+            tasks = [executor.submit(copy_context().run, verify, record) for record in records]
+            for task in tasks:
+                task.result()
 
 
 def pit_fold_file_signatures(

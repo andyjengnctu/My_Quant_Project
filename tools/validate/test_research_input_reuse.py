@@ -345,6 +345,45 @@ class FileObservationTests(unittest.TestCase):
 
 
 class FoldEvidenceObservationTests(unittest.TestCase):
+    def test_threaded_folds_share_content_observation_and_recheck_before_return(self):
+        from collections import Counter
+        from filters.breakout_quality import pit_fold_provenance as folds
+        from filters.breakout_quality.artifacts import build_file_manifest
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            options = dict(filter_id="fixture", model_architecture="fixture", experiment_profile="fixture",
+                           point_in_time_dir_override="pit")
+            manifest = {"folds": []}
+            for fold_id in ("fold1", "fold2"):
+                paths = folds.pit_fold_evidence_paths(root, fold_id=fold_id, **options)
+                for path in paths.values():
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(b"original")
+                records = {key: build_file_manifest(path) for key, path in paths.items()}
+                manifest["folds"].append(dict(fold_id=fold_id, fold_manifest=records.pop("fold_manifest"),
+                                            artifacts=records))
+
+            with patch.object(folds, "research_cpu_lanes", return_value=2), \
+                 patch.object(integrity, "_read_file_sha256", wraps=integrity._read_file_sha256) as hashes:
+                with integrity.read_only_file_observation_scope():
+                    for _ in range(2):
+                        folds.validate_pit_fold_evidence(root, manifest=manifest, **options)
+                    self.assertEqual(len(hashes.call_args_list), 8)
+                counts = Counter(Path(call.args[0]) for call in hashes.call_args_list)
+                self.assertEqual(set(counts.values()), {2})
+                self.assertEqual(len(counts), 8)
+
+                # A later request must read fresh bytes, even with the same metadata.
+                changed = paths["checkpoint"]
+                with patch.object(integrity, "file_change_signature", return_value=("collision",)):
+                    with self.assertRaisesRegex(RuntimeError, "read-only content observation"):
+                        with integrity.read_only_file_observation_scope():
+                            folds.validate_pit_fold_evidence(root, manifest=manifest, **options)
+                            changed.write_bytes(b"modified")
+                with self.assertRaisesRegex(ValueError, "雜湊不一致"):
+                    folds.validate_pit_fold_evidence(root, manifest=manifest, **options)
+
     def test_fold_observation_revalidates_manifest_and_restored_mtime_writes(self):
         from copy import deepcopy
         from filters.breakout_quality.artifacts import build_file_manifest
