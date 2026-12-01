@@ -1,0 +1,153 @@
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><style id="css" type="text/css">[baselineshift="superscript"]{font-size: xx-small;vertical-align: top;}[baselineshift="subscript"]{font-size: xx-small;vertical-align: bottom;}[linethrough="true"]{text-decoration: line-through;} [fontsize="14"] { font-size: 14pt; } [fontsize="20"] { font-size: 20pt; } [fontsize="16"] { font-size: 16pt; } [fontsize="12"] { font-size: 12pt; } [fontfamily="標楷體"] { font-family: 標楷體; } [textindent="-64"] { text-indent: -64pt; } [textindent="-60"] { text-indent: -60pt; } [textindent="-36"] { text-indent: -36pt; } [textindent="-48"] { text-indent: -48pt; } [textindent="-32"] { text-indent: -32pt; } [textindent="-80"] { text-indent: -80pt; } [paragraphstartindent="0"] { margin-left: 0pt; } [paragraphstartindent="64"] { margin-left: 64pt; } [paragraphstartindent="60"] { margin-left: 60pt; } [paragraphstartindent="36"] { margin-left: 36pt; } [paragraphstartindent="48"] { margin-left: 48pt; } [paragraphstartindent="80"] { margin-left: 80pt; } [textalign="center"] { text-align: center; } [textalign="justify"] { text-align: justify; text-justify: inter-ideograph; } [paddingtop="0"] { margin-top: 0pt; } [paddingtop="28"] { margin-top: 28pt; } [paddingtop="11"] { margin-top: 11pt; } [paddingtop="6"] { margin-top: 6pt; } [paddingtop="1"] { margin-top: 1pt; } [paddingtop="3"] { margin-top: 3pt; } [paddingtop="24"] { margin-top: 24pt; } [paddingtop="8"] { margin-top: 8pt; } [paddingtop="22"] { margin-top: 22pt; } [color="#000000"] { color: #000000; }[baselineshift="superscript"]{font-size: xx-small;vertical-align: top;}[baselineshift="subscript"]{font-size: xx-small;vertical-align: bottom;}[linethrough="true"]{text-decoration: line-through;} [textindent="-156"] { text-indent: -156pt; } [paragraphstartindent="266"] { margin-left: 266pt; } [paragraphstartindent="230"] { margin-left: 230pt; } [paragraphstartindent="156"] { margin-left: 156pt; } [paddingtop="10"] { margin-top: 10pt; } [paddingtop="5"] { margin-top: 5pt; }[baselineshift="superscript"]{font-size: xx-small;vertical-align: top;}[baselineshift="subscript"]{font-size: xx-small;vertical-align: bottom;}[linethrough="true"]{text-decoration: line-through;}[baselineshift="superscript"]{font-size: xx-small;vertical-align: top;}[baselineshift="subscript"]{font-size: xx-small;vertical-align: bottom;}[linethrough="true"]{text-decoration: line-through;} [color="0xFF0000"] { color: #FF0000; }</style><style id="css1" type="text/css">div[id='依據_1141B00437'] {margin-left:0} div[id='依據'] {margin-left:0} div[id='公告事項_1141B00437'] {margin-left:0} div[id='公告事項'] {margin-left:0} div[id='提醒事項_1141B00437'] {margin-left:0} div[id='提醒事項'] {margin-left:0} div[id='聯絡方式_1141B00439'] {margin-left:0} div[id='聯絡方式'] {margin-left:0} div[id='說明_1141B00439'] {margin-left:0} div[id='說明'] {margin-left:0} div[id='提醒事項_1141B00439'] {margin-left:0} div[id='提醒事項'] {margin-left:0} div[id='聯絡方式_1141B00438'] {margin-left:0} div[id='聯絡方式'] {margin-left:0} div[id='說明_1141B00438'] {margin-left:0} div[id='說明'] {margin-left:0} div[id='提醒事項_1141B00438'] {margin-left:0} div[id='提醒事項'] {margin-left:0} </style><style id="oecss" type="text/css">@media print {
+    @page {
+        margin: 0cm;
+    }
+}
+#barcode{
+    width:210px !important;
+    text-align: center; 
+}
+#signature{
+    padding-top: 28pt;
+}
+* {
+    font-family: "Times New Roman", 標楷體 !important;
+}
+
+body {
+    margin: 0px;
+}
+
+p {
+    -webkit-margin-before: 0pt;
+    -webkit-margin-after: 0pt;
+    margin-top: 0px;
+    margin-bottom: 0px;
+}
+
+.firstpage {
+    width: 210mm;
+    height: 297mm;
+    background-color: White;
+    margin: 0 auto;
+    padding: 70pt 60pt 70pt 60pt;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    -moz-box-sizing: border-box;
+    border-left: 10pt;
+    border-right: 10pt;
+    border-bottom: 0;
+    border-top: 0;
+    border-style: dashed;
+    border-color: white;
+}
+
+.view {
+    transform: scale(0.99);
+}
+
+[contenteditable="true"] {
+    outline: none;
+}
+
+[baselineShift="superscript"] {
+    font-size: xx-small;
+    vertical-align: top;
+}
+
+[baselineShift="subscript"] {
+    font-size: xx-small;
+    vertical-align: bottom;
+}
+
+[linethrough="true"] {
+    text-decoration: line-through;
+}
+
+.pagebreak {
+    /*box-shadow: 1px 1px 10px rgba(0,0,0,.3);    background-color: white;    width: 793px;    height: 1122px;    position: relative;    overflow: hidden;    font-family: 標楷體;*/
+    page-break-after: always;
+}
+
+[textindent="0"] {
+    text-indent: 0;
+}
+
+.staple_line {
+    position: absolute;
+    top: 15mm;
+    left: 10mm;
+    border-left: 1px dotted black;
+    height: 1000px;
+}
+
+.staple_text1 {
+    position: absolute;
+    top: 250px;
+    left: -6pt;
+    font-size: 12pt;
+    font-family: 標楷體;
+}
+
+.staple_text2 {
+    position: absolute;
+    top: 500px;
+    left: -6pt;
+    font-size: 12pt;
+    font-family: 標楷體;
+}
+
+.staple_text3 {
+    position: absolute;
+    top: 750px;
+    left: -6pt;
+    font-size: 12pt;
+    font-family: 標楷體;
+}
+
+[fontweight='bold']{
+    font-weight: bold;
+}
+[fontStyle="italic"]
+{
+    font-style:italic;
+}
+
+[textDecoration="underline"]
+{
+    text-decoration:underline;
+}
+[verticalsuper="super"]
+{
+    vertical-align: super;
+    font-size:75%;
+}
+
+[verticalsub="sub"]
+{
+    vertical-align: sub;
+    font-size:75%;
+}
+.ele_stamp {
+    text-align: justify;
+    width: 1.9cm;
+    height: 0.8cm;
+    border: 1px solid gray;
+    position: absolute;
+    text-align-last: justify;
+}
+.ele_stamp > p {
+    margin: 0px;
+    font-size: 0.3cm;
+    color: gray;
+}
+
+p[paragraphlevel="2"] span[isserial="1"],
+p[paragraphlevel="4"] span[isserial="1"],
+p[paragraphlevel="6"] span[isserial="1"],
+p[paragraphlevel="8"] span[isserial="1"] 
+{
+    font-family: 標楷體 !important;
+}</style><style id="printcss" type="text/css">#主旨 p,#無段名 p,#說明 p,#擬辦 p,#依據 p,#決議 p,#決定 p,#公告事項 p,#開會事由 p,#會勘事由 p,#備註 p,#正本 p,#副本 p,#抄本 p,#主持人 p,#聯絡人及電話 p,#出席者 p,#列席者 p {line-height: 150%;}#主旨 p span[isheader='0'][isserial='0'],#說明 p span[isheader='0'][isserial='0'],#開會事由 p span[isheader='0'][isserial='0'],#會勘事由 p span[isheader='0'][isserial='0'],#備註 p span[isheader='0'][isserial='0'] {letter-spacing: 0pt;}</style><style type="text/css">.view {transform: scale(0.99);border: 1px;border-style: dashed;border-color: black;}</style></head><body><progress style="display:none" id="progress" value="0" max="1"></progress><div class="doc"><div class="atcontainer"><div class="firstpage view"><div style="width: 230pt; font-size: 12pt; top: 145pt; left: 67pt; position: absolute;"><span></span><br><span></span></div><div color="#000000" fontfamily="標楷體" fontsize="20" id="全銜" lineheight="120%" linebreak="explicit" paddingtop="0" paragraphstartindent="0" textalign="center" paddingright="0" paragraphtype="0" title="" rootdefinition="1" linespacingadjustable="0" indents=""><p style="white-space: nowrap;"><span editingmode="readOnly" isheader="0" isserial="0" editinguser="" flowidentity="" style="font-size: 18pt;">財團法人中華民國證券櫃檯買賣中心</span><span id="Suffix" editingmode="readOnly" isheader="1" isserial="0" editinguser="" flowidentity="" style="font-size: 18pt;">　公告</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="16" id="受文者" lineheight="120%" paddingtop="28" paragraphstartindent="64" textindent="-64" paddingright="200" paragraphtype="0" title="受文者：" rootdefinition="1" linespacingadjustable="0" indents="" style="padding-right: 0pt;"><p><span editingmode="readOnly" isheader="1" isserial="0" editinguser="" flowidentity="">受文者：</span><span id="Suffix" editingmode="readOnly" isheader="1" isserial="0" editinguser="" flowidentity="">如行文單位</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="12" id="發文日期" lineheight="120%" paddingtop="11" paragraphstartindent="60" textindent="-60" paddingright="0" paragraphtype="0" title="發文日期：" rootdefinition="1" linespacingadjustable="0" indents=""><p><span editingmode="readOnly" isheader="1" isserial="0" editinguser="" flowidentity="">發文日期：</span><span editingmode="readOnly" editinguser="" flowidentity="" isheader="0" isserial="0">中華民國114年1月16日</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="12" id="發文字號" lineheight="120%" paddingtop="0" paragraphstartindent="60" textindent="-60" paddingright="0" paragraphtype="0" title="發文字號：" rootdefinition="1" linespacingadjustable="0" indents=""><p><span editingmode="readOnly" isheader="1" isserial="0" editinguser="" flowidentity="">發文字號：</span><span editingmode="readOnly" editinguser="" flowidentity="" isheader="0" isserial="0">證櫃審字第11400000941號</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="12" id="附件" lineheight="120%" paddingtop="0" paragraphstartindent="36" textindent="-36" paddingright="0" paragraphtype="0" title="附件：" rootdefinition="1" linespacingadjustable="0" indents=""><p><span editingmode="readWrite" isheader="1" isserial="0" editinguser="" flowidentity="">附件：</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="16" id="主旨" justificationrule="space" lineheight="150%" paddingtop="6" paragraphstartindent="48" textalign="justify" textalignlast="left" textindent="-48" textjustify="distribute" paddingright="0" paragraphtype="0" title="主旨：" rootdefinition="1" linespacingadjustable="1" indents=""><p><span editingmode="readWrite" isheader="1" isserial="0" editinguser="" flowidentity="">主旨：</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">公告新應材股份有限公司初次申請上櫃普通股股票82,174,765股、員工認股權憑證轉換普通股股票101,600股及現金增資股款繳納憑證10,286,000股，合計92,562,365股，以一般類股開始櫃檯買賣日期，並自同日起終止該興櫃股票82,276,365股之櫃檯買賣。</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="16" id="依據" justificationrule="space" lineheight="150%" paddingtop="0" paragraphstartindent="48" textalign="justify" textalignlast="left" textindent="-48" textjustify="distribute" paddingright="0" paragraphtype="1" title="依據：" rootdefinition="1" linespacingadjustable="1" indents="0,0,0,0,0,0,0,0"><p color="#000000" fontfamily="標楷體" fontsize="16" id="依據/文字[1]" lineheight="150%" paddingtop="0" paragraphstartindent="48" textindent="-48" paragraphlevel="0" rootdefinition="0" rowspacing="0"><span editingmode="readWrite" isheader="1" isserial="0" editinguser="" flowidentity="">依據：</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="依據/條列[1]/文字[1]" lineheight="150%" paddingtop="0" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="0"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">一、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">本中心113年12月4日證櫃審字第11301023051號函及113年12月13日證櫃審字第1130011365號函。</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="依據/條列[2]/文字[1]" lineheight="150%" paddingtop="0" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="0"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">二、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">上開公司114年1月7日(114)新發字第0102號函暨同日未具文號之增資新股股款繳納憑證櫃檯買賣申請書。</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項" justificationrule="space" lineheight="150%" paddingtop="1" paragraphstartindent="80" textalign="justify" textalignlast="left" textindent="-80" textjustify="distribute" paddingright="0" paragraphtype="1" title="公告事項：" rootdefinition="1" linespacingadjustable="1" indents="0,0,0,0,0,0,0,0"><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/文字[1]" lineheight="150%" paddingtop="1" paragraphstartindent="80" textindent="-80" paragraphlevel="0" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="1" isserial="0" editinguser="" flowidentity="">公告事項：</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[1]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">一、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">特別注意事項：上開公司係初次上櫃掛牌，自上櫃買賣日起五個交易日股價無漲跌幅限制。</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[2]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">二、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">上櫃股票種類、數量及每股面額：普通股82,276,365股暨股款繳納憑證10,286,000股，每股面額新臺幣10元。</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[3]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">三、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">上櫃股票開始買賣日期：114年1月17日。</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[4]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">四、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">上櫃股票類別：半導體業。</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[5]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">五、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">股票係採無實體發行。</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[6]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">六、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">上櫃股票代號及簡稱：</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[6]/條列[1]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="64" textindent="-32" paragraphlevel="2" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">(一)</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">代號：4749。 </span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[6]/條列[2]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="64" textindent="-32" paragraphlevel="2" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">(二)</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">簡稱：新應材。</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[7]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">七、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">原興櫃股票代號及簡稱：</span></p></div><div class="staple_line"><span class="staple_text1">裝</span><span class="staple_text2">訂</span><span class="staple_text3">線</span></div></div></div><div class="atcontainer"><div class="pagebreak"></div><div class="firstpage view"><div color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項" justificationrule="space" lineheight="150%" paddingtop="1" paragraphstartindent="80" textalign="justify" textalignlast="left" textindent="-80" textjustify="distribute" paddingright="0" paragraphtype="1" title="公告事項：" rootdefinition="1" linespacingadjustable="1" indents="0,0,0,0,0,0,0,0"><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[7]/條列[1]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="64" textindent="-32" paragraphlevel="2" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">(一)</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">代號：4749。</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[7]/條列[2]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="64" textindent="-32" paragraphlevel="2" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">(二)</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">簡稱：新應材。</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[8]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">八、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">上櫃股票公司英文名稱及簡稱：</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[8]/條列[1]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="64" textindent="-32" paragraphlevel="2" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">(一)</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">英文名稱：Advanced Echem Materials Company Limited </span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[8]/條列[2]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="64" textindent="-32" paragraphlevel="2" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">(二)</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">簡稱：aemc</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[9]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">九、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">公司營利事業統一編號：80551069。</span></p><p color="#000000" fontfamily="標楷體" fontsize="16" id="公告事項/條列[10]/文字[1]" lineheight="150%" paddingtop="3" paragraphstartindent="48" textindent="-32" paragraphlevel="1" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="0" isserial="1" editinguser="" flowidentity="">十、</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="">其他：新應材股份有限公司本次上櫃股票82,276,365股，原係以興櫃股票為櫃檯買賣(代號：4749，簡稱：新應材)，今訂於114年1月17日起開始以一般類股為櫃檯買賣，爰依本中心證券商營業處所買賣興櫃股票審查準則第40條規定，自同日起終止該興櫃股票之櫃檯買賣。</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="12" id="正本" lineheight="120%" paddingtop="24" paragraphstartindent="36" textindent="-36" paddingright="0" paragraphtype="0" title="正本：" rootdefinition="1" linespacingadjustable="0" indents=""><p><span editingmode="readOnly" isheader="1" isserial="0" editinguser="" flowidentity="">正本：</span><span editingmode="readOnly" isheader="0" isserial="0" editinguser="" flowidentity="">貼於本中心網站櫃買市場公告</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="12" id="副本" lineheight="120%" paddingtop="0" paragraphstartindent="36" textindent="-36" paddingright="0" paragraphtype="0" title="副本：" rootdefinition="1" linespacingadjustable="0" indents=""><p><span editingmode="readOnly" isheader="1" isserial="0" editinguser="" flowidentity="">副本：</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="12" id="提醒事項" justificationrule="space" lineheight="120%" paddingtop="8" paragraphstartindent="60" textalign="justify" textalignlast="left" textindent="-60" textjustify="distribute" paddingright="0" paragraphtype="1" title="提醒事項：" rootdefinition="1" linespacingadjustable="0" indents="0,0,0,0,0,0,0,0" style="display: none;" hidden="hidden"><p color="#000000" fontfamily="標楷體" fontsize="12" id="提醒事項/文字[1]" lineheight="120%" paddingtop="8" paragraphstartindent="60" textindent="-60" paragraphlevel="0" rootdefinition="0" rowspacing="3"><span editingmode="readWrite" isheader="1" isserial="0" editinguser="" flowidentity="" style="font-size: 16pt;">提醒事項：</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="12" id="內會" lineheight="120%" paddingtop="22" paragraphstartindent="36" textindent="-36" paddingright="0" paragraphtype="0" title="內會：" rootdefinition="1" linespacingadjustable="0" indents="" style="display: none;"><p><span editingmode="readWrite" isheader="1" isserial="0" editinguser="" flowidentity="" style="font-size: 16pt;">內會：</span></p></div><div color="#000000" fontfamily="標楷體" fontsize="12" id="後會" lineheight="120%" paddingtop="0" paragraphstartindent="36" textindent="-36" paddingright="0" paragraphtype="0" title="後會：" rootdefinition="1" linespacingadjustable="0" indents="" style="display: none;"><p><span editingmode="readWrite" isheader="1" isserial="0" editinguser="" flowidentity="" style="font-size: 16pt;">後會：</span><span editingmode="readWrite" isheader="0" isserial="0" editinguser="" flowidentity="" style="font-size: 16pt;">管理部(需同時發布英文訊息)監視部(請解除該公司應集保人員之持股異動控管)</span></p></div></div></div><div class="pagebreak"></div></div><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"7e9d47872c064adca23d98a0fa8b533b","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a62e29ff1a0db55e',t:'MTc5NjA4NjkyMg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a62e29ff1a0db55e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body></html>

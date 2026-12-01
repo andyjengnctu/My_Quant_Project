@@ -196,16 +196,8 @@ def _context_payload(encoded):
     return json.loads(encoded)
 
 
-def _source_status(payload, source_id, cutoff) -> str:
-    source = payload["sources"].get(str(source_id), {})
-    try:
-        published = pd.Timestamp(source.get("original_published_at"))
-        if pd.isna(published) or published.tzinfo is None:
-            return "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING"
-        if published > cutoff:
-            return "NOT_YET_PUBLISHED"
-    except (ValueError, TypeError):
-        return "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING"
+def _source_archive_status(source) -> str:
+    """Verify common source provenance, independently of publication semantics."""
     hostname = (urlparse(str(source.get("source_url", ""))).hostname or "").lower()
     authority = str(source.get("authority", "")).upper()
     suffix = {"TWSE": "twse.com.tw", "MOPS": "twse.com.tw", "TPEX": "tpex.org.tw"}.get(authority)
@@ -216,6 +208,52 @@ def _source_status(payload, source_id, cutoff) -> str:
         return "ORIGINAL_SOURCE_SHA256_REQUIRED"
     if source.get("verification_error"):
         return str(source["verification_error"])
+    return "READY"
+
+
+def _review_sources_status(payload, source_id) -> str:
+    """AI: A review assertion cannot outlive its declared original evidence.
+
+    Review queries corroborate the original publication; their retrieval date
+    is never substituted for that publication's historical decision time.
+    """
+    pending = [(str(source_id), ())]
+    reviewed = set()
+    while pending:
+        current_id, ancestors = pending.pop()
+        if current_id in ancestors:
+            return "CYCLIC_REVIEW_SOURCE_DEPENDENCY"
+        if current_id in reviewed:
+            continue
+        source = payload["sources"].get(current_id)
+        if source is None:
+            return "REVIEW_SOURCE_MISSING"
+        status = _source_archive_status(source)
+        if status != "READY":
+            return status
+        dependencies = source.get("review_source_ids", [])
+        if (not isinstance(dependencies, list)
+                or any(not isinstance(value, str) or not value for value in dependencies)
+                or len(set(dependencies)) != len(dependencies)):
+            return "INVALID_REVIEW_SOURCE_DEPENDENCY"
+        reviewed.add(current_id)
+        pending.extend((value, (*ancestors, current_id)) for value in dependencies)
+    return "READY"
+
+
+def _source_status(payload, source_id, cutoff) -> str:
+    source = payload["sources"].get(str(source_id), {})
+    try:
+        published = pd.Timestamp(source.get("original_published_at"))
+        if pd.isna(published) or published.tzinfo is None:
+            return "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING"
+        if published > cutoff:
+            return "NOT_YET_PUBLISHED"
+    except (ValueError, TypeError):
+        return "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING"
+    status = _review_sources_status(payload, source_id)
+    if status != "READY":
+        return status
     if source.get("kind") not in {"historical_publication", "historical_vintage"}:
         return "HISTORICAL_IDENTITY_EVIDENCE_REQUIRED"
     if source.get("original_publication_verified") is not True:

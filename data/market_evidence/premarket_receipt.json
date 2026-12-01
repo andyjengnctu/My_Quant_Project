@@ -1,0 +1,2043 @@
+{
+  "availability": "PARTIAL_VERIFIED_OFFICIAL_HISTORY",
+  "sources": {
+    "mops_membership_2646_1131024_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "73cff4ac1d6f50a17ace88d4b5a9fe8bbd744f4705291d1e69241fea4bd00197",
+      "source_path": "originals/q01_unblock_membership/transition_detail_2646_1131024_1.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2024-10-24T10:20:55+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1131024",
+        "serialNumber": "1",
+        "companyId": "2646",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:32.490462+00:00",
+      "captured_taipei": "2026-12-01T08:56:32.490462+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "market_identity_through": "2026-03-02",
+        "reviewed_query_years": [
+          "113",
+          "114",
+          "115"
+        ],
+        "list_response_count": 115,
+        "review_index_sha256": "82d08e0450155fd1602d6454686f6cae738d996c41deb32440213ae76170dfa7",
+        "rules": "Reviewed complete returned annual material-announcement titles for legal market-identity transitions and corrections. Inspected original transition announcements and all headlines selected as potentially related market-identity/date revisions; unrelated finance/personnel/property revisions were screened by their explicit subjects, not claimed to have every body read. Temporary suspension/resumption headlines are explicitly outside this P1 membership review. Later returned 2026 announcements checked for retrospective membership conflict, never backfilled as earlier knowledge.",
+        "limitation": "No claim of a complete suspension/outcome chain; no inference of pre-listing membership; no state assertion after execution_end.",
+        "review_index_role": "Analysis ledger only; original evidence dependencies are review_source_ids."
+      },
+      "review_source_ids": [
+        "review_mops_transition_2646_113",
+        "review_mops_transition_2646_114",
+        "review_mops_transition_2646_115",
+        "review_transition_detail_2646_1130828_2",
+        "review_transition_detail_2646_1131101_1",
+        "review_twse_historical_applications"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_membership_4749_1140116_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "def10fdcb269ed7d0421b1d90882d60b0f5b7bca4d51dc2728f67d315541172e",
+      "source_path": "originals/q01_unblock_membership/transition_detail_4749_1140116_1.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-01-16T16:10:45+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140116",
+        "serialNumber": "1",
+        "companyId": "4749",
+        "marketKind": "otc"
+      },
+      "captured_utc": "2026-12-01T00:56:32.490728+00:00",
+      "captured_taipei": "2026-12-01T08:56:32.490728+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "market_identity_through": "2026-03-02",
+        "reviewed_query_years": [
+          "114",
+          "115"
+        ],
+        "list_response_count": 99,
+        "review_index_sha256": "82d08e0450155fd1602d6454686f6cae738d996c41deb32440213ae76170dfa7",
+        "rules": "Reviewed complete returned annual material-announcement titles for legal market-identity transitions and corrections. Inspected original transition announcements and all headlines selected as potentially related market-identity/date revisions; unrelated finance/personnel/property revisions were screened by their explicit subjects, not claimed to have every body read. Temporary suspension/resumption headlines are explicitly outside this P1 membership review. Later returned 2026 announcements checked for retrospective membership conflict, never backfilled as earlier knowledge.",
+        "limitation": "No claim of a complete suspension/outcome chain; no inference of pre-listing membership; no state assertion after execution_end.",
+        "review_index_role": "Analysis ledger only; original evidence dependencies are review_source_ids."
+      },
+      "review_source_ids": [
+        "review_mops_transition_4749_114",
+        "review_mops_transition_4749_115",
+        "review_transition_detail_4749_1140203_1",
+        "review_transition_detail_4749_1140813_4",
+        "review_transition_detail_4749_1140820_1",
+        "review_transition_detail_4749_1141112_2",
+        "review_transition_detail_4749_1141121_1",
+        "review_transition_detail_4749_1150714_6",
+        "review_tpex_membership_original_4749"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_membership_4772_1130919_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "af70b71286a0d222804fb7955e5fc39160d2e8240a8477500f19bc35e8784074",
+      "source_path": "originals/q01_unblock_membership/transition_detail_4772_1130919_1.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2024-09-19T16:11:24+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1130919",
+        "serialNumber": "1",
+        "companyId": "4772",
+        "marketKind": "otc"
+      },
+      "captured_utc": "2026-12-01T00:56:32.805748+00:00",
+      "captured_taipei": "2026-12-01T08:56:32.805748+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "market_identity_through": "2026-03-02",
+        "reviewed_query_years": [
+          "113",
+          "114",
+          "115"
+        ],
+        "list_response_count": 95,
+        "review_index_sha256": "82d08e0450155fd1602d6454686f6cae738d996c41deb32440213ae76170dfa7",
+        "rules": "Reviewed complete returned annual material-announcement titles for legal market-identity transitions and corrections. Inspected original transition announcements and all headlines selected as potentially related market-identity/date revisions; unrelated finance/personnel/property revisions were screened by their explicit subjects, not claimed to have every body read. Temporary suspension/resumption headlines are explicitly outside this P1 membership review. Later returned 2026 announcements checked for retrospective membership conflict, never backfilled as earlier knowledge.",
+        "limitation": "No claim of a complete suspension/outcome chain; no inference of pre-listing membership; no state assertion after execution_end.",
+        "review_index_role": "Analysis ledger only; original evidence dependencies are review_source_ids."
+      },
+      "review_source_ids": [
+        "review_mops_transition_4772_113",
+        "review_mops_transition_4772_114",
+        "review_mops_transition_4772_115",
+        "review_transition_detail_4772_1130923_1",
+        "review_tpex_membership_original_4772",
+        "review_tpex_4772_202506_p2",
+        "review_tpex_p2_original_11402014811",
+        "review_tpex_p2_original_11402014951",
+        "mops_p2_4772_1140626_1",
+        "mops_p2_4772_1140626_3"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_membership_6831_1141124_2": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "20a85e7664b878242539562fc8b3b89ab5d0d328ffc12139abaab8ac3fc4755f",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6831_1141124_2.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-11-24T15:15:37+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141124",
+        "serialNumber": "2",
+        "companyId": "6831",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.094196+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.094196+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "market_identity_through": "2026-03-02",
+        "reviewed_query_years": [
+          "114",
+          "115"
+        ],
+        "list_response_count": 72,
+        "review_index_sha256": "82d08e0450155fd1602d6454686f6cae738d996c41deb32440213ae76170dfa7",
+        "rules": "Reviewed complete returned annual material-announcement titles for legal market-identity transitions and corrections. Inspected original transition announcements and all headlines selected as potentially related market-identity/date revisions; unrelated finance/personnel/property revisions were screened by their explicit subjects, not claimed to have every body read. Temporary suspension/resumption headlines are explicitly outside this P1 membership review. Later returned 2026 announcements checked for retrospective membership conflict, never backfilled as earlier knowledge.",
+        "limitation": "No claim of a complete suspension/outcome chain; no inference of pre-listing membership; no state assertion after execution_end.",
+        "review_index_role": "Analysis ledger only; original evidence dependencies are review_source_ids."
+      },
+      "review_source_ids": [
+        "review_mops_transition_6831_114",
+        "review_mops_transition_6831_115",
+        "review_transition_detail_6831_1140812_2",
+        "review_transition_detail_6831_1140905_1",
+        "review_transition_detail_6831_1140911_2",
+        "review_transition_detail_6831_1141110_1",
+        "review_transition_detail_6831_1141111_2",
+        "review_transition_detail_6831_1141202_1",
+        "review_twse_historical_applications"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_membership_6919_1131001_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "b2248035232fd6257559f07a102911ce8c864d2d44620935b1eb71ca18e2619f",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6919_1131001_1.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2024-10-01T00:29:45+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1131001",
+        "serialNumber": "1",
+        "companyId": "6919",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.349892+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.349892+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "market_identity_through": "2026-03-02",
+        "reviewed_query_years": [
+          "113",
+          "114",
+          "115"
+        ],
+        "list_response_count": 202,
+        "review_index_sha256": "82d08e0450155fd1602d6454686f6cae738d996c41deb32440213ae76170dfa7",
+        "rules": "Reviewed complete returned annual material-announcement titles for legal market-identity transitions and corrections. Inspected original transition announcements and all headlines selected as potentially related market-identity/date revisions; unrelated finance/personnel/property revisions were screened by their explicit subjects, not claimed to have every body read. Temporary suspension/resumption headlines are explicitly outside this P1 membership review. Later returned 2026 announcements checked for retrospective membership conflict, never backfilled as earlier knowledge.",
+        "limitation": "No claim of a complete suspension/outcome chain; no inference of pre-listing membership; no state assertion after execution_end.",
+        "review_index_role": "Analysis ledger only; original evidence dependencies are review_source_ids."
+      },
+      "review_source_ids": [
+        "review_mops_transition_6919_113",
+        "review_mops_transition_6919_114",
+        "review_mops_transition_6919_115",
+        "review_transition_detail_6919_1130710_2",
+        "review_transition_detail_6919_1131015_1",
+        "review_twse_historical_applications",
+        "review_p2fresh_6919_1140626_4",
+        "mops_p2_6919_1140626_1",
+        "mops_p2_6919_1140626_2"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_membership_6944_1140526_3": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "c06e7d71132df2d8da9b6302599180398d850c2b4cb95f7da0d4b88ca04872e3",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6944_1140526_3.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-05-26T18:27:51+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140526",
+        "serialNumber": "3",
+        "companyId": "6944",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.353415+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.353415+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "market_identity_through": "2026-03-02",
+        "reviewed_query_years": [
+          "114",
+          "115"
+        ],
+        "list_response_count": 83,
+        "review_index_sha256": "82d08e0450155fd1602d6454686f6cae738d996c41deb32440213ae76170dfa7",
+        "rules": "Reviewed complete returned annual material-announcement titles for legal market-identity transitions and corrections. Inspected original transition announcements and all headlines selected as potentially related market-identity/date revisions; unrelated finance/personnel/property revisions were screened by their explicit subjects, not claimed to have every body read. Temporary suspension/resumption headlines are explicitly outside this P1 membership review. Later returned 2026 announcements checked for retrospective membership conflict, never backfilled as earlier knowledge.",
+        "limitation": "No claim of a complete suspension/outcome chain; no inference of pre-listing membership; no state assertion after execution_end.",
+        "review_index_role": "Analysis ledger only; original evidence dependencies are review_source_ids."
+      },
+      "review_source_ids": [
+        "review_mops_transition_6944_114",
+        "review_mops_transition_6944_115",
+        "review_transition_detail_6944_1140313_7",
+        "review_transition_detail_6944_1140605_1",
+        "review_twse_historical_applications"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_membership_7610_1140908_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "c2e87d670ef742741d7c8db5dc06afc6f500668fd4ce56c112e9ecb1f8901b6c",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7610_1140908_1.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-09-08T13:08:26+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140908",
+        "serialNumber": "1",
+        "companyId": "7610",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.378455+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.378455+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "market_identity_through": "2026-03-02",
+        "reviewed_query_years": [
+          "114",
+          "115"
+        ],
+        "list_response_count": 139,
+        "review_index_sha256": "82d08e0450155fd1602d6454686f6cae738d996c41deb32440213ae76170dfa7",
+        "rules": "Reviewed complete returned annual material-announcement titles for legal market-identity transitions and corrections. Inspected original transition announcements and all headlines selected as potentially related market-identity/date revisions; unrelated finance/personnel/property revisions were screened by their explicit subjects, not claimed to have every body read. Temporary suspension/resumption headlines are explicitly outside this P1 membership review. Later returned 2026 announcements checked for retrospective membership conflict, never backfilled as earlier knowledge.",
+        "limitation": "No claim of a complete suspension/outcome chain; no inference of pre-listing membership; no state assertion after execution_end.",
+        "review_index_role": "Analysis ledger only; original evidence dependencies are review_source_ids."
+      },
+      "review_source_ids": [
+        "review_mops_transition_7610_114",
+        "review_mops_transition_7610_115",
+        "review_transition_detail_7610_1140724_1",
+        "review_transition_detail_7610_1140729_1",
+        "review_transition_detail_7610_1140917_1",
+        "review_twse_historical_applications"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_membership_7769_1141126_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "eb073c96bd5579809a76939ecea08373529e4414e207a9df06cf81f4444dd6a7",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7769_1141126_1.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-11-26T08:38:57+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141126",
+        "serialNumber": "1",
+        "companyId": "7769",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.640392+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.640392+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "market_identity_through": "2026-03-02",
+        "reviewed_query_years": [
+          "114",
+          "115"
+        ],
+        "list_response_count": 95,
+        "review_index_sha256": "82d08e0450155fd1602d6454686f6cae738d996c41deb32440213ae76170dfa7",
+        "rules": "Reviewed complete returned annual material-announcement titles for legal market-identity transitions and corrections. Inspected original transition announcements and all headlines selected as potentially related market-identity/date revisions; unrelated finance/personnel/property revisions were screened by their explicit subjects, not claimed to have every body read. Temporary suspension/resumption headlines are explicitly outside this P1 membership review. Later returned 2026 announcements checked for retrospective membership conflict, never backfilled as earlier knowledge.",
+        "limitation": "No claim of a complete suspension/outcome chain; no inference of pre-listing membership; no state assertion after execution_end.",
+        "review_index_role": "Analysis ledger only; original evidence dependencies are review_source_ids."
+      },
+      "review_source_ids": [
+        "review_mops_transition_7769_114",
+        "review_mops_transition_7769_115",
+        "review_transition_detail_7769_1140919_1",
+        "review_transition_detail_7769_1141204_1",
+        "review_twse_historical_applications"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_membership_7780_1140904_6": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "a121bcafb6a20de56e2c0091882e27e8032958f204344a799cab561ede5174cf",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7780_1140904_6.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-09-05T18:03:43+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140904",
+        "serialNumber": "6",
+        "companyId": "7780",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.944630+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.944630+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "market_identity_through": "2026-03-02",
+        "reviewed_query_years": [
+          "114",
+          "115"
+        ],
+        "list_response_count": 84,
+        "review_index_sha256": "82d08e0450155fd1602d6454686f6cae738d996c41deb32440213ae76170dfa7",
+        "rules": "Reviewed complete returned annual material-announcement titles for legal market-identity transitions and corrections. Inspected original transition announcements and all headlines selected as potentially related market-identity/date revisions; unrelated finance/personnel/property revisions were screened by their explicit subjects, not claimed to have every body read. Temporary suspension/resumption headlines are explicitly outside this P1 membership review. Later returned 2026 announcements checked for retrospective membership conflict, never backfilled as earlier knowledge.",
+        "limitation": "No claim of a complete suspension/outcome chain; no inference of pre-listing membership; no state assertion after execution_end.",
+        "review_index_role": "Analysis ledger only; original evidence dependencies are review_source_ids."
+      },
+      "review_source_ids": [
+        "review_mops_transition_7780_114",
+        "review_mops_transition_7780_115",
+        "review_transition_detail_7780_1140226_1",
+        "review_transition_detail_7780_1140305_1",
+        "review_transition_detail_7780_1140603_2",
+        "review_transition_detail_7780_1140716_1",
+        "review_transition_detail_7780_1140917_1",
+        "review_transition_detail_7780_1141107_4",
+        "review_twse_historical_applications",
+        "review_p2fresh_7780_1141222_4",
+        "review_p2fresh_7780_1150101_1",
+        "mops_p2_7780_1141222_2",
+        "mops_p2_7780_1141222_1"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_membership_7799_1140912_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "073d6c195377e40998b25fab742f28b6f8886bcf5d7028d2ce23ca4630b32508",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7799_1140912_1.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-09-12T15:26:33+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140912",
+        "serialNumber": "1",
+        "companyId": "7799",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.959899+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.959899+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "market_identity_through": "2026-03-02",
+        "reviewed_query_years": [
+          "114",
+          "115"
+        ],
+        "list_response_count": 110,
+        "review_index_sha256": "82d08e0450155fd1602d6454686f6cae738d996c41deb32440213ae76170dfa7",
+        "rules": "Reviewed complete returned annual material-announcement titles for legal market-identity transitions and corrections. Inspected original transition announcements and all headlines selected as potentially related market-identity/date revisions; unrelated finance/personnel/property revisions were screened by their explicit subjects, not claimed to have every body read. Temporary suspension/resumption headlines are explicitly outside this P1 membership review. Later returned 2026 announcements checked for retrospective membership conflict, never backfilled as earlier knowledge.",
+        "limitation": "No claim of a complete suspension/outcome chain; no inference of pre-listing membership; no state assertion after execution_end.",
+        "review_index_role": "Analysis ledger only; original evidence dependencies are review_source_ids."
+      },
+      "review_source_ids": [
+        "review_mops_transition_7799_114",
+        "review_mops_transition_7799_115",
+        "review_transition_detail_7799_1140723_2",
+        "review_transition_detail_7799_1140922_1",
+        "review_transition_detail_7799_1141013_1",
+        "review_transition_detail_7799_1141023_1",
+        "review_twse_historical_applications"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_2646_113": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "2bfaf1fe82868729456fdc04dacb14861c522f6e28c3d706b8e4b2c02728e61d",
+      "source_path": "originals/q01_unblock_membership/mops_transition_2646_113.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "2646",
+        "year": "113",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:55:15.950443+00:00",
+      "captured_taipei": "2026-12-01T08:55:15.950443+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_2646_114": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "5e0e04a36aa02d729248f7dab10c7aa8b2b8ed0212e67fe843915f3ac6c0078d",
+      "source_path": "originals/q01_unblock_membership/mops_transition_2646_114.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "2646",
+        "year": "114",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:52.718686+00:00",
+      "captured_taipei": "2026-12-01T08:57:52.718686+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_2646_115": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "2eb1beb8c65b2460a749893a4dc4e5d25285ad680a7e0bc36b705bd3ef1b18b1",
+      "source_path": "originals/q01_unblock_membership/mops_transition_2646_115.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "2646",
+        "year": "115",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:52.719057+00:00",
+      "captured_taipei": "2026-12-01T08:57:52.719057+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_2646_1130828_2": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "eaaeb1d4cfa0d8145f01a044d1beac2dcb0d461eab03d4899d0de091cb382580",
+      "source_path": "originals/q01_unblock_membership/transition_detail_2646_1130828_2.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1130828",
+        "serialNumber": "2",
+        "companyId": "2646",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:35.221731+00:00",
+      "captured_taipei": "2026-12-01T08:59:35.221731+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_2646_1131101_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "4013723200039be89c12afc2a83829d826cf2bd34eac845f3bf0915c64676582",
+      "source_path": "originals/q01_unblock_membership/transition_detail_2646_1131101_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1131101",
+        "serialNumber": "1",
+        "companyId": "2646",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:35.221950+00:00",
+      "captured_taipei": "2026-12-01T08:59:35.221950+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_twse_historical_applications": {
+      "authority": "TWSE",
+      "source_url": "https://www.twse.com.tw/rwd/zh/company/applylisting?response=json",
+      "source_sha256": "2b7de61bee9874f1297e8da625787f8f9e0891b8fd20c6e1e8e9a6b05e8b1ad2",
+      "source_path": "originals/q01_unblock_membership/twse_historical_applications.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "GET",
+      "request_json": null,
+      "captured_utc": "2026-12-01T00:47:13.530731+00:00",
+      "captured_taipei": "2026-12-01T08:47:13.530731+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_4749_114": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "987601bd5e7e840fb6a3432f8102c6724952b47ffd3d840e879647ba1a10139c",
+      "source_path": "originals/q01_unblock_membership/mops_transition_4749_114.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "4749",
+        "year": "114",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:55:16.322593+00:00",
+      "captured_taipei": "2026-12-01T08:55:16.322593+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_4749_115": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "922d9bec01437d084ea8bbe5d6bbb6dcdcbcc04cf08de3568e72ae5ac065ad10",
+      "source_path": "originals/q01_unblock_membership/mops_transition_4749_115.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "4749",
+        "year": "115",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:52.719237+00:00",
+      "captured_taipei": "2026-12-01T08:57:52.719237+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_4749_1140203_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "960e687d0791cf55afe833d784c5814582b376d61c8c2b7170b03de7822a28b0",
+      "source_path": "originals/q01_unblock_membership/transition_detail_4749_1140203_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140203",
+        "serialNumber": "1",
+        "companyId": "4749",
+        "marketKind": "otc"
+      },
+      "captured_utc": "2026-12-01T00:59:35.474371+00:00",
+      "captured_taipei": "2026-12-01T08:59:35.474371+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_4749_1140813_4": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "3ca9c95e03aa89097afd7137445feefdc1f0573a624523ba0d17654efdd02988",
+      "source_path": "originals/q01_unblock_membership/transition_detail_4749_1140813_4.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140813",
+        "serialNumber": "4",
+        "companyId": "4749",
+        "marketKind": "otc"
+      },
+      "captured_utc": "2026-12-01T00:56:32.490900+00:00",
+      "captured_taipei": "2026-12-01T08:56:32.490900+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_4749_1140820_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "323ed0d30b8ef6fb3b0460902434fe5c467d0f704363e88e23b38590dfb464ca",
+      "source_path": "originals/q01_unblock_membership/transition_detail_4749_1140820_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140820",
+        "serialNumber": "1",
+        "companyId": "4749",
+        "marketKind": "otc"
+      },
+      "captured_utc": "2026-12-01T00:56:32.491121+00:00",
+      "captured_taipei": "2026-12-01T08:56:32.491121+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_4749_1141112_2": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "0fda6124c6dc563a577f3fb748fc3e8846fb964bfcbcc1986d588c5007787211",
+      "source_path": "originals/q01_unblock_membership/transition_detail_4749_1141112_2.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141112",
+        "serialNumber": "2",
+        "companyId": "4749",
+        "marketKind": "otc"
+      },
+      "captured_utc": "2026-12-01T00:56:32.803000+00:00",
+      "captured_taipei": "2026-12-01T08:56:32.803000+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_4749_1141121_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "88f68c0f67a6cf2765f3cd04b0b1f6c14f7eea6fd5dc594254f396bc08e21b01",
+      "source_path": "originals/q01_unblock_membership/transition_detail_4749_1141121_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141121",
+        "serialNumber": "1",
+        "companyId": "4749",
+        "marketKind": "otc"
+      },
+      "captured_utc": "2026-12-01T00:56:32.804572+00:00",
+      "captured_taipei": "2026-12-01T08:56:32.804572+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_4749_1150714_6": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "8c9642111cde97baa117d65be97b5126587680d36b44c1eb6507e67b3f2fa9b6",
+      "source_path": "originals/q01_unblock_membership/transition_detail_4749_1150714_6.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1150714",
+        "serialNumber": "6",
+        "companyId": "4749",
+        "marketKind": "otc"
+      },
+      "captured_utc": "2026-12-01T01:06:02.057411+00:00",
+      "captured_taipei": "2026-12-01T09:06:02.057411+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_tpex_membership_original_4749": {
+      "authority": "TPEX",
+      "source_url": "https://www.tpex.org.tw/storage/eb_data/11401/11400000941.html",
+      "source_sha256": "383974f581867dce30cc4094c9568b51b6513a86a77a89b3733a022f2e47383f",
+      "source_path": "originals/q01_unblock_membership/tpex_membership_original_4749.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "GET",
+      "request_json": null,
+      "captured_utc": "2026-12-01T01:02:01.878657+00:00",
+      "captured_taipei": "2026-12-01T09:02:01.878657+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_4772_113": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "7788a4bec46ab4b9a4e32fa058401703a2cda9c73512a4736d0708294f10f5a1",
+      "source_path": "originals/q01_unblock_membership/mops_transition_4772_113.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "4772",
+        "year": "113",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:55:16.326256+00:00",
+      "captured_taipei": "2026-12-01T08:55:16.326256+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_4772_114": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "2b4e7b73a7260ff4e14b63f791904469fe9a0477e44a217fc808d8ad46e39915",
+      "source_path": "originals/q01_unblock_membership/mops_transition_4772_114.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "4772",
+        "year": "114",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:52.719563+00:00",
+      "captured_taipei": "2026-12-01T08:57:52.719563+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_4772_115": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "9d91f6da0b2d39c7123199c5c712439d8b12f39b1e48a2cf7f7e44cd11c81dcd",
+      "source_path": "originals/q01_unblock_membership/mops_transition_4772_115.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "4772",
+        "year": "115",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:54.872722+00:00",
+      "captured_taipei": "2026-12-01T08:57:54.872722+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_4772_1130923_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "5510ac2479c4bb663091ce20c0955c86296bca6f75965b50b224df6aeb1f1607",
+      "source_path": "originals/q01_unblock_membership/transition_detail_4772_1130923_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1130923",
+        "serialNumber": "1",
+        "companyId": "4772",
+        "marketKind": "otc"
+      },
+      "captured_utc": "2026-12-01T00:59:35.498294+00:00",
+      "captured_taipei": "2026-12-01T08:59:35.498294+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_tpex_membership_original_4772": {
+      "authority": "TPEX",
+      "source_url": "https://www.tpex.org.tw/storage/eb_data/11309/11300090081.html",
+      "source_sha256": "03746c590b6475ff66d0da091142b49bd3c560abad72a38c9a9f6a2c951c193e",
+      "source_path": "originals/q01_unblock_membership/tpex_membership_original_4772.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "GET",
+      "request_json": null,
+      "captured_utc": "2026-12-01T01:02:01.878907+00:00",
+      "captured_taipei": "2026-12-01T09:02:01.878907+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_6831_114": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "38edd87c61b8411a94aa437b252b8fc41280df948719130adc9afdded6b8e7ba",
+      "source_path": "originals/q01_unblock_membership/mops_transition_6831_114.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "6831",
+        "year": "114",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:55:17.882357+00:00",
+      "captured_taipei": "2026-12-01T08:55:17.882357+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_6831_115": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "04095fdb91dbe0c3e49d4dcbacded82f98ee84151e7f29d4f7514a955c665602",
+      "source_path": "originals/q01_unblock_membership/mops_transition_6831_115.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "6831",
+        "year": "115",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:55.351573+00:00",
+      "captured_taipei": "2026-12-01T08:57:55.351573+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_6831_1140812_2": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "dab1857dc9ade8e5b62931bacb8e656e8ccc4113946929e36eb715459792fde7",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6831_1140812_2.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140812",
+        "serialNumber": "2",
+        "companyId": "6831",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:35.510612+00:00",
+      "captured_taipei": "2026-12-01T08:59:35.510612+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_6831_1140905_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "29864000db8d1d804a46025d343bf6449098fe5e3e2fa9ef501fa1cc9b2bdee5",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6831_1140905_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140905",
+        "serialNumber": "1",
+        "companyId": "6831",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:32.809705+00:00",
+      "captured_taipei": "2026-12-01T08:56:32.809705+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_6831_1140911_2": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "e1d1012c202bdb348bb3bab391a25b573fe98a67201fcbbe32c505eeba524c51",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6831_1140911_2.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140911",
+        "serialNumber": "2",
+        "companyId": "6831",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.080572+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.080572+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_6831_1141110_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "7ece49cc1ade7726c6dd77bfc9fa23e3b4054207272b56f18f687bdf3f07f77e",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6831_1141110_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141110",
+        "serialNumber": "1",
+        "companyId": "6831",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.082097+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.082097+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_6831_1141111_2": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "72e390b0a69121cb125f938f600ddf856a9883fa3deaf582f110cd064ac46ceb",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6831_1141111_2.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141111",
+        "serialNumber": "2",
+        "companyId": "6831",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.085230+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.085230+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_6831_1141202_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "078b7afe48e7407080e404fa3f629ec02326444b5182b70aa2c85a9b6a913af6",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6831_1141202_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141202",
+        "serialNumber": "1",
+        "companyId": "6831",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:35.639546+00:00",
+      "captured_taipei": "2026-12-01T08:59:35.639546+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_6919_113": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "d1ca3f57ac1e4f3b8bb473605fc5a6955a4983d9a55032d476fa30a68763b1d7",
+      "source_path": "originals/q01_unblock_membership/mops_transition_6919_113.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "6919",
+        "year": "113",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:55:18.830969+00:00",
+      "captured_taipei": "2026-12-01T08:55:18.830969+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_6919_114": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "9a7f88380bff354e9923a3b0bd565fc354bc8d6e9459437b2f743e6db21c0086",
+      "source_path": "originals/q01_unblock_membership/mops_transition_6919_114.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "6919",
+        "year": "114",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:55.489992+00:00",
+      "captured_taipei": "2026-12-01T08:57:55.489992+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_6919_115": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "fe3034c3cf270e59282c3be382ddb08c32c9eaa44a8ebf1a47a8dd9b11663c8d",
+      "source_path": "originals/q01_unblock_membership/mops_transition_6919_115.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "6919",
+        "year": "115",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:55.515065+00:00",
+      "captured_taipei": "2026-12-01T08:57:55.515065+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_6919_1130710_2": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "4adaa135131e48e5dc3e4ac4bdbbbe81029f35d6da090fb22010051a6a03c96e",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6919_1130710_2.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1130710",
+        "serialNumber": "2",
+        "companyId": "6919",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:35.772800+00:00",
+      "captured_taipei": "2026-12-01T08:59:35.772800+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_6919_1131015_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "94370b9d7c8f88bcce41ebc3d63b8c3ebcf93c7f15c9a0019cc7f241934f77a4",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6919_1131015_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1131015",
+        "serialNumber": "1",
+        "companyId": "6919",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:35.888052+00:00",
+      "captured_taipei": "2026-12-01T08:59:35.888052+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_6944_114": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "c497807a88abb6674d670816acc0b0e126052fed6c91c4720c973290544b6866",
+      "source_path": "originals/q01_unblock_membership/mops_transition_6944_114.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "6944",
+        "year": "114",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:55:19.195194+00:00",
+      "captured_taipei": "2026-12-01T08:55:19.195194+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_6944_115": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "45d3ae00d1490e43bdadfd4bc543d30888b24d00f5e9ec50dd9452c2d19bc58c",
+      "source_path": "originals/q01_unblock_membership/mops_transition_6944_115.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "6944",
+        "year": "115",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:56.911116+00:00",
+      "captured_taipei": "2026-12-01T08:57:56.911116+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_6944_1140313_7": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "f04d7a9012a9e78edc9f4bcade49a77e5c34824b2e2e223d6dc2a9f7314d4f25",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6944_1140313_7.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140313",
+        "serialNumber": "7",
+        "companyId": "6944",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:36.061238+00:00",
+      "captured_taipei": "2026-12-01T08:59:36.061238+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_6944_1140605_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "d842e2297e4e8fc8415ec4e98a69c6d734ef23ac8d0589f1ac8fe2835953acc3",
+      "source_path": "originals/q01_unblock_membership/transition_detail_6944_1140605_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140605",
+        "serialNumber": "1",
+        "companyId": "6944",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:36.160621+00:00",
+      "captured_taipei": "2026-12-01T08:59:36.160621+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_7610_114": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "42cde05bceb6e51231ff612e858c0d060782fa56675d95515bd73791b8adcac4",
+      "source_path": "originals/q01_unblock_membership/mops_transition_7610_114.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "7610",
+        "year": "114",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:55:20.318192+00:00",
+      "captured_taipei": "2026-12-01T08:55:20.318192+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_7610_115": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "96d190960d9cc9bd2bfb183091cff363720075f9f7ead456613c6ddd74a4942d",
+      "source_path": "originals/q01_unblock_membership/mops_transition_7610_115.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "7610",
+        "year": "115",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:57.420110+00:00",
+      "captured_taipei": "2026-12-01T08:57:57.420110+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7610_1140724_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "d8a9437e9c9de0895eabf3e6a926e44ac9f5f0ab20b3db741f8873b6d2aef3a6",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7610_1140724_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140724",
+        "serialNumber": "1",
+        "companyId": "7610",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:36.341047+00:00",
+      "captured_taipei": "2026-12-01T08:59:36.341047+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7610_1140729_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "b8d29c93b51a3e299e9917e39d7b16ef9d74d3e6b609da73de6e4da07537ee20",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7610_1140729_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140729",
+        "serialNumber": "1",
+        "companyId": "7610",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.361126+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.361126+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7610_1140917_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "db0431994bb0e6e411eaefd6125c6554f045faca216c4bc1986376b1c2594624",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7610_1140917_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140917",
+        "serialNumber": "1",
+        "companyId": "7610",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:36.414858+00:00",
+      "captured_taipei": "2026-12-01T08:59:36.414858+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_7769_114": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "2732e157bd45854d2f87fd6a137ab09d7d8d039b6f3bb07a3660270a71366150",
+      "source_path": "originals/q01_unblock_membership/mops_transition_7769_114.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "7769",
+        "year": "114",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:55:21.498564+00:00",
+      "captured_taipei": "2026-12-01T08:55:21.498564+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_7769_115": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "548212fcebae957da22164ace2845557038bc963598cd3c550acd1b6a66f6d58",
+      "source_path": "originals/q01_unblock_membership/mops_transition_7769_115.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "7769",
+        "year": "115",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:57.918282+00:00",
+      "captured_taipei": "2026-12-01T08:57:57.918282+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7769_1140919_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "3e2498fe5bdff165e71db91a24be4ece2f32a29b058c7be35e9e2e71c79da012",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7769_1140919_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140919",
+        "serialNumber": "1",
+        "companyId": "7769",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:36.586826+00:00",
+      "captured_taipei": "2026-12-01T08:59:36.586826+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7769_1141204_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "81054c599c64cbd0cf4055c083e9f0785bcc083e180e54e27abd593ecb7df2b9",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7769_1141204_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141204",
+        "serialNumber": "1",
+        "companyId": "7769",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:36.661740+00:00",
+      "captured_taipei": "2026-12-01T08:59:36.661740+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_7780_114": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "df9f52c20b0b0e50c0c6be17029a1f3416dd59e9e731b2dc3831867c73810098",
+      "source_path": "originals/q01_unblock_membership/mops_transition_7780_114.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "7780",
+        "year": "114",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:55:21.962371+00:00",
+      "captured_taipei": "2026-12-01T08:55:21.962371+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_7780_115": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "2a54c77787372620ae0ba76e1b2f88d27588417eb34018111bf383733d9286ae",
+      "source_path": "originals/q01_unblock_membership/mops_transition_7780_115.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "7780",
+        "year": "115",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:58.932222+00:00",
+      "captured_taipei": "2026-12-01T08:57:58.932222+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7780_1140226_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "f5d26accfc1d1fedda41ce43aa6973ffa3a5e7b5f70311f70de9b6627a430777",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7780_1140226_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140226",
+        "serialNumber": "1",
+        "companyId": "7780",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.641071+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.641071+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7780_1140305_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "a9e2cb670cca9bb7b853448bc1c6955e043f9ee8ab18aa91a3586c82452c0163",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7780_1140305_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140305",
+        "serialNumber": "1",
+        "companyId": "7780",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.651160+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.651160+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7780_1140603_2": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "04c753c9d8d28a2fcbbc3a1257a54a03c9e3f6778f6f49350873992990b2024f",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7780_1140603_2.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140603",
+        "serialNumber": "2",
+        "companyId": "7780",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.668101+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.668101+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7780_1140716_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "490e92c77abe5e9a8d1e106970af7da83be1dd8cade4e38b2c89c64b59f69aae",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7780_1140716_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140716",
+        "serialNumber": "1",
+        "companyId": "7780",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.904459+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.904459+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7780_1140917_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "5a56a071b70a1704721ea0d5ebea774f3b0c2ff0fca34c5652dfb48fb07a38e1",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7780_1140917_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140917",
+        "serialNumber": "1",
+        "companyId": "7780",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:36.759642+00:00",
+      "captured_taipei": "2026-12-01T08:59:36.759642+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7780_1141107_4": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "af169896d89e182ed0986df3fa39e9012ba98eb2d9173e305d294e4dfaa9cbee",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7780_1141107_4.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141107",
+        "serialNumber": "4",
+        "companyId": "7780",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:33.946980+00:00",
+      "captured_taipei": "2026-12-01T08:56:33.946980+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_7799_114": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "71929272bdf05a0d7f0198340243c74c2495991e25c8b151666801199bcb7c69",
+      "source_path": "originals/q01_unblock_membership/mops_transition_7799_114.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "7799",
+        "year": "114",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:55:22.069595+00:00",
+      "captured_taipei": "2026-12-01T08:55:22.069595+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_mops_transition_7799_115": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01",
+      "source_sha256": "74081a23a1c8572321df5e9ba2026dc5b88a009985a11faf9f2659bb9d605636",
+      "source_path": "originals/q01_unblock_membership/mops_transition_7799_115.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "companyId": "7799",
+        "year": "115",
+        "month": "all",
+        "firstDay": "",
+        "lastDay": ""
+      },
+      "captured_utc": "2026-12-01T00:57:59.106496+00:00",
+      "captured_taipei": "2026-12-01T08:57:59.106496+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7799_1140723_2": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "497d4a213aaf3ab2b5a143ce6196a05756fc77fa3a075cbdc7f85a4165206e6b",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7799_1140723_2.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140723",
+        "serialNumber": "2",
+        "companyId": "7799",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:36.918082+00:00",
+      "captured_taipei": "2026-12-01T08:59:36.918082+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7799_1140922_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "bbb8c171478ebb7d6149cf9fe270a459479e06f81857a50babf88f228f50ed86",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7799_1140922_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140922",
+        "serialNumber": "1",
+        "companyId": "7799",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:59:37.072822+00:00",
+      "captured_taipei": "2026-12-01T08:59:37.072822+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7799_1141013_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "95a7b4a3396c51d22fc0a8651d594a9a0f48cbf0b89e94b137576223efa86db6",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7799_1141013_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141013",
+        "serialNumber": "1",
+        "companyId": "7799",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:34.289729+00:00",
+      "captured_taipei": "2026-12-01T08:56:34.289729+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_transition_detail_7799_1141023_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "8457e06674b8df973578c3aa18ca312bbaeb7c59cc397d1c51a8e7470288af69",
+      "source_path": "originals/q01_unblock_membership/transition_detail_7799_1141023_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_MEMBERSHIP_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141023",
+        "serialNumber": "1",
+        "companyId": "7799",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T00:56:34.317027+00:00",
+      "captured_taipei": "2026-12-01T08:56:34.317027+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_tpex_4772_202506_p2": {
+      "authority": "TPEX",
+      "source_url": "https://www.tpex.org.tw/www/zh-tw/bulletin/announcement?startDate=2025%2F06%2F01&endDate=2025%2F06%2F30&cate=21&txtKeyword=%E5%8F%B0%E7%81%A3%E7%89%B9%E5%93%81&response=json",
+      "source_sha256": "5adbfcdcf8f19d37d77ceab902b98cb99dac23b275eeebca85ee1197667ad1be",
+      "source_path": "originals/q01_unblock_membership/tpex_4772_202506_p2.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_ASSERTION",
+      "request_method": "GET",
+      "request_json": null,
+      "captured_utc": "2026-12-01T01:09:00.372731+00:00",
+      "captured_taipei": "2026-12-01T09:09:00.372731+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_tpex_p2_original_11402014811": {
+      "authority": "TPEX",
+      "source_url": "https://www.tpex.org.tw/storage/eb_data/11406/11402014811.html",
+      "source_sha256": "1db6d2f4eef0ea9e7133c207a3b67ef4f01618cdb89d3b786ee97b785e5f34bf",
+      "source_path": "originals/q01_unblock_membership/tpex_p2_original_11402014811.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_ASSERTION",
+      "request_method": "GET",
+      "request_json": null,
+      "captured_utc": "2026-12-01T01:09:41.719408+00:00",
+      "captured_taipei": "2026-12-01T09:09:41.719408+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_tpex_p2_original_11402014951": {
+      "authority": "TPEX",
+      "source_url": "https://www.tpex.org.tw/storage/eb_data/11406/11402014951.html",
+      "source_sha256": "c472c2ea4abf3f3a7b9687411dd817cc101178b6e6bd99d86d07c1a64cbdf0f3",
+      "source_path": "originals/q01_unblock_membership/tpex_p2_original_11402014951.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_ASSERTION",
+      "request_method": "GET",
+      "request_json": null,
+      "captured_utc": "2026-12-01T01:09:41.715917+00:00",
+      "captured_taipei": "2026-12-01T09:09:41.715917+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_p2_4772_1140626_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "6390fee0fc4944396c11e2277a8547278336fe89870a9c9fe0a16a726da673e6",
+      "source_path": "originals/q01_unblock_membership/p2fresh_4772_1140626_1.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-06-26T19:01:12+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140626",
+        "serialNumber": "1",
+        "companyId": "4772",
+        "marketKind": "otc"
+      },
+      "captured_utc": "2026-12-01T01:09:41.423595+00:00",
+      "captured_taipei": "2026-12-01T09:09:41.423595+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "checked_annual_query_sources": [
+          "review_mops_transition_4772_113",
+          "review_mops_transition_4772_114",
+          "review_mops_transition_4772_115"
+        ],
+        "rules": "Original explicit full-day trading-stop/reopening dates cross-checked against independent original notice and the complete returned company-year headlines. Corporate-action plan and base-date notices are distinct original publications with separate titles, sequence numbers, timestamps and bodies; not duplicate IDs for one source.",
+        "limitation": "Market execution availability only. Does not establish price/volume, actual fills, corporate-action quantity conversion, holding valuation, or all-market announcement completeness."
+      },
+      "review_source_ids": [
+        "review_mops_transition_4772_113",
+        "review_mops_transition_4772_114",
+        "review_mops_transition_4772_115",
+        "review_transition_detail_4772_1130923_1",
+        "review_tpex_membership_original_4772",
+        "review_tpex_4772_202506_p2",
+        "review_tpex_p2_original_11402014811",
+        "review_tpex_p2_original_11402014951"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_p2_4772_1140626_3": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "2ea4f7787a9cd61a001dcc60c6fbd113a1327a6d52b5e8d9ef63278956aa8cc8",
+      "source_path": "originals/q01_unblock_membership/p2fresh_4772_1140626_3.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-06-27T18:46:35+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140626",
+        "serialNumber": "3",
+        "companyId": "4772",
+        "marketKind": "otc"
+      },
+      "captured_utc": "2026-12-01T01:09:41.423835+00:00",
+      "captured_taipei": "2026-12-01T09:09:41.423835+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "checked_annual_query_sources": [
+          "review_mops_transition_4772_113",
+          "review_mops_transition_4772_114",
+          "review_mops_transition_4772_115"
+        ],
+        "rules": "Original explicit full-day trading-stop/reopening dates cross-checked against independent original notice and the complete returned company-year headlines. Corporate-action plan and base-date notices are distinct original publications with separate titles, sequence numbers, timestamps and bodies; not duplicate IDs for one source.",
+        "limitation": "Market execution availability only. Does not establish price/volume, actual fills, corporate-action quantity conversion, holding valuation, or all-market announcement completeness."
+      },
+      "review_source_ids": [
+        "review_mops_transition_4772_113",
+        "review_mops_transition_4772_114",
+        "review_mops_transition_4772_115",
+        "review_transition_detail_4772_1130923_1",
+        "review_tpex_membership_original_4772",
+        "review_tpex_4772_202506_p2",
+        "review_tpex_p2_original_11402014811",
+        "review_tpex_p2_original_11402014951"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_p2fresh_6919_1140626_4": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "e4a15724f281e8a47ffc60c437f0bb006b0a549eff4784966a80efefb1a7d4f9",
+      "source_path": "originals/q01_unblock_membership/p2fresh_6919_1140626_4.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140626",
+        "serialNumber": "4",
+        "companyId": "6919",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T01:10:37.488519+00:00",
+      "captured_taipei": "2026-12-01T09:10:37.488519+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_p2_6919_1140626_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "5cc047c926318a2314d421650096408932634142ea8ca4f49d573fc6e447c031",
+      "source_path": "originals/q01_unblock_membership/p2fresh_6919_1140626_1.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-06-26T15:38:56+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140626",
+        "serialNumber": "1",
+        "companyId": "6919",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T01:09:41.423996+00:00",
+      "captured_taipei": "2026-12-01T09:09:41.423996+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "checked_annual_query_sources": [
+          "review_mops_transition_6919_113",
+          "review_mops_transition_6919_114",
+          "review_mops_transition_6919_115"
+        ],
+        "rules": "Original explicit full-day trading-stop/reopening dates cross-checked against independent original notice and the complete returned company-year headlines. Corporate-action plan and base-date notices are distinct original publications with separate titles, sequence numbers, timestamps and bodies; not duplicate IDs for one source.",
+        "limitation": "Market execution availability only. Does not establish price/volume, actual fills, corporate-action quantity conversion, holding valuation, or all-market announcement completeness."
+      },
+      "review_source_ids": [
+        "review_mops_transition_6919_113",
+        "review_mops_transition_6919_114",
+        "review_mops_transition_6919_115",
+        "review_transition_detail_6919_1130710_2",
+        "review_transition_detail_6919_1131015_1",
+        "review_twse_historical_applications",
+        "review_p2fresh_6919_1140626_4"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_p2_6919_1140626_2": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "c713414c113fa01a134e46fe8db59554a74c45b31f4677875be9193d4fcdd82b",
+      "source_path": "originals/q01_unblock_membership/p2fresh_6919_1140626_2.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-06-26T15:45:26+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1140626",
+        "serialNumber": "2",
+        "companyId": "6919",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T01:10:37.488277+00:00",
+      "captured_taipei": "2026-12-01T09:10:37.488277+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "checked_annual_query_sources": [
+          "review_mops_transition_6919_113",
+          "review_mops_transition_6919_114",
+          "review_mops_transition_6919_115"
+        ],
+        "rules": "Original explicit full-day trading-stop/reopening dates cross-checked against independent original notice and the complete returned company-year headlines. Corporate-action plan and base-date notices are distinct original publications with separate titles, sequence numbers, timestamps and bodies; not duplicate IDs for one source.",
+        "limitation": "Market execution availability only. Does not establish price/volume, actual fills, corporate-action quantity conversion, holding valuation, or all-market announcement completeness."
+      },
+      "review_source_ids": [
+        "review_mops_transition_6919_113",
+        "review_mops_transition_6919_114",
+        "review_mops_transition_6919_115",
+        "review_transition_detail_6919_1130710_2",
+        "review_transition_detail_6919_1131015_1",
+        "review_twse_historical_applications",
+        "review_p2fresh_6919_1140626_4"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_p2fresh_7780_1141222_4": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "a2b40a6719f143ab2458069ca7f3a30a7ea59ad7d0070d7743ceba3571414421",
+      "source_path": "originals/q01_unblock_membership/p2fresh_7780_1141222_4.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141222",
+        "serialNumber": "4",
+        "companyId": "7780",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T01:10:37.488903+00:00",
+      "captured_taipei": "2026-12-01T09:10:37.488903+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "review_p2fresh_7780_1150101_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "f79d5f46aeb6f05e0e8c7ee82aceb4e99021340081375dec38e318b135d33491",
+      "source_path": "originals/q01_unblock_membership/p2fresh_7780_1150101_1.raw",
+      "kind": "review_dependency",
+      "evidence_role": "INTEGRITY_ONLY_NOT_A_PIT_ASSERTION",
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1150101",
+        "serialNumber": "1",
+        "companyId": "7780",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T01:10:37.793740+00:00",
+      "captured_taipei": "2026-12-01T09:10:37.793740+08:00",
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_p2_7780_1141222_2": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "409b6043e4dfe4babe62fff4c73922a1cef71c46627c074776d2aa5c7bbdaf4b",
+      "source_path": "originals/q01_unblock_membership/p2fresh_7780_1141222_2.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-12-22T17:52:21+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141222",
+        "serialNumber": "2",
+        "companyId": "7780",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T01:09:41.424226+00:00",
+      "captured_taipei": "2026-12-01T09:09:41.424226+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "checked_annual_query_sources": [
+          "review_mops_transition_7780_114",
+          "review_mops_transition_7780_115"
+        ],
+        "rules": "Original explicit full-day trading-stop/reopening dates cross-checked against independent original notice and the complete returned company-year headlines. Corporate-action plan and base-date notices are distinct original publications with separate titles, sequence numbers, timestamps and bodies; not duplicate IDs for one source.",
+        "limitation": "Market execution availability only. Does not establish price/volume, actual fills, corporate-action quantity conversion, holding valuation, or all-market announcement completeness."
+      },
+      "review_source_ids": [
+        "review_mops_transition_7780_114",
+        "review_mops_transition_7780_115",
+        "review_transition_detail_7780_1140226_1",
+        "review_transition_detail_7780_1140305_1",
+        "review_transition_detail_7780_1140603_2",
+        "review_transition_detail_7780_1140716_1",
+        "review_transition_detail_7780_1140917_1",
+        "review_transition_detail_7780_1141107_4",
+        "review_twse_historical_applications",
+        "review_p2fresh_7780_1141222_4",
+        "review_p2fresh_7780_1150101_1"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    },
+    "mops_p2_7780_1141222_1": {
+      "authority": "MOPS",
+      "source_url": "https://mops.twse.com.tw/mops/api/t05st01_detail",
+      "source_sha256": "374dc9f1de755425cc0996ef8e659352877b1dcb472bc4656ce0decb689ea153",
+      "source_path": "originals/q01_unblock_membership/p2fresh_7780_1141222_1.raw",
+      "kind": "historical_publication",
+      "original_published_at": "2025-12-22T17:51:30+08:00",
+      "original_publication_verified": true,
+      "revision_review_complete": true,
+      "revision_conflict": false,
+      "request_method": "POST",
+      "request_json": {
+        "enterDate": "1141222",
+        "serialNumber": "1",
+        "companyId": "7780",
+        "marketKind": "sii"
+      },
+      "captured_utc": "2026-12-01T01:10:37.488674+00:00",
+      "captured_taipei": "2026-12-01T09:10:37.488674+08:00",
+      "timestamp_basis": "MOPS original 發言日期 and 發言時間; interpreted in Taiwan exchange contract Asia/Taipei; not enterDate or server datetime",
+      "review_scope": {
+        "checked_annual_query_sources": [
+          "review_mops_transition_7780_114",
+          "review_mops_transition_7780_115"
+        ],
+        "rules": "Original explicit full-day trading-stop/reopening dates cross-checked against independent original notice and the complete returned company-year headlines. Corporate-action plan and base-date notices are distinct original publications with separate titles, sequence numbers, timestamps and bodies; not duplicate IDs for one source.",
+        "limitation": "Market execution availability only. Does not establish price/volume, actual fills, corporate-action quantity conversion, holding valuation, or all-market announcement completeness."
+      },
+      "review_source_ids": [
+        "review_mops_transition_7780_114",
+        "review_mops_transition_7780_115",
+        "review_transition_detail_7780_1140226_1",
+        "review_transition_detail_7780_1140305_1",
+        "review_transition_detail_7780_1140603_2",
+        "review_transition_detail_7780_1140716_1",
+        "review_transition_detail_7780_1140917_1",
+        "review_transition_detail_7780_1141107_4",
+        "review_twse_historical_applications",
+        "review_p2fresh_7780_1141222_4",
+        "review_p2fresh_7780_1150101_1"
+      ],
+      "response_representation": "HTTP_RESPONSE_BODY_BYTES_FROM_REQUESTS_CONTENT_WITHOUT_JSON_RESERIALIZATION; HTTP transfer/content decoding may already have occurred"
+    }
+  },
+  "memberships": [
+    {
+      "record_id": "membership_2646_2024-10-25",
+      "source_id": "mops_membership_2646_1131024_1",
+      "stock_id": "2646",
+      "market": "twse",
+      "instrument_kind": "stock",
+      "effective_from": "2024-10-25",
+      "effective_through": "2026-03-02"
+    },
+    {
+      "record_id": "membership_4749_2025-01-17",
+      "source_id": "mops_membership_4749_1140116_1",
+      "stock_id": "4749",
+      "market": "tpex",
+      "instrument_kind": "stock",
+      "effective_from": "2025-01-17",
+      "effective_through": "2026-03-02"
+    },
+    {
+      "record_id": "membership_4772_2024-09-20",
+      "source_id": "mops_membership_4772_1130919_1",
+      "stock_id": "4772",
+      "market": "tpex",
+      "instrument_kind": "stock",
+      "effective_from": "2024-09-20",
+      "effective_through": "2026-03-02"
+    },
+    {
+      "record_id": "membership_6831_2025-11-25",
+      "source_id": "mops_membership_6831_1141124_2",
+      "stock_id": "6831",
+      "market": "twse",
+      "instrument_kind": "stock",
+      "effective_from": "2025-11-25",
+      "effective_through": "2026-03-02"
+    },
+    {
+      "record_id": "membership_6919_2024-10-02",
+      "source_id": "mops_membership_6919_1131001_1",
+      "stock_id": "6919",
+      "market": "twse",
+      "instrument_kind": "stock",
+      "effective_from": "2024-10-02",
+      "effective_through": "2026-03-02"
+    },
+    {
+      "record_id": "membership_6944_2025-05-28",
+      "source_id": "mops_membership_6944_1140526_3",
+      "stock_id": "6944",
+      "market": "twse",
+      "instrument_kind": "stock",
+      "effective_from": "2025-05-28",
+      "effective_through": "2026-03-02"
+    },
+    {
+      "record_id": "membership_7610_2025-09-09",
+      "source_id": "mops_membership_7610_1140908_1",
+      "stock_id": "7610",
+      "market": "twse",
+      "instrument_kind": "stock",
+      "effective_from": "2025-09-09",
+      "effective_through": "2026-03-02"
+    },
+    {
+      "record_id": "membership_7769_2025-11-27",
+      "source_id": "mops_membership_7769_1141126_1",
+      "stock_id": "7769",
+      "market": "twse",
+      "instrument_kind": "stock",
+      "effective_from": "2025-11-27",
+      "effective_through": "2026-03-02"
+    },
+    {
+      "record_id": "membership_7780_2025-09-09",
+      "source_id": "mops_membership_7780_1140904_6",
+      "stock_id": "7780",
+      "market": "twse",
+      "instrument_kind": "stock",
+      "effective_from": "2025-09-09",
+      "effective_through": "2026-03-02"
+    },
+    {
+      "record_id": "membership_7799_2025-09-15",
+      "source_id": "mops_membership_7799_1140912_1",
+      "stock_id": "7799",
+      "market": "twse",
+      "instrument_kind": "stock",
+      "effective_from": "2025-09-15",
+      "effective_through": "2026-03-02"
+    }
+  ],
+  "announcements": [
+    {
+      "record_id": "suspend_4772_2025-06-27",
+      "source_id": "mops_p2_4772_1140626_1",
+      "stock_id": "4772",
+      "kind": "suspend",
+      "effective_from": "2025-06-27",
+      "effective_through": null,
+      "full_session": true,
+      "event_type": "MATERIAL_INFORMATION_HALT"
+    },
+    {
+      "record_id": "resume_4772_2025-06-30",
+      "source_id": "mops_p2_4772_1140626_3",
+      "stock_id": "4772",
+      "kind": "resume",
+      "effective_from": "2025-06-30",
+      "effective_through": null,
+      "full_session": true,
+      "event_type": "MATERIAL_INFORMATION_HALT",
+      "resumes_event_id": "suspend_4772_2025-06-27"
+    },
+    {
+      "record_id": "suspend_6919_2025-07-14",
+      "source_id": "mops_p2_6919_1140626_1",
+      "stock_id": "6919",
+      "kind": "suspend",
+      "effective_from": "2025-07-14",
+      "effective_through": "2025-07-20",
+      "full_session": true,
+      "event_type": "EXCHANGE_APPROVED_PAR_VALUE_REPLACEMENT"
+    },
+    {
+      "record_id": "resume_6919_2025-07-21",
+      "source_id": "mops_p2_6919_1140626_2",
+      "stock_id": "6919",
+      "kind": "resume",
+      "effective_from": "2025-07-21",
+      "effective_through": null,
+      "full_session": true,
+      "event_type": "EXCHANGE_APPROVED_PAR_VALUE_REPLACEMENT",
+      "resumes_event_id": "suspend_6919_2025-07-14"
+    },
+    {
+      "record_id": "suspend_7780_2026-01-09",
+      "source_id": "mops_p2_7780_1141222_2",
+      "stock_id": "7780",
+      "kind": "suspend",
+      "effective_from": "2026-01-09",
+      "effective_through": "2026-01-17",
+      "full_session": true,
+      "event_type": "EXCHANGE_APPROVED_PAR_VALUE_REPLACEMENT"
+    },
+    {
+      "record_id": "resume_7780_2026-01-19",
+      "source_id": "mops_p2_7780_1141222_1",
+      "stock_id": "7780",
+      "kind": "resume",
+      "effective_from": "2026-01-19",
+      "effective_through": null,
+      "full_session": true,
+      "event_type": "EXCHANGE_APPROVED_PAR_VALUE_REPLACEMENT",
+      "resumes_event_id": "suspend_7780_2026-01-09"
+    }
+  ],
+  "outcomes": [],
+  "scope": {
+    "execution_end": "2026-03-02",
+    "purpose": "Bounded historical market identity and independently sourced announced suspension/resumption; not a fill, corporate-action accounting or complete-market coverage assertion.",
+    "no_current_marketName_backfill": true,
+    "original_local_vintage_not_required": true,
+    "market_workflow_or_promotion_authorized": false,
+    "complete_market_coverage": false
+  },
+  "schema_version": 1
+}

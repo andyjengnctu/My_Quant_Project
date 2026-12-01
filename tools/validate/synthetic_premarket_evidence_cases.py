@@ -41,6 +41,29 @@ def run_premarket_evidence_checks(base_params=None):
     conflict = deepcopy(payload)
     conflict["sources"]["synthetic_original"]["revision_conflict"] = True
     check("revision_conflict_blocked", "BLOCKED", decision(conflict))
+    reviewed = deepcopy(payload)
+    reviewed["sources"]["synthetic_original"]["review_source_ids"] = ["revision_query"]
+    review_archive = dict(payload["sources"]["synthetic_original"])
+    review_archive.pop("original_published_at")
+    review_archive["kind"] = "review_dependency"
+    review_archive["captured_at"] = "2026-12-01T08:30:00+08:00"
+    check("declared_missing_review_source_blocks", "BLOCKED", decision(reviewed))
+    reviewed["sources"]["revision_query"] = review_archive
+    check("later_review_query_is_integrity_only_not_decision_time", "ALLOW", decision(reviewed))
+    review_archive["review_source_ids"] = ["synthetic_original"]
+    check("cyclic_review_source_blocks", "BLOCKED", decision(reviewed))
+    review_archive["review_source_ids"] = ["missing_nested_query"]
+    check("nested_missing_review_source_blocks", "BLOCKED", decision(reviewed))
+    review_archive.pop("review_source_ids")
+    for field, bad_value in (("source_sha256", "bad"), ("source_url", "https://unofficial.invalid/query"),
+                             ("verification_error", "ORIGINAL_SOURCE_BYTES_MISSING")):
+        broken_review = deepcopy(reviewed)
+        broken_review["sources"]["revision_query"][field] = bad_value
+        check(f"review_archive_invalid_{field}_blocks", "BLOCKED", decision(broken_review))
+    for bad_ids in ("revision_query", ["revision_query", "revision_query"], [None]):
+        invalid_review = deepcopy(reviewed)
+        invalid_review["sources"]["synthetic_original"]["review_source_ids"] = bad_ids
+        check(f"review_dependency_schema_{str(bad_ids)}", "BLOCKED", decision(invalid_review))
     check("market_calendar_gap_rejected", "BLOCKED", decision(execution_date=calendar[2]))
     emerging = make_synthetic_premarket_evidence(["2330"], market="emerging")
     check("known_emerging_excluded", "EXCLUDE", decision(emerging))
@@ -185,6 +208,22 @@ def run_premarket_evidence_checks(base_params=None):
         path = root / "receipt.json"
         path.write_text(json.dumps(receipt), encoding="utf-8")
         check("source_bytes_verified", "ALLOW", decision(load_premarket_evidence_receipt(path)))
+        review_file = root / "review.txt"
+        review_file.write_text("synthetic revision search", encoding="utf-8")
+        receipt["sources"]["synthetic_original"]["review_source_ids"] = ["revision_query"]
+        receipt["sources"]["revision_query"] = {
+            **review_archive, "source_path": review_file.name,
+            "source_sha256": hashlib.sha256(review_file.read_bytes()).hexdigest(),
+        }
+        path.write_text(json.dumps(receipt), encoding="utf-8")
+        check("review_source_bytes_verified", "ALLOW", decision(load_premarket_evidence_receipt(path)))
+        review_file.write_text("changed synthetic revision search", encoding="utf-8")
+        check("review_source_byte_drift_blocks_primary", "BLOCKED", decision(load_premarket_evidence_receipt(path)))
+        review_file.unlink()
+        check("review_source_missing_bytes_blocks_primary", "BLOCKED", decision(load_premarket_evidence_receipt(path)))
+        receipt["sources"]["synthetic_original"].pop("review_source_ids")
+        receipt["sources"].pop("revision_query")
+        path.write_text(json.dumps(receipt), encoding="utf-8")
         original.write_text("changed synthetic original", encoding="utf-8")
         check("source_drift_blocks", "BLOCKED", decision(load_premarket_evidence_receipt(path)))
     _check_cross_year_service_calendars(params, check)
