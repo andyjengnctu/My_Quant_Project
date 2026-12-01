@@ -1,0 +1,321 @@
+﻿<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>證券櫃檯買賣中心</title>
+<link href="css/style-pc.css" rel="stylesheet" type="text/css">
+<style type="text/css">
+#container #main .news-main table tr td table tr td a {
+	font-size: 12px;
+}
+#container #main .news-main table tr td table tr .text-01 p .text-bl {
+	font-size: 14px;
+}
+#container #main .news-main table tr td table tr .text-01 {
+	font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+<!-- From the container -->
+<div id="container">
+
+  <!-- From the header -->
+  <div id="header" class="clearfix">
+    <div class="top-he">
+    <div class="logo-top-ipad"><a href="http://www.tpex.org.tw/web/" target="_blank" class="logo-top">證券櫃檯買賣中心</a></div>
+    <div class="logo-top-nup"><span class="date-up-a">2017年2月10日 電子報</span> <span class="date-up-b">139</span></div>
+    </div>
+    <div class="clear"></div>
+    <div class="top-nav">
+      <table width="1000" border="0" cellspacing="0" cellpadding="0">
+  <tr>
+    <td width="23">&nbsp;</td>
+    <td width="100"><a href="old.htm" target="_self" class="menu-p">前期電子報</a></td>
+    <td width="29">&nbsp;</td>
+    <td width="100"><a href="http://www.tpex.org.tw/web/about/publish/newsletter/subscribe.php?l=zh-tw" target="_blank" class="menu-p">訂閱電子報</a></td>
+    <td width="25">&nbsp;</td>
+    <td width="100"><a href="http://www.tpex.org.tw/" target="_blank" class="menu-p">櫃買網站</a></td>
+    <td width="22">&nbsp;</td>
+    <td width="100"><a href="http://www.tpex.org.tw/web/about/contact/contact.php?l=zh-tw" target="_blank" class="menu-p">聯絡我們</a></td>
+    <td width="20">&nbsp;</td>
+    <td width="100"><a href="en/index-en.html" target="_self" class="menu-p">ENGLISH</a></td>
+    <td width="11">&nbsp;</td>
+    <td width="100"><a href="index.html" target="_self" class="menu-p">本期首頁</a></td>
+    <td width="12">&nbsp;</td>
+    <td width="100"><a href="#index-01" target="_self" class="menu-p">市場概況</a></td>
+    <td width="18">&nbsp;</td>
+    <td width="100"><a href="#index-02" target="_self" class="menu-p">統計資料</a></td>
+    <td width="40">&nbsp;</td>
+  </tr>
+</table>
+    </div>
+    <div class="clear"></div>
+    
+  </div>
+  <!-- End the header -->
+  
+  <div id="sildershow"><img src="images/banner_01.jpg"></div>
+  
+  <!-- From the main -->
+  <div id="main">
+    <div class="books_titlebox_01"><h1>最新消息</h1></div>
+    <div class="clear"></div>
+    <!-- From the news-main -->
+    <div class="news-main">
+      <table width="100%" border="0" cellpadding="0" cellspacing="0">
+  <tr>
+    <td width="51%"><table width="100%" border="0" cellspacing="3" cellpadding="0">
+      <tr>
+        <td colspan="2">&nbsp;</td>
+      </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-red"> 2017/1/16</span></td>
+      </tr>
+      <tr>
+        <td height="3" colspan="2"></td>
+        </tr>
+      <tr>
+        <td width="6%">&nbsp;</td>
+        <td width="94%" class="title-bl">元大美債20 年債券ETF 上櫃掛牌交易</td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td><span class="text-01">國內首檔追蹤國外債券指數的債券ETF「元大美國政府20 年期（以上）債券證券
+投資信託基金受益憑證」( 證券代碼:00679B; 中文證券簡稱：元大美債20 年)，於
+今(106) 年1 月5 日完成募集，募集金額為新台幣102.87 億元……<a class="tr" href="news-zh1.html">詳全文</a></span></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-red"> 2017/1/18</span></td>
+        </tr>
+      <tr>
+        <td height="3" colspan="2"></td>
+        </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td class="title-bl">櫃買有愛- 贊助偏鄉國小學童赴科教館 參與「愛迪生出發公益學
+習活動」</td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td><span class="text-01">國內櫃買中心於1 月18 日邀請新北市貢寮國小學童參加國立臺灣科學教育館辦理
+之「愛迪生出發公益學習活動」，透過「科學展區主題導覽」、「3D 動感電影欣賞」
+及「科學實驗DIY」等科學教育活動，學習科學新知。……<a class="tr" href="news-zh2.html">詳全文</a></span></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-red"> 2017/1/25</span></td>
+        </tr>
+      <tr>
+        <td height="3" colspan="2"></td>
+        </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td class="title-bl">「櫃買公司治理指數」105 年全年上漲10.67%，表現值得關注</td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td><span class="text-01">櫃買中心於1 月櫃檯買賣中心表示，「櫃買公司治理指數」105 年全年上漲達
+10.67%，遠較同期間櫃買指數表現更為優異，值得投資人關注。櫃檯買賣中心為
+響應……<a class="tr" href="news-zh3.html">詳全文</a></span></td>
+      </tr>
+    </table></td>
+    <td width="49%"><img src="images/t1.jpg" width="460"></td>
+  </tr>
+</table>
+
+    </div>
+    <!-- End news-main -->
+    
+    <div class="clear"></div>
+    <div class="books_titlebox_02" id="index-01"><h1>市場概況</h1></div>
+    <!-- From the news-main -->
+    <div class="news-main">
+      <table width="100%" border="0" cellpadding="0" cellspacing="0">
+  <tr>
+    <td width="51%"><table width="100%" border="0" cellspacing="3" cellpadding="0">
+      <tr>
+        <td colspan="2">&nbsp;</td>
+      </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> 股票市場</span></td>
+      </tr>
+      <tr>
+        <td width="6%">&nbsp;</td>
+        <td width="94%"><span class="text-01">本（1）月份櫃買指數走勢大致呈現小幅震盪。月初，3 日至6 日受到終端應用市場
+需求成長，帶動電子零組件報價上揚以及網路通訊類股業績回溫之激勵，指數緩步走
+揚，……<a class="tr" href="s1-zh1.html">詳全文</a></span></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td><ul class="ti"><li class="tii"><a class="taa" href="s1-zh2.html">一、上櫃公司募集資金相關資訊</a></li>
+          <li class="tii"><a class="taa" href="s1-zh3.html">二、上櫃證券量值變動表</a></li>
+          <li class="tii"><a class="taa" href="s1-zh4.html">三、本月股票指數走勢及成交量值</a></li></ul></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> 債券市場</span></td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td><span class="text-01">歐洲債市方面，1 月4 日歐盟統計局公布歐元區去年12 月份通膨年增率為1.1%，較
+11 月份增加0.6 個百分點；同日市調機構Markit 公布歐元區12 月份製造業PMI 終值
+為54.4，較11 月上升0.5，……<a class="tr" href="s1-zh5.html">詳全文</a></span></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> 衍生性商品</span></td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td><ul class="ti">
+          <li class="tii"><a class="taa" href="s1-zh7.html">一、認購（售）權證</a></li>
+          <li class="tii"><a class="taa" href="s1-zh7.html">二、轉換公司債資產交換</a></li>
+          <li class="tii"><a class="taa" href="s1-zh7.html">三、新台幣利率衍生性商品</a></li>
+          <li class="tii"><a class="taa" href="s1-zh7.html">四、結構型商品</a></li>
+          <li class="tii"><a class="taa" href="s1-zh7.html">五、債券衍生性商品</a></li>
+          <li class="tii"><a class="taa" href="s1-zh7.html">六、股權衍生性商品</a></li>
+          <li class="tii"><a class="taa" href="s1-zh7.html">七、信用衍生性商品</a></li></ul></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+    </table></td>
+    <td width="49%"><img src="images/t2.jpg" width="457" usemap="#Map"></td>
+  </tr>
+</table>
+
+    </div>
+    <!-- End news-main -->
+    <div class="clear"></div>
+    <div class="books_titlebox_03" id="index-02"><h1>統計資料</h1></div>
+    <!-- From the news-main -->
+    <div class="news-main">
+      <table width="100%" border="0" cellpadding="0" cellspacing="0">
+  <tr>
+    <td width="51%"><table width="100%" border="0" cellspacing="3" cellpadding="0">
+      <tr>
+        <td colspan="2">&nbsp;</td>
+      </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> 股票市場</span></td>
+      </tr>
+      <tr>
+        <td width="6%">&nbsp;</td>
+        <td width="94%"><ul class="ti"><li class="tii"><a class="taa" href="e1-zh1.html">一、上櫃股票交易統計概要</a></li>
+          <li class="tii"><a class="taa" href="e1-zh2.html">二、興櫃股票發行及資本變動統計概要</a></li>
+          <li class="tii"><a class="taa" href="e1-zh3.html">三、櫃檯買賣三大法人交易金額及占總成交值比例一覽表</a></li>
+          <li class="tii"><a class="taa" href="e1-zh4.html">四、上櫃公司股票類股發行面及交易面比例報表</a></li>
+          <li class="tii"><a class="taa" href="e1-zh5.html">五、櫃檯買賣股價指數概要表</a></li></ul></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> 債券市場</span></td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td><ul class="ti"><li class="tii"><a class="taa" href="e1-zh6.html">一、債券發行概況表</a></li>
+          <li class="tii"><a class="taa" href="e1-zh7.html">二、櫃買市場債券成交金額統計表</a></li></ul></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      </table></td>
+    <td width="49%"><img src="images/t3.jpg" width="488" usemap="#Map2"></td>
+  </tr>
+</table>
+
+    </div>
+    <!-- End news-main -->
+    <div class="clear"></div>
+    <div class="books_titlebox_04">
+    <h1>證券櫃檯雙月刊 187 期</h1></div>
+    <!-- From the news-main -->
+    <div class="news-main">
+    <table width="100%" border="0" cellpadding="0" cellspacing="0">
+  <tr>
+    <td colspan="2" align="center">&nbsp;</td>
+    </tr>
+  <tr>
+    <td width="27%" align="center"><img src="images/t4.jpg" width="202" height="262"></td>
+    <td width="73%"><table width="103%" border="0" cellspacing="3" cellpadding="0">
+      <tr>
+        <td colspan="2">&nbsp;</td>
+      </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> 櫃買專論</span></td>
+      </tr>
+      <tr>
+        <td width="3%" height="29">&nbsp;</td>
+        <td width="97%"><span class="text-04">1. 新型態黃金投資商品－櫃買黃金現貨權證&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="text-02">文／證券櫃檯買賣中心交易部 經理 柯福榮 專員 陳葦憓</span></span></td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td width="97%"><span class="text-04">2. 淺談使用證券交易帳戶買賣櫃買黃金現貨&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="text-02">文／證券櫃檯買賣中心交易部 經理 柯福榮 專員 邱文琦</span></span></td>
+        </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+      </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> 亮點人物</span> <span class="text-02">&nbsp;&nbsp;編輯部採訪</span></td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td class="text-01"><span class="text-04">1. 根留臺灣  創新研發 德勝科技 以優質技術創造更大商機 </span>&nbsp;德勝科技董事長 林坤銘<br>
+          <span class="text-04">2. 創新翻轉　正面迎戰紅海市場 友輝光電 增亮膜大廠的創新之道 </span>&nbsp;&nbsp;友輝光電總經理 吳昕杰</td>
+      </tr>
+      </table></td>
+  </tr>
+</table>
+    </div>
+    <!-- End the news-main -->
+    <div class="clear"></div>
+    
+    
+    
+  </div>
+  <!-- End the main -->
+  
+  <div id="footer">
+    <div class="bg-foo"></div>
+    <div class="links-bo"><small>台北市中正區羅斯福路二段100號15樓 Tel : 2369-9555<br>
+      欲了解更多資訊，歡迎瀏覽櫃買中心網站:<a href="http://www.tpex.org.tw">http://www.tpex.org.tw</a><br></small>
+    </div>
+  </div>
+  
+  
+  
+  
+</div>
+<!-- End the container -->
+
+
+
+
+<map name="Map">
+  <area shape="rect" coords="32,8,438,162" href="s1-zh4.html" target="_self">
+  <area shape="rect" coords="38,205,428,420" href="s1-zh6.html" target="_self">
+</map>
+
+<map name="Map2">
+  <area shape="rect" coords="11,11,226,237" href="e1-zh8.html" target="_self">
+  <area shape="rect" coords="249,12,478,237" href="e1-zh9.html" target="_self">
+</map>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a631c052fc1cff37',t:'MTc5NjEyNDUzNg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a631c052fc1cff37',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"7e9d47872c064adca23d98a0fa8b533b","spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>

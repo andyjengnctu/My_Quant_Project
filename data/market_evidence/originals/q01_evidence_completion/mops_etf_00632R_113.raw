@@ -1,0 +1,177 @@
+
+
+
+<html>
+<head>
+	<title>公開資訊觀測站</title>
+	
+	
+	<link href="css/css2.css" rel="stylesheet" type="text/css" Media="Screen"/> 
+	
+	<script type="text/javascript" src="js/mops2.js"></script>
+	
+	
+	
+</head>
+
+<body>
+
+
+<div id="div01" >
+<table class='noBorder'><tr><td><B>元大投信</B></td><td>重大訊息</td></tr></table>
+<center><table class='noBorder'><tr><td>本資料由</td>
+<td><B>元大投信</B></td><td>公司提供</td></tr></table>
+</center><form name='t78sb20_form' action='/mops/web/ajax_t78sb20' method='post' onsubmit='return false;'>
+<input type=hidden name='colorchg' value=>
+<input type=hidden name='b_date' value=>
+<input type=hidden name='e_date' value=>
+<input type=hidden name='year' value=113>
+<input type=hidden name='month' value=all>
+<input type=hidden name='type' value=>
+<input type='hidden' name='firstin' value='true'>
+<input type=hidden name='e_month' value=all>
+<input type=hidden name='step' value='2'>
+<input type=hidden name=co_id value=>
+<input type=hidden name=off value=1>
+<input type=hidden name='i'>
+<TABLE class='hasBorder'>
+<tr class='tblHead'><td>證券代號</td><td>基金名稱</td><td>發言日期</td><td>發言時間</td><td>主旨</td><td>&nbsp;</td></tr>
+<tr class='even'>
+<td align=center>&nbsp;00632R</td>
+<td align=center>&nbsp;元大台灣50反1</td><td align=center>&nbsp;113/08/01</td>
+<td align=center>&nbsp;15:03:20</td>
+<td align=left><pre>&nbsp;元大台灣50單日反向1倍證券投資信託基金(簡稱本基金)，
+於民國113年10月17日上午10時以書面決議方式召開受益人會議
+。113/9/18起至113/10/17止，停止受理本基金受益憑證過戶。</pre></td><td><input type=hidden name=h00 value="元大投信"><input type=hidden name=h01 value="A00005"><input type=hidden name=h02 value="20240801"><input type=hidden name=h03 value="150320"><input type=hidden name=h04 value="元大台灣50單日反向1倍證券投資信託基金(簡稱本基金)，
+於民國113年10月17日上午10時以書面決議方式召開受益人會議
+。113/9/18起至113/10/17止，停止受理本基金受益憑證過戶。"><input type=hidden name=h05 value="2"><input type=hidden name=h06 value="00632R"><input type=hidden name=h07 value="元大台灣50反1"><input type='button' value='詳細資料' onclick="document.t78sb20_form.i.value='0';document.t78sb20_form.co_id.value='A00005';ajax1(this.form,'table01');" />
+</td>
+</tr>
+<tr class='odd'>
+<td align=center>&nbsp;00632R</td>
+<td align=center>&nbsp;元大台灣50反1</td><td align=center>&nbsp;113/10/15</td>
+<td align=center>&nbsp;18:33:52</td>
+<td align=left><pre>&nbsp;修正本公司經理之元大台灣50單日反向1倍證券投資信託基
+金(以下稱本基金)證券投資信託契約暨公開說明書相關內容案，
+業經金融監督管理委員會(以下稱金管會)同意在案，謹此公告。</pre></td><td><input type=hidden name=h10 value="元大投信"><input type=hidden name=h11 value="A00005"><input type=hidden name=h12 value="20241015"><input type=hidden name=h13 value="183352"><input type=hidden name=h14 value="修正本公司經理之元大台灣50單日反向1倍證券投資信託基
+金(以下稱本基金)證券投資信託契約暨公開說明書相關內容案，
+業經金融監督管理委員會(以下稱金管會)同意在案，謹此公告。"><input type=hidden name=h15 value="1"><input type=hidden name=h16 value="00632R"><input type=hidden name=h17 value="元大台灣50反1"><input type='button' value='詳細資料' onclick="document.t78sb20_form.i.value='1';document.t78sb20_form.co_id.value='A00005';ajax1(this.form,'table01');" />
+</td>
+</tr>
+<tr class='even'>
+<td align=center>&nbsp;00632R</td>
+<td align=center>&nbsp;元大台灣50反1</td><td align=center>&nbsp;113/10/17</td>
+<td align=center>&nbsp;15:32:55</td>
+<td align=left><pre>&nbsp;本公司經理之「元大ETF傘型證券投資信託基金之台灣
+50單日反向1倍證券投資信託基金」(證券代碼00632R)
+於中華民國(下同)113年10月17日受益人會議表決結果。</pre></td><td><input type=hidden name=h20 value="元大投信"><input type=hidden name=h21 value="A00005"><input type=hidden name=h22 value="20241017"><input type=hidden name=h23 value="153255"><input type=hidden name=h24 value="本公司經理之「元大ETF傘型證券投資信託基金之台灣
+50單日反向1倍證券投資信託基金」(證券代碼00632R)
+於中華民國(下同)113年10月17日受益人會議表決結果。"><input type=hidden name=h25 value="1"><input type=hidden name=h26 value="00632R"><input type=hidden name=h27 value="元大台灣50反1"><input type='button' value='詳細資料' onclick="document.t78sb20_form.i.value='2';document.t78sb20_form.co_id.value='A00005';ajax1(this.form,'table01');" />
+</td>
+</tr>
+<tr class='odd'>
+<td align=center>&nbsp;00632R</td>
+<td align=center>&nbsp;元大台灣50反1</td><td align=center>&nbsp;113/11/05</td>
+<td align=center>&nbsp;14:17:34</td>
+<td align=left><pre>&nbsp;公告本公司經理之「元大ETF傘型證券投資信託基金之台灣
+50單日反向1倍證券投資信託基金」(以下簡稱本基金，證券代
+碼00632R)向臺灣證券交易所股份有限公司申請辦理反分割。</pre></td><td><input type=hidden name=h30 value="元大投信"><input type=hidden name=h31 value="A00005"><input type=hidden name=h32 value="20241105"><input type=hidden name=h33 value="141734"><input type=hidden name=h34 value="公告本公司經理之「元大ETF傘型證券投資信託基金之台灣
+50單日反向1倍證券投資信託基金」(以下簡稱本基金，證券代
+碼00632R)向臺灣證券交易所股份有限公司申請辦理反分割。"><input type=hidden name=h35 value="1"><input type=hidden name=h36 value="00632R"><input type=hidden name=h37 value="元大台灣50反1"><input type='button' value='詳細資料' onclick="document.t78sb20_form.i.value='3';document.t78sb20_form.co_id.value='A00005';ajax1(this.form,'table01');" />
+</td>
+</tr>
+<tr class='even'>
+<td align=center>&nbsp;00632R</td>
+<td align=center>&nbsp;元大台灣50反1</td><td align=center>&nbsp;113/12/05</td>
+<td align=center>&nbsp;16:43:00</td>
+<td align=left><pre>&nbsp;公告本公司經理之「元大ETF傘型證券投資信託基金之台灣
+50單日反向1倍證券投資信託基金」(以下簡稱本基金)辦理反分
+割後之停止交易首日(12月4日)每受益權單位淨資產價值。</pre></td><td><input type=hidden name=h40 value="元大投信"><input type=hidden name=h41 value="A00005"><input type=hidden name=h42 value="20241205"><input type=hidden name=h43 value="164300"><input type=hidden name=h44 value="公告本公司經理之「元大ETF傘型證券投資信託基金之台灣
+50單日反向1倍證券投資信託基金」(以下簡稱本基金)辦理反分
+割後之停止交易首日(12月4日)每受益權單位淨資產價值。"><input type=hidden name=h45 value="1"><input type=hidden name=h46 value="00632R"><input type=hidden name=h47 value="元大台灣50反1"><input type='button' value='詳細資料' onclick="document.t78sb20_form.i.value='4';document.t78sb20_form.co_id.value='A00005';ajax1(this.form,'table01');" />
+</td>
+</tr>
+<tr class='odd'>
+<td align=center>&nbsp;00632R</td>
+<td align=center>&nbsp;元大台灣50反1</td><td align=center>&nbsp;113/12/10</td>
+<td align=center>&nbsp;15:36:53</td>
+<td align=left><pre>&nbsp;公告本公司經理之「元大ETF傘型證券投資信託基金之台灣
+50單日反向1倍證券投資信託基金」(以下簡稱本基金，證券代
+碼00632R)反分割後單位數及每受益權單位參考價。</pre></td><td><input type=hidden name=h50 value="元大投信"><input type=hidden name=h51 value="A00005"><input type=hidden name=h52 value="20241210"><input type=hidden name=h53 value="153653"><input type=hidden name=h54 value="公告本公司經理之「元大ETF傘型證券投資信託基金之台灣
+50單日反向1倍證券投資信託基金」(以下簡稱本基金，證券代
+碼00632R)反分割後單位數及每受益權單位參考價。"><input type=hidden name=h55 value="1"><input type=hidden name=h56 value="00632R"><input type=hidden name=h57 value="元大台灣50反1"><input type='button' value='詳細資料' onclick="document.t78sb20_form.i.value='5';document.t78sb20_form.co_id.value='A00005';ajax1(this.form,'table01');" />
+</td>
+</tr>
+</table></form>
+<br><center><h4>請直接點選「詳細資料」以進一步察看詳細內容。</h4>
+
+</div>
+
+
+</body>
+
+
+
+<script>
+	try {
+		if(!document.querySelector('#table01')){
+			var table01 = document.createElement("div");
+			table01.id = "table01"; 
+			document.body.appendChild(table01);
+			if(document.querySelector("#div01")){
+				table01.appendChild(div01);
+			};
+		};
+
+		if (document.autoForm!=null && document.autoForm!=undefined && document.autoForm.run.value==''){
+			ajax1(document.autoForm,'div01');
+			document.querySelector('form[name=autoForm]').remove();
+		};
+
+		if (document.autoForm1!=null && document.autoForm1!=undefined && document.autoForm1.run.value==''){
+			ajax1(document.autoForm1,'div01');
+			document.querySelector('form[name=autoForm1]').remove();
+		};
+
+		if (document.autoRunScript!=null && document.autoRunScript!=undefined && document.autoRunScript.run!=null && document.autoRunScript.run.value!=''){
+			let s = document.autoRunScript.run.value;
+			let script = document.createElement("script");
+
+			script.innerText = s;
+			document.body.appendChild(script);
+			document.querySelector('form[name=autoRunScript] > input[name=run]').remove();
+		};
+
+		if (document.autoRunScript1!=null && document.autoRunScript1!=undefined){
+			if (document.autoRunScript1.count!=null && document.autoRunScript1.count!=undefined && document.autoRunScript1.count.value!=''){
+				var count = parseInt(document.autoRunScript1.count.value);
+				for (var i=0;i<count;i++){
+					var run = eval("document.autoRunScript1.run"+i);
+					if (run!=null && run!=undefined && run.value!=''){
+						var s = run.value;
+
+						var script = document.createElement("script");
+						script.textContent = s;
+						document.querySelector("body").appendChild(script);
+
+						run.remove();
+					};
+				};
+			}else if (document.autoRunScript1.run!=null && document.autoRunScript1.run!=undefined && document.autoRunScript1.run.value!=''){
+				var s = document.autoRunScript1.run.value;
+				s = htmlEncode(s);
+				var script = document.createElement("script");
+				script.textContent = s;
+				document.querySelector("body").appendChild(script);
+
+				document.querySelector('form[name=autoRunScript1] > input[name=run]').remove();
+			};
+		};
+	} catch (error) {
+		console.error("Script Error:", error);
+	};
+</script>
+
+
+
+</html>

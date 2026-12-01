@@ -1,0 +1,264 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>證券櫃檯買賣中心</title>
+<link href="css/style-en-pc.css" rel="stylesheet" type="text/css">
+<style type="text/css">
+#container #main .news-main table tr td table tr td a {
+	font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+<!-- From the container -->
+<div id="container">
+
+  <!-- From the header -->
+  <div id="header" class="clearfix">
+    <div class="top-he">
+    <div class="logo-top-ipad"><a href="http://www.tpex.org.tw/web/" target="_blank" class="logo-top">證券櫃檯買賣中心</a></div>
+    <div class="logo-top-nup"><span class="date-up-a">February 15 Newsletter</span> <span class="date-up-b">139</span></div>
+    </div>
+    <div class="clear"></div>
+    <div class="top-nav">
+    <table width="1000" border="0" cellspacing="0" cellpadding="0">
+  <tr>
+    <td width="23">&nbsp;</td>
+    <td width="100"><a href="old-en.html" target="_self" class="menu-p">Previous Issues</a></td>
+    <td width="29">&nbsp;</td>
+    <td width="100"><a href="http://www.gretai.org.tw/en/about/publish/newsletter/subscribe.php" target="_self" class="menu-p">Subscribe</a></td>
+    <td width="25">&nbsp;</td>
+    <td width="100"><a href="http://www.gretai.org.tw/web/?l=en-us" target="_self" class="menu-p">TPEx WebSite</a></td>
+    <td width="22">&nbsp;</td>
+    <td width="100"><a href="http://www.gretai.org.tw/web/about/contact/contact.php?l=en-us" target="_self" class="menu-p">Contact Us</a></td>
+    <td width="20">&nbsp;</td>
+    <td width="100"><a href="../index.html" target="_self" class="menu-p">中文版</a></td>
+    <td width="11">&nbsp;</td>
+    <td width="100"><a href="index-en.html" target="_self" class="menu-p">Home</a></td>
+    <td width="12">&nbsp;</td>
+    <td width="100"><a href="index-en.html#index-01" target="_self" class="menu-p">Market Highlight</a></td>
+    <td width="18">&nbsp;</td>
+    <td width="100"><a href="index-en.html#index-02" target="_self" class="menu-p">Statistics</a></td>
+    <td width="40">&nbsp;</td>
+  </tr>
+</table>
+    </div>
+    <div class="clear"></div>
+    
+  </div>
+  <!-- End the header -->
+  
+  <div id="sildershow"><img src="images/banner_01.jpg"></div>
+  
+  <!-- From the main -->
+  <div id="main">
+    <div class="books_titlebox_01"><h1>Latest News</h1>
+    </div>
+    <div class="clear"></div>
+    <!-- From the news-main -->
+    <div class="news-main">
+      <table width="100%" border="0" cellpadding="0" cellspacing="0">
+  <tr>
+    <td width="51%"><table width="100%" border="0" cellspacing="3" cellpadding="0">
+      <tr>
+        <td colspan="2">&nbsp;</td>
+      </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-red"> 2017/1/16</span></td>
+      </tr>
+      <tr>
+        <td width="6%">&nbsp;</td>
+        <td width="94%" class="title-bl">Yuanta U.S. Treasury 20+ Year Bond EFT is listed on TPEx</td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td><span class="text-01">The first bond ETF in Taiwan that tracks foreign bond index, Yuanta U.S. Treasury
+20+ Year Bond ETF (security code: 00679B, abbreviated as Yuanta U.S. Treasury
+20+)……<a class="tr" href="news-en1.html">More</a></span></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-red"> 2017/1/18</span></td>
+        </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td class="title-bl">TPEx sponsors the participation of elementary school
+children in remote areas in Thomas Edison's Science
+Outreach Program</td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td><span class="text-01">Taipei Exchange (TPEx) invited students of Gongliao Elementary School in New
+Taipei City to participate in the Thomas Edison’s Science Outreach Program of the
+National Taiwan Science Education Center (NTSEC)……<a class="tr" href="news-en2.html">More</a></span></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-red"> 2017/1/25</span></td>
+        </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td class="title-bl">TPEx Corporate Governance Index up 10.67% in 2016</td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td><span class="text-01">According to Taipei Exchange (TPEx), TPEx Corporate Governance Index gained
+10.67% in 2016, surpassing the performance of other TPEx indexes over the same
+period and deserving the attention of investors……<a class="tr" href="news-en3.html">More</a></span></td>
+      </tr>
+    </table></td>
+    <td width="49%"><img src="images/t1.jpg" width="460"></td>
+  </tr>
+</table>
+
+    </div>
+    <!-- End news-main -->
+    
+    <div class="clear"></div>
+    <div class="books_titlebox_02" id="index-01"><h1>Market Highlight</h1></div>
+    <!-- From the news-main -->
+    <div class="news-main">
+      <table width="100%" border="0" cellpadding="0" cellspacing="0">
+  <tr>
+    <td width="51%"><table width="100%" border="0" cellspacing="3" cellpadding="0">
+      <tr>
+        <td colspan="2">&nbsp;</td>
+      </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> Stock Market</span></td>
+      </tr>
+      <tr>
+        <td width="6%">&nbsp;</td>
+        <td width="94%"><span class="text-01">The TPEx index fluctuated narrowly in the month of January. In the beginning of the
+month, the index rose 1.43 or 1.14% from 3rd to 6th to close at 126.61, spurred by
+growing demands in the end-user markets which drove up……<a class="tr" href="s1-en1.html">More</a></span></td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td>
+        <ul class="ti">
+        <li class="tii"><a class="taa" href="s1-en2.html">Initial Public Offering on TPEx</a></li>
+          <li class="tii"><a class="taa" href="s1-en3.html">Changes in Turnover of Securities Trading on TPEx</a></li>
+          <li class="tii"><a class="taa" href="s1-en4.html">Stock Index Movement and Turnover Chart</a></li></ul></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> Bond Market</span></td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td class="text-01">In the European bond market, the Eurostat published on January 4 that the Euro area
+annual inflation rose to 1.1% in December, up 0.6% from November. On the same day,
+Markit reported that the eurozone December composite PMI rose 0.5……<a class="tr" href="s1-en5.html">More</a></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> Derivatives</span></td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td>
+          <ul class="ti">
+          <li class="tii"><a class="taa" href="s1-en7.html">Call (Put) Warrants</a></li>
+          <li class="tii"><a class="taa" href="s1-en7.html">Convertible Bond Asset Swap</a></li>
+          <li class="tii"><a class="taa" href="s1-en7.html">NTD Interest Rate Derivatives</a></li>
+          <li class="tii"><a class="taa" href="s1-en7.html">Structured Notes</a></li>
+          <li class="tii"><a class="taa" href="s1-en7.html">Bond Derivatives</a></li>
+          <li class="tii"><a class="taa" href="s1-en7.html">Equity Derivatives</a></li>
+          <li class="tii"><a class="taa" href="s1-en7.html">Credit Derivatives</a></li></ul></td>
+      </tr>
+    </table></td>
+    <td width="49%"><img src="images/t2.jpg" width="457" usemap="#Map"></td>
+  </tr>
+</table>
+
+    </div>
+    <!-- End news-main -->
+    <div class="clear"></div>
+    <div class="books_titlebox_03" id="index-02"><h1>Statistics</h1></div>
+    <!-- From the news-main -->
+    <div class="news-main">
+      <table width="100%" border="0" cellpadding="0" cellspacing="0">
+  <tr>
+    <td width="51%"><table width="100%" border="0" cellspacing="3" cellpadding="0">
+      <tr>
+        <td colspan="2">&nbsp;</td>
+      </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> Stock Market</span></td>
+      </tr>
+      <tr>
+        <td width="6%">&nbsp;</td>
+        <td width="94%">
+        <ul class="ti">
+        <li class="tii"><a class="taa" href="e1-en1.html">Highlights of Stock Trading on TPEx</a></li>
+          <li class="tii"><a class="taa" href="e1-en2.html">Highlights of Equity Issuances and Changes in Capital by
+Emerging Stock Companies</a></li>
+          <li class="tii"><a class="taa" href="e1-en3.html">Trading of Institutional Investors and Share of Market Turnover</a></li>
+          <li class="tii"><a class="taa" href="e1-en4.html">Highlights of TPEx Stock Issuance and Trading by Sector</a></li>
+          <li class="tii"><a class="taa" href="e1-en5.html">Highlights of TPEx Index</a></li></ul></td>
+      </tr>
+      <tr>
+        <td colspan="2">&nbsp;</td>
+        </tr>
+      <tr>
+        <td colspan="2"><img src="images/hot-01.png" width="23" height="33"><span class="date-title"> Bond Market</span></td>
+      </tr>
+      <tr>
+        <td>&nbsp;</td>
+        <td>
+          <ul class="ti">
+          <li class="tii"><a class="taa" href="e1-en6.html">Highlights of Bond Issuance</a></li>
+          <li class="tii"><a class="taa" href="e1-en7.html">Highlights of Bond Trading Value on TPEx Market</a></li></ul></td>
+      </tr>
+      </table></td>
+    <td width="49%"><img src="images/t3.jpg" width="488" usemap="#Map2"></td>
+  </tr>
+</table>
+
+    </div>
+    <!-- End news-main -->
+    <div class="clear"></div>
+    
+
+  </div>
+  <!-- End the main -->
+  
+  <div id="footer">
+    <div class="bg-foo"></div>
+    <div class="links-bo"><small>15F., No.100, Sec. 2, Roosevelt Rd., Taipei City 100, Taiwan (R.O.C.)<br> Tel : 886-02-2369-9555<br>
+      For more information please visit our website:<a href="http://www.tpex.org.tw/en/">http://www.tpex.org.tw/en/</a><br></small>
+    </div>
+  </div>
+  
+  
+  
+  
+</div>
+<!-- End the container -->
+
+
+
+
+<map name="Map">
+  <area shape="rect" coords="32,8,446,162" href="s1-en4.html" target="_self">
+  <area shape="rect" coords="34,207,446,416" href="s1-en6.html" target="_self">
+</map>
+
+<map name="Map2">
+  <area shape="rect" coords="11,11,226,237" href="e1-en8.html" target="_self">
+  <area shape="rect" coords="249,12,478,237" href="e1-en9.html" target="_self">
+</map>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"7e9d47872c064adca23d98a0fa8b533b","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a631c0551a318d00',t:'MTc5NjEyNDUzNw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a631c0551a318d00',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
