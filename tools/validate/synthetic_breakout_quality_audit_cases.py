@@ -395,7 +395,7 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
     from services.research import target_dl_overview
     overview_console = io.StringIO()
     with patch("builtins.input", side_effect=["", "7", "9", "0", "0"]) as overview_input, \
-         patch.object(target_dl_overview, "collect_target_dl_overview", return_value={"rows": []}) as collector, \
+         patch.object(target_dl_overview, "load_target_dl_overview", return_value={"rows": [], "verified_at": "fixture"}) as collector, \
          patch.object(target_dl_overview, "render_target_dl_overview", return_value="SYNTHETIC_OVERVIEW") as renderer, \
          patch.object(research_app, "_run_reusable_audit_method", side_effect=AssertionError("Unexpected Oracle")) as oracle_entry, \
          patch.object(oracle_application, "ensure_authorized_oracle_parameters") as producer, \
@@ -407,7 +407,8 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
         overview_rc == 0 and overview_input.call_count == 5
         and collector.call_count == 1 and renderer.call_count == 3
         and collector.call_args.args == (research_app.PROJECT_ROOT,)
-        and all(call.args == ({"rows": []},) for call in renderer.call_args_list)
+        and collector.call_args.kwargs == {"refresh": False}
+        and all(call.args == ({"rows": [], "verified_at": "fixture"},) for call in renderer.call_args_list)
         and [call.kwargs.get("sort_by") for call in renderer.call_args_list]
             == ["oracle_romd", "rolling_robustness_mean_romd", "strategy"]
         and overview_console.getvalue().count("SYNTHETIC_OVERVIEW") == 3
@@ -888,9 +889,9 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
     with ExitStack() as stack:
         stack.enter_context(patch("builtins.input", side_effect=["1", "v", "0"]))
         collect = stack.enter_context(patch.object(
-            target_dl_overview, "collect_target_dl_overview", side_effect=["initial", "updated"]))
+            target_dl_overview, "load_target_dl_overview", side_effect=[{"verified_at": "initial"}, {"verified_at": "updated"}]))
         stack.enter_context(patch.object(
-            target_dl_overview, "render_target_dl_overview", side_effect=lambda report, **kw: report))
+            target_dl_overview, "render_target_dl_overview", side_effect=lambda report, **kw: report["verified_at"]))
         stack.enter_context(patch.object(research_app, "_run_model_cli",
             side_effect=lambda args: stage_result(args[-1], 0)))
         strategy_step = stack.enter_context(patch.object(research_app, "_run_current_comparison",
@@ -906,6 +907,7 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
     transcript = output.getvalue()
     check_true("summary_verify_dispatches_native_rolling_work_and_displays_each_result_before_next_step",
                menu_rc == 0 and run_order == expected_order and collect.call_count == 2
+               and [call.kwargs for call in collect.call_args_list] == [{"refresh": False}, {"refresh": True}]
                and strategy_step.call_args.kwargs == {
                    "profile_id": rolling_mode["profile_id"], "confirm": False, "compact": True}
                and robustness_step.call_args.kwargs == {
@@ -921,9 +923,9 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
     with ExitStack() as stack:
         stack.enter_context(patch("builtins.input", side_effect=["1", "R", "0"]))
         collect = stack.enter_context(patch.object(
-            target_dl_overview, "collect_target_dl_overview", side_effect=["initial", "updated"]))
+            target_dl_overview, "load_target_dl_overview", side_effect=[{"verified_at": "initial"}, {"verified_at": "updated"}]))
         stack.enter_context(patch.object(
-            target_dl_overview, "render_target_dl_overview", side_effect=lambda report, **kw: report))
+            target_dl_overview, "render_target_dl_overview", side_effect=lambda report, **kw: report["verified_at"]))
         model_step = stack.enter_context(patch.object(research_app, "_run_model_cli",
             side_effect=lambda args: stage_result(args[-1], 0)))
         strategy_step = stack.enter_context(patch.object(research_app, "_run_current_comparison",
@@ -935,6 +937,7 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
     transcript = output.getvalue()
     check_true("summary_rolling_only_menu_runs_native_rolling_then_fresh_summary_without_robustness_or_target",
                menu_rc == 0 and run_order == ["rolling", "strategy"] and collect.call_count == 2
+               and [call.kwargs for call in collect.call_args_list] == [{"refresh": False}, {"refresh": True}]
                and model_step.call_count == 1 and model_step.call_args.args == (["compare", "rolling"],)
                and strategy_step.call_args.kwargs == {
                    "profile_id": rolling_mode["profile_id"], "confirm": False, "compact": True}

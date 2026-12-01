@@ -420,7 +420,7 @@ def _run_summary_verification(*, rolling_only: bool = False) -> int:
             ("Target 驗證", lambda: _run_reusable_audit_method(
                 get_active_audit_module_id(), "target_ground_truth_strategy_romd", one_click=True)),
         )
-    steps += (("Summary", _show_research_summary),)
+    steps += (("Summary", lambda: _show_research_summary(refresh=True)),)
     for index, (label, run) in enumerate(steps, start=1):
         stage = f"[{index}/{len(steps)}] {label}"
         print(f"\n{stage}｜執行中", flush=True)
@@ -437,14 +437,15 @@ def _run_summary_verification(*, rolling_only: bool = False) -> int:
     return 0
 
 
-def _show_research_summary(*, sortable: bool = False) -> int:
-    print("\n[Summary] 正在讀取並驗證研究結果…", flush=True)
+def _show_research_summary(*, sortable: bool = False, refresh: bool = False) -> int:
+    print("\n[Summary] " + ("正在驗證並更新摘要…" if refresh else "正在讀取已驗證摘要…"), flush=True)
     from services.research.target_dl_overview import (
-        DEFAULT_SORT_COLUMN, collect_target_dl_overview, render_target_dl_overview,
+        DEFAULT_SORT_COLUMN, load_target_dl_overview, render_target_dl_overview,
     )
     from core.research_report_contract import target_dl_summary_sort_columns
 
-    report = collect_target_dl_overview(PROJECT_ROOT)
+    report = load_target_dl_overview(PROJECT_ROOT, refresh=refresh)
+    print(f"[Summary] 上次完整驗證：{report['verified_at']}（顯示該次結果）", flush=True)
     # The presentation contract owns the sort choices and menu numbering.
     sort_columns = target_dl_summary_sort_columns()
     sort_key = DEFAULT_SORT_COLUMN
@@ -954,7 +955,7 @@ def _interactive_menu() -> int:
 def _print_help(program_name: str) -> None:
     print(f"用法: python {program_name} [summary|target|model|optimizer|compare|audit|market-data|status] [options]")
     print("說明: Research 單一正式入口；互動選單只選工作類型，研究標的與設定由 config/ 決定。")
-    print("  summary    顯示研究成果總覽；summary verify 依序補齊目前清單並顯示各步結果")
+    print("  summary    讀取上次已驗證摘要；summary verify 依序補齊目前清單並更新摘要")
     print("             summary verify --rolling-only 僅執行模型與策略 Rolling，再更新 Summary")
     print("  target     正式 Target 驗證（非 PIT hindsight Oracle）；可接 run/status/latest")
     print("  model      目前 active model 的模型訓練／驗證；後續參數原樣轉交model provider")

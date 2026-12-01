@@ -1,6 +1,9 @@
 """Show canonical status before confirmation; replan after the user accepts."""
 from contextlib import redirect_stdout, ExitStack
 import io
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -12,6 +15,68 @@ from services.research import strategy_multi_seed_robustness as strategy
 
 
 class ResearchMenuConfirmationTests(unittest.TestCase):
+    def test_summary_opens_the_published_snapshot_without_inspecting_upstream_artifacts(self):
+        from services.research import target_dl_overview as overview
+        report = {"rows": [], "oracle": {"path": None}, "source": "local_completed_reports_only"}
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with patch.object(overview, "collect_target_dl_overview", return_value=report) as collect:
+                published = overview.load_target_dl_overview(root, refresh=True)
+                collect.assert_called_once_with(root.resolve())
+            self.assertEqual({k: v for k, v in published.items() if k != "verified_at"}, report)
+            self.assertIn("+08:00", published["verified_at"])
+            # A changed upstream file does not silently turn an as-of display into a new validation.
+            (root / "model.pt").write_bytes(b"changed since verification")
+            with patch.object(overview, "collect_target_dl_overview", side_effect=AssertionError("Unexpected full scan")):
+                self.assertEqual(overview.load_target_dl_overview(root), published)
+                self.assertEqual(overview.load_target_dl_overview(root), published)
+
+    def test_missing_corrupt_or_incompatible_summary_never_starts_a_full_scan(self):
+        from services.research import target_dl_overview as overview
+        from core.file_integrity import canonical_json_sha256
+        report = {"rows": [], "oracle": {"path": None}}
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / overview.SUMMARY_SNAPSHOT_PATH
+            with patch.object(overview, "collect_target_dl_overview", return_value=report):
+                overview.load_target_dl_overview(root, refresh=True)
+            original = path.read_bytes()
+            for failure in ("missing", "json", "digest", "contract", "shape"):
+                with self.subTest(failure=failure):
+                    path.write_bytes(original)
+                    snapshot = json.loads(original)
+                    if failure == "missing":
+                        path.unlink()
+                    elif failure == "json":
+                        path.write_text("broken", encoding="utf-8")
+                    else:
+                        if failure == "digest": snapshot["report"]["rows"] = [{"rolling_romd": 999}]
+                        if failure == "contract": snapshot["report_contract_fingerprint"] = "obsolete"
+                        if failure == "shape": snapshot["report"]["rows"] = "not rows"
+                        if failure != "digest":
+                            snapshot.pop("sha256")
+                            snapshot["sha256"] = canonical_json_sha256(snapshot)
+                        path.write_text(json.dumps(snapshot), encoding="utf-8")
+                    with patch.object(overview, "collect_target_dl_overview", side_effect=AssertionError("Unexpected full scan")):
+                        with self.assertRaisesRegex(RuntimeError, "apps/run_bundle.py"):
+                            overview.load_target_dl_overview(root)
+
+    def test_failed_summary_refresh_keeps_the_previous_verified_publication(self):
+        from services.research import target_dl_overview as overview
+        report = {"rows": [], "oracle": {"path": None}}
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / overview.SUMMARY_SNAPSHOT_PATH
+            with patch.object(overview, "collect_target_dl_overview", return_value=report):
+                overview.load_target_dl_overview(root, refresh=True)
+            original = path.read_bytes()
+            for result in (RuntimeError("upstream verification failed"), {"rows": "invalid"}):
+                with patch.object(overview, "collect_target_dl_overview",
+                                  side_effect=result if isinstance(result, Exception) else None, return_value=result):
+                    with self.assertRaises(RuntimeError):
+                        overview.load_target_dl_overview(root, refresh=True)
+                self.assertEqual(path.read_bytes(), original)
+
     def test_menu_delegates_confirmation_to_the_selected_workflow(self):
         for choice in ('3','4','5','6'):
             with self.subTest(choice=choice), redirect_stdout(io.StringIO()), \

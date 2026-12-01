@@ -1,6 +1,7 @@
-"""Read-only Target x DL evidence overview from certified local research results.
+"""Target x DL evidence overview and its verified display snapshot.
 
-No training, replay, target materialization, output writing or result backfill.
+Full collection is read-only; explicit verification publishes the small snapshot.
+No training, replay, target materialization or result backfill.
 Registries define membership/identities; certified Oracle receipts and approved
 model/strategy reports supply metrics through their canonical result owners.
 """
@@ -11,10 +12,11 @@ import csv
 import hashlib
 import json
 import math
+from datetime import datetime, timedelta, timezone
 from statistics import fmean
 from pathlib import Path
 from typing import Any, Mapping
-from core.file_integrity import read_only_file_observation_scope
+from core.file_integrity import atomic_write_json, canonical_json_sha256, read_only_file_observation_scope
 from filters.breakout_quality.source_inventory import source_data_inventory_read_scope
 
 from core.research_summary import (get_research_summary_rows, research_summary_entry_label,
@@ -48,6 +50,7 @@ from core.report_contract_versions import load_report_contract_versions
 from core.research_report_contract import (
     format_contract_value,
     require_approved_report_contract,
+    persistent_report_contract_fingerprint,
     table_contract,
     target_dl_summary_sort_columns,
 )
@@ -94,6 +97,7 @@ from config.strategy_compare import STRATEGY_COMPARE_CURRENT_ROLLING_PROFILE
 
 REPORT_ID = "research.target_dl_validation_overview"
 DEFAULT_SORT_COLUMN = "oracle_romd"
+SUMMARY_SNAPSHOT_PATH = Path("outputs/research/target_dl_overview.json")
 _EXACT_MODE = "resource-aware-continuous-score-constrained-optimal"
 _DIRECT_MODE = "resource-aware-continuous-score-no-k-no-r0"
 
@@ -1151,6 +1155,41 @@ def collect_target_dl_overview(project_root: Path) -> dict[str, Any]:
             "source": "local_completed_reports_only"}
 
 
+def load_target_dl_overview(project_root: Path, *, refresh: bool = False) -> dict[str, Any]:
+    """Display the last verified snapshot; only explicit verification refreshes it.
+
+    This is a report publication, never evidence for FIT/Replay reuse or current
+    upstream readiness. Opening it does not inspect the underlying artifacts.
+    """
+    root = Path(project_root).resolve()
+    require_approved_report_contract(REPORT_ID)
+    path = root / SUMMARY_SNAPSHOT_PATH
+    identity = {"schema_version": 1, "report_id": REPORT_ID,
+                "report_contract_fingerprint": persistent_report_contract_fingerprint(REPORT_ID)}
+    if refresh:
+        # The collector's complete content guard must exit before publication.
+        report = collect_target_dl_overview(root)
+        snapshot = {**identity, "verified_at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"),
+                    "report": report}
+    else:
+        snapshot = _json(path)
+        if not snapshot:
+            raise RuntimeError("Summary 尚無可讀的已驗證摘要；請執行 python apps/run_bundle.py 更新。")
+        digest = snapshot.pop("sha256", None)
+        if (digest != canonical_json_sha256(snapshot)
+                or any(snapshot.get(key) != value for key, value in identity.items())):
+            raise RuntimeError("Summary 摘要損壞或報表契約已變更；請執行 python apps/run_bundle.py 更新。")
+    report = snapshot.get("report")
+    if (not isinstance(report, dict) or not isinstance(report.get("rows"), list)
+            or not all(isinstance(row, dict) for row in report["rows"])
+            or not isinstance(report.get("oracle"), dict)
+            or not isinstance(snapshot.get("verified_at"), str)):
+        raise RuntimeError("Summary 已驗證摘要格式不完整；請執行 python apps/run_bundle.py 更新。")
+    if refresh:
+        atomic_write_json(path, {**snapshot, "sha256": canonical_json_sha256(snapshot)})
+    return {**report, "verified_at": snapshot["verified_at"]}
+
+
 def render_target_dl_overview(
     report: Mapping[str, Any], *, sort_by: str = DEFAULT_SORT_COLUMN,
 ) -> str:
@@ -1252,5 +1291,5 @@ def render_target_dl_overview(
     return "\n".join(header)
 
 
-__all__ = ["collect_target_dl_overview", "render_target_dl_overview", "sort_target_dl_overview_rows",
+__all__ = ["collect_target_dl_overview", "load_target_dl_overview", "render_target_dl_overview", "sort_target_dl_overview_rows",
            "DEFAULT_SORT_COLUMN"]

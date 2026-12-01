@@ -47,6 +47,8 @@ class RunBundleTests(unittest.TestCase):
         self.finalize = self.stack.enter_context(patch.object(run_bundle, "finalize_oracle_build_attestation", side_effect=self.certificate))
         self.publish = self.stack.enter_context(patch.object(run_bundle, "publish_oracle_build_attestation", side_effect=lambda *a, **kw: self.events.append("publish")))
         self.inspect = self.stack.enter_context(patch.object(run_bundle, "require_oracle_build_attestation", side_effect=lambda *a: self.events.append("inspect")))
+        self.summary = self.stack.enter_context(patch("services.research.target_dl_overview.load_target_dl_overview",
+            side_effect=lambda *a, **kw: self.events.append("summary")))
 
     @contextmanager
     def _formal_evidence_fixture(self, *, preflight_status="FAIL"):
@@ -210,7 +212,8 @@ class RunBundleTests(unittest.TestCase):
 
     def test_commit_package_formal_then_finalize_and_readonly_inspection(self):
         self.assertEqual(self.invoke(), 0)
-        self.assertEqual(self.events, ["commit", "package", "test", "certify", "publish", "inspect"])
+        self.assertEqual(self.events, ["commit", "package", "test", "certify", "publish", "inspect", "summary"])
+        self.summary.assert_called_once_with(self.root, refresh=True)
         with zipfile.ZipFile(self.package) as archive:
             self.assertEqual(set(archive.namelist()), {"module.py", ATTESTATION_RELATIVE_PATH})
             self.assertEqual(archive.read("module.py"), self.module.read_bytes())
@@ -226,6 +229,7 @@ class RunBundleTests(unittest.TestCase):
         self.assertEqual(self.package.read_bytes(), self.original_zip)
         self.assertEqual(self.events, ["commit", "package", "test"])
         self.publish.assert_not_called()
+        self.summary.assert_not_called()
 
     def test_unknown_source_proof_does_not_become_verified_from_formal_pass(self):
         self.prepare.side_effect = OracleBuildBlockedError("review required")
@@ -233,6 +237,12 @@ class RunBundleTests(unittest.TestCase):
         self.assertEqual(self.package.read_bytes(), self.original_zip)
         self.finalize.assert_not_called()
         self.publish.assert_not_called()
+        self.summary.assert_not_called()
+
+    def test_summary_refresh_failure_is_not_reported_as_successful_delivery(self):
+        self.summary.side_effect = RuntimeError("Summary verification failed")
+        self.assertEqual(self.invoke(), 1)
+        self.summary.assert_called_once_with(self.root, refresh=True)
 
     def test_source_changed_during_formal_rejects_finalization(self):
         self.formal_effect = lambda: self.module.write_text("VALUE = 2\n")

@@ -39,6 +39,8 @@
 
 後續「DL 只需代號」核准僅改上述文字格式，對應報表依序追加為 `model.standard_sop` v14、`model.standard_comparison` v18、`research.target_dl_validation_overview` v17；歷史版號與 fingerprint 皆保留。對應兩個 frozen validator 版號／描述及唯一保護摘要同步窄幅更新，數值 Golden、Oracle proof pins、FIT／Replay 版本不變。報表失效只需由既有完整 canonical evidence 重繪，不構成 FIT／SCORE／Replay 失效；Summary 的同次唯讀內容觀測在回傳前重新雜湊全部已讀檔案，不得以 metadata 代替內容驗證。
 
+2026-12-01 使用者後續核准：Summary 日常開啟改為讀取上次完整驗證後發布的摘要，顯示驗證時間；完整內容觀測移至正式 `run_bundle` 驗收及原有明確驗證流程的摘要發布階段。摘要僅供閱讀，不作為上游目前 READY 或 FIT／Replay REUSE 證據；缺失、損壞或報表契約不相容時提示更新，不自動啟動全量驗證、重訓或重算。既有數值、報表欄位與科學身分不變。
+
 ### 2026-11-29 現行 FIT／Replay 實作契約修復
 
 本項依 PROJECT_SETTINGS C23 恢復既有 PIT supervision 與交易生命週期契約，不建立新的 MR、Target、Compare arm 或 Report identity。原始研究數值、退役決策及既有工件保留；以下版本之前、實際受缺陷影響的結果不具現行有效證據資格，須由原工作入口依完整依賴重建／重驗。修復交付時尚未取得完整市場結果；其後依使用者授權，在原 `research_v1` frozen 期間完成共用 Dataset、15 個現行模型的 Seed42 Rolling 與 33 個現行策略比較。**本次取得範圍為 Seed42／2021-01-01～2026-03-02，研究結果仍待判讀；數值與有效性更正見 Experiment Log 同日補記。** 四 Seed、Oracle 市場驗證、歷史參考模型與 Trading promotion 未執行，不將此完成範圍擴張為全部失效工件已重建。
