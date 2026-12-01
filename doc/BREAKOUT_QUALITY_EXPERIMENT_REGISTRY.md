@@ -47,7 +47,7 @@
 
 Compare Suite 與 Summary 共同派生 Forward／Rolling／Robustness；登錄 `C181-C217` 與 `C179-C217`，依正式 **right−left** 口徑，正值分別代表較 MR-0005／無 DL 改善。C217 與 C181 共用原 T40 × Daily Min/P21 Direct Oracle 比較；完整 owner 身分符合才可重用，不新增 Target／Oracle 配方或重算市場真值。現行 15 模型清單、MR-0008 FIT v1、所有既有 FIT／Replay／報表版本、Golden 與 proof pins 保持原契約。
 
-使用者本輪授權新增後測試；範圍為原 frozen `2021-01-01～2026-03-02`、Seed42 Rolling 與 `end_to_end_v1` 四 Seed `693545351、2014432738、104504529、762252050`。先由 canonical owner 驗證既有 FIT／分數／參數與 C181／C179 對照的完整身分，僅執行缺少的新策略 Replay；不因新策略或 roster 變動重訓模型。狀態 `AUTHORIZED / IMPLEMENTATION_AND_REPLAY_PENDING / NO_TRADING_PROMOTION`；實測結果取得後記入 Experiment Log，不將工程驗收視為策略改善。
+使用者本輪授權新增後測試；範圍為原 frozen `2021-01-01～2026-03-02`、Seed42 Rolling 與 `end_to_end_v1` 四 Seed `693545351、2014432738、104504529、762252050`。已由 canonical owner 驗證既有 FIT／分數／參數與 C181／C179 對照的完整身分；新增 5 個 C217 Replay、重建 4 份同 Seed 控制交易明細供歸因，原 33 個 Seed42 與 132 個四 Seed 科學結果重用且數值／來源身分不變。模型訓練及策略參數搜尋均為 0。狀態 `RESULT_AVAILABLE_PENDING_REVIEW / SEED42_AND_FOUR_SEED_COMPLETE / NO_TRADING_PROMOTION`；實測結果見 Experiment Log 同日條目。C217 仍保留現行比較，未因單一 Seed42 改善替換 C181、挑 Seed 或自動升格。
 
 ### 2026-11-29 現行 FIT／Replay 實作契約修復
 

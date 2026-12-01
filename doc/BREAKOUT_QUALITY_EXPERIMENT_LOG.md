@@ -5742,3 +5742,17 @@ DS−CJ 的 RoMD 為 Exact **−2.24**、Direct **−2.54**；MDD 分別 **+0.80
 **Oracle 有效性更正與決策。** 本次核對發現舊 Daily Oracle 的 No-DL 控制錯用 Breakout entry，舊 C179 控制四 Seed 零交易不能作有效對照；原始錯誤結果保留並排除現行比較。更正後 C179 的交易數為 `[231,204,207,217]`、C168 為 `[210,234,263,219]`，控制組 RoMD 與本次正式策略結果一致。這是恢復原 Daily 契約，未另立研究身份。C183／C186 共用已宣告的同一 Oracle Target；C103 沒有已登錄的 scalar／HS-MFE Oracle 映射，欄位保留空白。Oracle RoMD／Win Rate 使用未來真值，是 NON-PIT hindsight 反事實；例如 Daily T40 的 P21／P20 Oracle RoMD 為 `3297.191629／5464.22`，不能當模型的實際獲利或部署勝率。
 
 **限制與結案狀態。** 同一段迭代研究 OOS 反覆使用，2026 為部分年度；四 Seed 是描述性穩定性證據，不是新 untouched holdout 或顯著性證明。結果為 `RESULT_AVAILABLE_PENDING_REVIEW / NO_TRADING_PROMOTION`；未啟動八 Seed、歷史參考模型、新科學實驗或 Trading promotion。Q01 缺盤前資格／公告及資料 vintage，仍為 `CONTRACT_UNRESOLVED`；沒有自行變更 quote-adjacency。保留原有歷史數值、DT 退役與 DU 撤回決策，未復活其實作。
+
+## 2026-12-01 Daily Min/P21 Direct：MR-0008 對 MR-0005（C217／C181）
+
+**控制與來源。** 使用者核准新增 C217／Replay v1，唯一策略變數為 C181 的排序來源 MR-0005 → 既有 MR-0008；P21 原每 Seed 參數、Daily、Direct、費稅／現金／退出及原 frozen `2021-01-01～2026-03-02` 不變。MR-0008 仍是全體合法同日股票的預期 pair-win 排序，不加入獲利機率門檻。Seed42 Rolling 與 `end_to_end_v1` 原四 Seed 均完成；模型及參數重用，沒有新 FIT／Optimizer 搜尋。正式四 Seed 來源為 `outputs/strategy_compare/robustness/broker_cash_dl_conversion/rolling_2021_forward/3af531f0061c6564/`；Seed42 為同 comparison domain 的 `rolling_2021_forward/latest/strategy_comparison.json`，另保留 immutable run。獨立數值／來源核對見 `outputs/audit/p21_mr0008_direct_20261201/scientific_acceptance_and_results.json`。
+
+| 策略／模型 | Seed42 RoMD | 四 Seed 平均 RoMD | 平均總報酬 | 平均 MDD | 平均 EV(A) | 平均曝險 |
+|---|---:|---:|---:|---:|---:|---:|
+| C179／無 DL | 2.508250 | 3.821025 | 55.570442% | 14.922498% | 0.357229 R | 94.738521% |
+| C181／MR-0005 | 7.693826 | 6.568139 | 104.774434% | 16.251765% | 0.439403 R | 94.431440% |
+| C217／MR-0008 | 11.491843 | 6.617613 | 105.954127% | 16.356426% | 0.435796 R | 94.336983% |
+
+**穩定性與判讀。** 原四 Seed 順序的 C217 RoMD 為 `5.885882／6.218395／9.356813／5.009360`。相對 C181 僅 **1/4** 勝出，配對差平均 `+0.049474`、中位數 `−0.686810`；C217 自身中位數 `6.052139`、標準差 `1.896005`，對照為 `6.300688／1.744013`。相對 C179 則 4/4 勝出、平均差 `+2.796588`，DL 選擇 R 平均 `+42.453156 R`，C181 為 `+42.290493 R`。年度平均收益差（C217−C181）依序為 2021 `−1.290963pp`、2022 `+0.541127pp`、2023 `+13.896466pp`、2024 `−2.072311pp`、2025 `−3.216666pp`、2026 部分年 `−3.362680pp`；年度差不能相加冒充複利收益歸因。
+
+**決策界線。** Seed42 總報酬 `230.459759%`、MDD `20.054103%`，均高於 C181 的 `116.698949%／15.167769%`；五 Seed 加權 Mean 為 `7.592459` 對 `6.793276`，但不能掩蓋四 Seed 僅 1/4 改善。現有結果支持 MR-0008 在 P21 Direct 有經濟價值，尚不支持穩定優於 C181；維持 `RESULT_AVAILABLE_PENDING_REVIEW / NO_TRADING_PROMOTION`。沒有依 OOS 調門檻、混分、選最好 Seed、重算 Oracle 或啟動下一方案。這仍是迭代研究 OOS，四 Seed 不構成顯著性或部署資格；C217 保留比較，退役與後續研究由使用者另決。
