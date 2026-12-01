@@ -193,7 +193,11 @@ class DailySamplePipelineTests(unittest.TestCase):
             self.assertEqual(port.load_research_exchange_calendar(Path("synthetic")), (["2021-01-04"], {"verified": True}))
             self.assertEqual(port.research_market_execution_identity(Path("synthetic")), {"evidence": "synthetic"})
             calendar.assert_called_once_with(Path("synthetic"))
-            identity.assert_called_once_with(Path("synthetic"))
+            identity.assert_called_once_with(Path("synthetic"), stock_ids=None)
+            identity.reset_mock()
+            self.assertEqual(port.research_market_execution_identity(
+                Path("synthetic"), stock_ids=("2330", "0050")), {"evidence": "synthetic"})
+            identity.assert_called_once_with(Path("synthetic"), stock_ids=("2330", "0050"))
         with self.assertRaises(RuntimeError):
             port.bind_market_data_execution_port(calendar_loader=lambda root: (), identity_resolver=lambda root: {})
 
