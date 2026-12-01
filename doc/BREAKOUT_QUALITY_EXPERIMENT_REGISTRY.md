@@ -41,6 +41,14 @@
 
 2026-12-01 使用者後續核准：Summary 日常開啟改為讀取上次完整驗證後發布的摘要，顯示驗證時間；完整內容觀測移至正式 `run_bundle` 驗收及原有明確驗證流程的摘要發布階段。摘要僅供閱讀，不作為上游目前 READY 或 FIT／Replay REUSE 證據；缺失、損壞或報表契約不相容時提示更新，不自動啟動全量驗證、重訓或重算。既有數值、報表欄位與科學身分不變。
 
+### 2026-12-01 Daily Min/P21 Direct × MR-0008（使用者核准）
+
+新增 `SR-C217`／Replay v1，唯一策略變數是將 C181 的排序來源 `MR-0005`（canonical MR-13CJ）替換為既有 `MR-0008`（canonical MR-13CX／`CONT13CX_ROLL`）。保留相同 Daily Min/P21、每 Seed 原參數、Direct No-K/No-R0、資訊日／缺分數與延續政策、Broker-Cash、部位 sizing、退出與費稅。MR-0008 仍以同日全部合法股票為對手產生既有預期 pair-win 比例；不重算 P21 專屬對手母體，不新增 Positive 門檻、混分或模型訓練。原 C149／C150 是已退役的 P16 Daily 歷史身分，不復活或回收。
+
+Compare Suite 與 Summary 共同派生 Forward／Rolling／Robustness；登錄 `C181-C217` 與 `C179-C217`，依正式 **right−left** 口徑，正值分別代表較 MR-0005／無 DL 改善。C217 與 C181 共用原 T40 × Daily Min/P21 Direct Oracle 比較；完整 owner 身分符合才可重用，不新增 Target／Oracle 配方或重算市場真值。現行 15 模型清單、MR-0008 FIT v1、所有既有 FIT／Replay／報表版本、Golden 與 proof pins 保持原契約。
+
+使用者本輪授權新增後測試；範圍為原 frozen `2021-01-01～2026-03-02`、Seed42 Rolling 與 `end_to_end_v1` 四 Seed `693545351、2014432738、104504529、762252050`。先由 canonical owner 驗證既有 FIT／分數／參數與 C181／C179 對照的完整身分，僅執行缺少的新策略 Replay；不因新策略或 roster 變動重訓模型。狀態 `AUTHORIZED / IMPLEMENTATION_AND_REPLAY_PENDING / NO_TRADING_PROMOTION`；實測結果取得後記入 Experiment Log，不將工程驗收視為策略改善。
+
 ### 2026-11-29 現行 FIT／Replay 實作契約修復
 
 本項依 PROJECT_SETTINGS C23 恢復既有 PIT supervision 與交易生命週期契約，不建立新的 MR、Target、Compare arm 或 Report identity。原始研究數值、退役決策及既有工件保留；以下版本之前、實際受缺陷影響的結果不具現行有效證據資格，須由原工作入口依完整依賴重建／重驗。修復交付時尚未取得完整市場結果；其後依使用者授權，在原 `research_v1` frozen 期間完成共用 Dataset、15 個現行模型的 Seed42 Rolling 與 33 個現行策略比較。**本次取得範圍為 Seed42／2021-01-01～2026-03-02，研究結果仍待判讀；數值與有效性更正見 Experiment Log 同日補記。** 四 Seed、Oracle 市場驗證、歷史參考模型與 Trading promotion 未執行，不將此完成範圍擴張為全部失效工件已重建。

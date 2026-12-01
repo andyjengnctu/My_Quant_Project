@@ -29,6 +29,44 @@ def definition():
 
 
 class OracleParameterFamilyCases(TestCase):
+    def test_shared_rank_oracle_binding_requires_same_target_and_execution(self):
+        from copy import deepcopy
+        from core.research_summary import get_research_summary_rows
+        from core.strategy_compare_policy import get_strategy_comparison_settings
+        groups = get_research_summary_rows()
+        shared = next(group for group in groups if group.get('oracle', {}).get(
+            'parameter_family', 'min') != 'min' and len(group.get('bindings', ())) > 1)
+        reference_id = shared['oracle']['strategy_arm_id']
+        sibling = next(binding['arm_id'] for binding in shared['bindings']
+                       if binding['arm_id'] != reference_id)
+        source = definition().source
+        active = tuple(arm.arm_id for arm in get_strategy_comparison_settings(
+            source['strategy_profile_id']).enabled_arms)
+        validate_oracle_compare_family_coverage(
+            source, active_arm_ids=active, arm_registry=STRATEGY_COMPARE_ARMS)
+        for mutation in ({'param_source': 'different_params'},
+                         {'entry_strategy': 'Breakout'},
+                         {'rule_policy': 'all_off'},
+                         {'dl_runtime_mode': 'different_selector'},
+                         {'dl_runtime_options': {'positive_probability_threshold': .5}},
+                         {'dl_id': 'CONT13CI_ROLL'},
+                         {'dl_id': 'missing_source'}):
+            with self.subTest(mutation=mutation):
+                arms = deepcopy(STRATEGY_COMPARE_ARMS)
+                arms[sibling].update(mutation)
+                with self.assertRaisesRegex(ValueError, 'Shared Oracle'):
+                    validate_oracle_compare_family_coverage(
+                        source, active_arm_ids=active, arm_registry=arms)
+        # A similar Target label is insufficient without an explicit binding.
+        without_sibling = tuple(
+            {**group, 'bindings': tuple(binding for binding in group.get('bindings', ())
+                                        if binding.get('arm_id') != sibling)}
+            if group is shared else group for group in groups)
+        with patch('core.research_summary.get_research_summary_rows', return_value=without_sibling):
+            with self.assertRaisesRegex(ValueError, 'no executable matching comparison'):
+                validate_oracle_compare_family_coverage(
+                    source, active_arm_ids=active, arm_registry=STRATEGY_COMPARE_ARMS)
+
     def test_current_retired_restored_membership_and_historical_sources(self):
         from config import research_summary as roster
         from core.research_summary import (

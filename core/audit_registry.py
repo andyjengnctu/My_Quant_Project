@@ -571,13 +571,48 @@ def validate_oracle_compare_family_coverage(
         if arm_id in claimed_arms:
             raise ValueError(f"Strategy has duplicate Oracle comparisons: {arm_id}")
         claimed_arms[arm_id] = row
-    # A declared sign-perfect decision may share an already certified binary
-    # Oracle only after the canonical capability proves all other execution
-    # and supervised-source fields identical. This is not a new replay arm.
     from core.research_summary import get_research_summary_rows
     from core.positive_score_admission import perfect_positive_arms_equivalent
     from core.strategy_compare_registry import STRATEGY_DL_SOURCES
     source_catalog = {row["target"]: row for row in source.get("oracle_source_catalog", ())}
+    registered_by_key = {oracle_comparison_key(row): row for row in registered}
+    # Several fitted rankers may consume one declared perfect-Target replay.
+    # Validate their actual execution and supervision before sharing coverage.
+    for group in get_research_summary_rows():
+        comparison = group.get("oracle")
+        if comparison is None or oracle_parameter_family(comparison) == "min":
+            continue
+        row = registered_by_key.get(oracle_comparison_key(comparison))
+        if row is None:
+            continue  # Missing executable treatments still fail coverage below.
+        reference_id = str(row.get("strategy_arm_id") or "")
+        reference = arm_registry.get(reference_id)
+        origin = source_catalog.get(row.get("score_source"), row)
+        target_id = oracle_supervised_target_id(origin)
+        for binding in group.get("bindings", ()):
+            arm_id = binding.get("arm_id")
+            if arm_id == reference_id:
+                continue
+            arm = arm_registry.get(arm_id)
+            if (reference is None or arm is None or row.get("positive_output")
+                    or binding.get("positive_model")
+                    or any(arm.get(key) != reference.get(key) for key in (
+                        "param_source", "param_policy", "rule_policy", "entry_strategy",
+                        "dl_runtime_mode", "dl_runtime_options"))):
+                raise ValueError(f"Shared Oracle rank execution differs: {arm_id}/{reference_id}")
+            sources = [STRATEGY_DL_SOURCES.get(item.get("dl_id"), {})
+                       for item in (reference, arm)]
+            if (not target_id or any(not source for source in sources)
+                    or any(sources[0].get(key) != sources[1].get(key) for key in (
+                        "filter_id", "model_architecture", "score_source"))
+                    or any(get_continuous_ranker_execution_recipe(
+                        source["experiment_profile"]).continuous_target_id != target_id
+                           for source in sources)):
+                raise ValueError(f"Shared Oracle supervised source differs: {arm_id}/{reference_id}")
+            if arm_id in claimed_arms:
+                raise ValueError(f"Strategy has duplicate Oracle comparisons: {arm_id}")
+            claimed_arms[arm_id] = row
+    # Sign-perfect decision heads have a separate, stricter binary-output proof.
     for group in get_research_summary_rows():
         reference_id = group.get("oracle_equivalent_arm_id")
         if reference_id is None:
