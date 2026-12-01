@@ -22,6 +22,7 @@ from config.execution_policy import (
     DEFAULT_PORTFOLIO_ROTATION,
 )
 from core.breakout_quality_runtime import (
+    ContinuousRankerPairMembershipPolicy,
     FULLTRADE_FULLCYCLE_NETPNL_TARGET_ID,
     DAILY_MIN_P18_FULLCYCLE_NETPNL_TARGET_ID,
     DAILY_MIN_P19_FULLCYCLE_NETPNL_TARGET_ID,
@@ -339,6 +340,7 @@ DAILY_UNIVERSAL_SHARED_FULL_D20_SAFETY_HS_CONDITIONAL_MFE_PROFILE = (
 DAILY_UNIVERSAL_TERMINAL_R40_PAIRWISE_PROFILE = "daily_universal_terminal_r40_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_TERMINAL_R40_POSITIVE_PROFILE = "daily_universal_terminal_r40_positive_binary"
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PAIRWISE_PROFILE = "daily_universal_terminal_mae_gated_t40_full_list_ndcg_pairwise"
+DAILY_UNIVERSAL_T40_FIXED_BREAKOUT_PAIR_PROFILE = "daily_universal_t40_fixed_breakout_endpoint_pairs_v1"
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_POSITIVE_PROFILE = "daily_universal_terminal_mae_gated_t40_positive_binary"
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PROBABILISTIC_PROFILE = "daily_universal_terminal_mae_gated_t40_probabilistic_pairwise"
 DAILY_UNIVERSAL_FULL_HORIZON_MAE_GATED_MFE_T40_PAIRWISE_PROFILE = "daily_universal_full_horizon_mae_gated_mfe_t40_full_list_ndcg_pairwise"
@@ -824,6 +826,18 @@ _EXPERIMENT_PROFILES = {
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
     ),
+    DAILY_UNIVERSAL_T40_FIXED_BREAKOUT_PAIR_PROFILE: BreakoutQualityExperimentProfile(
+        name=DAILY_UNIVERSAL_T40_FIXED_BREAKOUT_PAIR_PROFILE,
+        optimizer_name="adam",
+        training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
+        training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
+        continuous_target_id="daily_terminal_mae_gated_t40_v1",
+        loss_name="pairwise_logistic",
+        epoch_selection_metric="mean_daily_spearman",
+        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
+        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
+        model_architecture="inception_time_v1",
+    ),
     DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PROBABILISTIC_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PROBABILISTIC_PROFILE,
         optimizer_name="adam",
@@ -1046,8 +1060,13 @@ class ContinuousRankerResearchSpec:
     # execution is governed separately by current_time_validation_authorized.
     selection_pit_authorized: bool = True
     current_time_validation_authorized: bool = False
+    pair_membership: ContinuousRankerPairMembershipPolicy | None = None
 
     def __post_init__(self) -> None:
+        if self.pair_membership is not None and not isinstance(
+            self.pair_membership, ContinuousRankerPairMembershipPolicy
+        ):
+            raise ValueError("pair membership requires its canonical policy")
         if self.safety_supervision_source not in SUPPORTED_CONTINUOUS_RANKER_SAFETY_SUPERVISION_SOURCES:
             raise ValueError(f"unsupported safety supervision source: {self.safety_supervision_source!r}")
         if self.profile_name not in _EXPERIMENT_PROFILES:
@@ -1150,6 +1169,8 @@ class ContinuousRankerResearchSpec:
             payload["model_gate_reference_profile_name"] = self.model_gate_reference_profile_name
         if self.safety_supervision_source != CONTINUOUS_RANKER_SAFETY_SUPERVISION_ADVERSE_TO_PEAK:
             payload["safety_supervision_source"] = self.safety_supervision_source
+        if self.pair_membership is not None:
+            payload["pair_membership"] = self.pair_membership.as_dict()
         return payload
 
 
@@ -1386,6 +1407,31 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
         metric_scope="all_stock_days_terminal_mae_gated_t40",
         score_semantic_id="daily_terminal_mae_gated_t40_rank",
         pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
+        selection_pit_authorized=True,
+        current_time_validation_authorized=True,
+    ),
+    DAILY_UNIVERSAL_T40_FIXED_BREAKOUT_PAIR_PROFILE: ContinuousRankerResearchSpec(
+        profile_name=DAILY_UNIVERSAL_T40_FIXED_BREAKOUT_PAIR_PROFILE,
+        model_research_id="MR-0017",
+        experiment_name="MR-0017 Breakout T40 Endpoint Pair Ranker",
+        phase="0017",
+        trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
+        target_description="same-date rank of the unchanged canonical T40 target",
+        objective_description=(
+            "Matched corrected MR-13CJ FIT v2: T40, 300x10 InceptionTime, Adam, "
+            "full-list Delta-NDCG, legal daily universe, epoch selection and seed. "
+            "Only comparable same-day pairs whose two endpoints belong to the "
+            "canonical fixed-high_len raw breakout union receive supervision. "
+            "Original full-day gains, predicted ranks, discounts and IDCG remain; "
+            "the same endpoint mask applies to numerator and denominator. "
+            "No new input, optimizer-derived membership, threshold, K or weight. "
+            "Zero-pair batches keep forward order but never update the optimizer. "
+            "New independent FIT; withdrawn research artifacts are never reused."
+        ),
+        metric_scope="all_stock_days_terminal_mae_gated_t40",
+        score_semantic_id="daily_terminal_mae_gated_t40_rank",
+        pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
+        pair_membership=ContinuousRankerPairMembershipPolicy("fixed_high_len_breakout_union"),
         selection_pit_authorized=True,
         current_time_validation_authorized=True,
     ),

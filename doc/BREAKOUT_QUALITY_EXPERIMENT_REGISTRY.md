@@ -49,6 +49,18 @@ Compare Suite 與 Summary 共同派生 Forward／Rolling／Robustness；登錄 `
 
 使用者本輪授權新增後測試；範圍為原 frozen `2021-01-01～2026-03-02`、Seed42 Rolling 與 `end_to_end_v1` 四 Seed `693545351、2014432738、104504529、762252050`。已由 canonical owner 驗證既有 FIT／分數／參數與 C181／C179 對照的完整身分；新增 5 個 C217 Replay、重建 4 份同 Seed 控制交易明細供歸因，原 33 個 Seed42 與 132 個四 Seed 科學結果重用且數值／來源身分不變。模型訓練及策略參數搜尋均為 0。狀態 `RESULT_AVAILABLE_PENDING_REVIEW / SEED42_AND_FOUR_SEED_COMPLETE / NO_TRADING_PROMOTION`；實測結果見 Experiment Log 同日條目。C217 仍保留現行比較，未因單一 Seed42 改善替換 C181、挑 Seed 或自動升格。
 
+### 2026-12-01 Breakout 專屬 T40 endpoint pair 監督（使用者核准）
+
+配號前核對本 Registry：numeric MR 已占用至 MR-0016，策略已占用至 C217。新增 **MR-0017**（numeric canonical identity，非歷史別名）、profile=`daily_universal_t40_fixed_breakout_endpoint_pairs_v1`、FIT v1；沿用 `ARCH-inception_time_v1`。新增 `DL-CONT0017-ROLL`／`CONT0017_ROLL`，供 **SR-C218 Exact K/R0** 與 **SR-C219 Direct No-K/No-R0** 共用，各 Replay v1。MR-13DU／C215／C216 維持撤回／永久占號，絕不復活或重用其部分 FIT／scores。
+
+唯一模型控制為現行修正後 **MR-0005／canonical MR-13CJ FIT v2**。T40、300×10、InceptionTime、daily-universal 合法股票日與原全日 Full-list Delta-NDCG Pairwise、Adam、epoch selector／early-stop／refit、Seed42、原六折、P16、費稅、現金及交易契約不變。唯一變數：同日兩個 pair endpoints 都在原固定 high_len 的原始突破聯集 B_t 才有監督。B_t 直接由 canonical sanitized 歷史 High／Close crossover 與原 Dataset policy 固定 high_len 清單重建，不消費全期候選快取、Optimizer／P16 參數、label、OOS 或未來資訊。原全日 gains、predicted ranks、discount／IDCG 不變；既有 pair partition primitive 對分子與分母共同 mask，不改候選子榜單、K、門檻、權重或 Input。零 pair batch 保留原 forward／batch 順序，不更新 optimizer。新能力由 reusable runtime policy 與唯一價格 membership adapter 提供，generic consumers 不辨識研究 ID。
+
+**前置 PIT：PASS。** 本機重新驗證 2,075,176 股票日、4,114 前綴與 563 價格正比例調整檢查；六折三階段 percentile source 均與該 cutoff 合法成熟 train／validation／refit ids 完全一致，階段外標籤擾動不改合法 gains。inner-train 候選數 `[29973,33165,36213,39635,41807,45913]`、pairs `[225216,253523,286824,318885,330462,387674]`。零 pair 日期／batch 是合法缺少監督情況，必須跳過 optimizer，不能補造 pair 或重排日期。證據：`outputs/audit/breakout_quality/one_time/t40_breakout_pairs_20261201/preflight.json`、`per_fold_phase_pairs.csv`、`protected_before.json`；另由 generic invariant test 核對 full-list loss／gradient、全 true bitwise 相等及零 pair 更新行為。
+
+沿用固定七項選單、Standard SOP／report、Summary roster 與 Compare Suite SSOT。Training Model 保留 MR-0005；Model Compare/Test 由同一 roster 加入 MR-0017。新策略只在原 P16 execution 換分數；主要 contrasts=`C107-C218`、`C109-C219`，參考=`C96-C218`、`C96-C219`、`C125-C218`、`C126-C219`，另 `C218-C219`；全部按正式 **right−left**。原 T40 Oracle recipe／binding 可相容共用，但本輪不重算 Oracle。C181／C217、所有既有 FIT／Replay／report 版本、Trading anchor 與參數 truth 不變。
+
+授權順序：完成必要自檢與 `python apps/run_bundle.py` 完整 PASS 後，執行新模型 Seed42 六折 Rolling Standard SOP，再完成已明確授權的一次 Seed42 Exact／Direct 策略對照（品質負結果不得隱藏；controlled single-seed conversion 由 source 宣告）。既有合法依賴依完整 identity REUSE，只建立新研究必要工件。品質 Gate 不通過、C218 相對 C107 ΔRoMD≤0 或 MDD 增加，停止、不跑 Robustness；即使全通過，也先回報實測結果及原四 Seed 建議，不自動執行。不得調門檻、追加下一研究、Oracle 重算或 Trading promotion。2021-01-01～2026-03-02 是迭代研究 OOS，2026 是部分年。首次狀態：`IMPLEMENTED / PIT_PREFLIGHT_PASS / FORMAL_PENDING / SEED42_ROLLING_AUTHORIZED / MARKET_RESULTS_PENDING / FOUR_SEED_NOT_RUN / NO_TRADING`；實際市場結果取得後只在本 Registry 與 Experiment Log 各自 owner 登錄。
+
 ### 2026-11-29 現行 FIT／Replay 實作契約修復
 
 本項依 PROJECT_SETTINGS C23 恢復既有 PIT supervision 與交易生命週期契約，不建立新的 MR、Target、Compare arm 或 Report identity。原始研究數值、退役決策及既有工件保留；以下版本之前、實際受缺陷影響的結果不具現行有效證據資格，須由原工作入口依完整依賴重建／重驗。修復交付時尚未取得完整市場結果；其後依使用者授權，在原 `research_v1` frozen 期間完成共用 Dataset、15 個現行模型的 Seed42 Rolling 與 33 個現行策略比較。**本次取得範圍為 Seed42／2021-01-01～2026-03-02，研究結果仍待判讀；數值與有效性更正見 Experiment Log 同日補記。** 四 Seed、Oracle 市場驗證、歷史參考模型與 Trading promotion 未執行，不將此完成範圍擴張為全部失效工件已重建。

@@ -1038,6 +1038,35 @@ class PayoffCategoricalTrainingPolicy(ContinuousRankerTrainingPolicy):
 
 
 @dataclass(frozen=True)
+class ContinuousRankerPairMembershipPolicy:
+    """Supervision-only endpoint membership, independent of list geometry."""
+
+    source: str
+    relation: str = CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_WITHIN_POSITIVE
+
+    def __post_init__(self) -> None:
+        if self.source != "fixed_high_len_breakout_union":
+            raise ValueError(f"unsupported pair membership source: {self.source!r}")
+        if self.relation not in {
+            CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_CROSS,
+            CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_WITHIN_POSITIVE,
+        }:
+            raise ValueError(f"unsupported pair membership relation: {self.relation!r}")
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "source": self.source,
+            "relation": self.relation,
+            "source_policy": "canonical_dataset_fixed_high_len_values",
+            "information": "current_close_and_past_high_close_only",
+            "role": "pair_supervision_only_no_model_input_or_sample_filter",
+            "list_geometry": "original_full_day_gains_predicted_ranks_discount_idcg",
+            "reduction": "same_mask_in_weighted_numerator_and_denominator",
+            "zero_pair_batch": "forward_preserved_no_optimizer_update",
+        }
+
+
+@dataclass(frozen=True)
 class ContinuousRankerObjectivePolicy:
     """Executable objective semantics independent of research naming/history."""
 
@@ -1047,6 +1076,7 @@ class ContinuousRankerObjectivePolicy:
     secondary_pair_scope: str = CONTINUOUS_RANKER_SECONDARY_PAIR_SCOPE_ALL
     secondary_pair_scope_threshold: float | None = None
     safety_supervision_source: str = CONTINUOUS_RANKER_SAFETY_SUPERVISION_ADVERSE_TO_PEAK
+    pair_membership: ContinuousRankerPairMembershipPolicy | None = None
 
     @property
     def true_hs_from_supervised_safety(self) -> bool:
@@ -1070,6 +1100,11 @@ class ContinuousRankerObjectivePolicy:
         }:
             raise ValueError(f"不支援的continuous-ranker pair target schema: {self.pair_target_schema!r}")
         weighted = self.pair_weight_policy != CONTINUOUS_RANKER_PAIR_WEIGHT_POLICY_NONE
+        if self.pair_membership is not None:
+            if not isinstance(self.pair_membership, ContinuousRankerPairMembershipPolicy):
+                raise ValueError("pair membership requires its canonical policy")
+            if self.pair_target_schema != CONTINUOUS_RANKER_PAIR_TARGET_SCHEMA_SCALAR:
+                raise ValueError("endpoint membership requires scalar pair targets")
         if weighted != (self.pair_target_schema == CONTINUOUS_RANKER_PAIR_TARGET_SCHEMA_SCALAR_WITH_CONTEXT_WEIGHT):
             raise ValueError("pair weight policy與pair target schema不一致")
         if self.secondary_pair_scope not in SUPPORTED_CONTINUOUS_RANKER_SECONDARY_PAIR_SCOPES:
@@ -1262,7 +1297,7 @@ class ContinuousRankerExecutionRecipe:
         # Preserve the pre-Round-1 payload exactly: this helper may participate in
         # manifests/fingerprints outside this module and architecture refactoring must not
         # silently create a new scientific identity.
-        return {
+        payload = {
             "profile_name": self.profile_name,
             "trainer_family": self.trainer_family,
             "training_objective": self.training_objective,
@@ -1278,6 +1313,9 @@ class ContinuousRankerExecutionRecipe:
                 self.current_time_validation_authorized
             ),
         }
+        if self.objective_policy.pair_membership is not None:
+            payload["pair_membership"] = self.objective_policy.pair_membership.as_dict()
+        return payload
 
 @lru_cache(maxsize=1)
 def _continuous_ranker_target_policies() -> dict[str, ContinuousRankerTargetPolicy]:
@@ -2053,6 +2091,7 @@ def _resolve_continuous_ranker_objective_policy(spec: Any) -> ContinuousRankerOb
         secondary_pair_scope=secondary_pair_scope,
         secondary_pair_scope_threshold=secondary_pair_scope_threshold,
         safety_supervision_source=safety_supervision_source,
+        pair_membership=getattr(spec, "pair_membership", None),
     )
 
 
@@ -2073,6 +2112,11 @@ def build_continuous_ranker_execution_recipe(
     target_policy = _resolve_continuous_ranker_target_policy(profile)
     training_policy = get_continuous_ranker_training_policy(profile.training_objective)
     objective_policy = _resolve_continuous_ranker_objective_policy(spec)
+    if getattr(spec, "pair_membership", None) is not None:
+        if (objective_policy.pair_membership is None
+                or training_policy.loss_handler != CONTINUOUS_RANKER_LOSS_HANDLER_SINGLE_PAIRWISE
+                or spec.trainer_family != CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL):
+            raise ValueError("endpoint membership requires daily-universal scalar pairwise training")
     context_policy = _resolve_continuous_ranker_context_policy(
         target_policy, objective_policy
     )
@@ -2237,6 +2281,7 @@ __all__ = (
     "SCORE_OUTPUT_POLICY_SAFETY_RAW_MFE",
     "SCORE_OUTPUT_POLICY_SAFETY_RAW_MFE_JOINT_MIN",
     "ContinuousRankerObjectivePolicy",
+    "ContinuousRankerPairMembershipPolicy",
     "ContinuousRankerDependencySpec",
     "BreakoutQualityOutputSchema",
     "BREAKOUT_QUALITY_OUTPUT_SCHEMA",

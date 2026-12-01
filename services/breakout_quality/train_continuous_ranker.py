@@ -25,6 +25,7 @@ import pandas as pd
 from filters.breakout_quality.phase_supervision import (
     build_phase_supervision, supervision_source_mask,
 )
+from filters.breakout_quality.pair_membership import build_pair_membership
 from core.breakout_quality_runtime import (
     CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR,
     CONTINUOUS_RANKER_PAIRWISE_REDUCTION_TARGET_GAP_WEIGHTED,
@@ -914,6 +915,14 @@ def _train_ranker_fitting_epoch(
             or CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR
         ),
         pair_weight_policy=execution_recipe.objective_policy.pair_weight_policy,
+        pair_partition_membership=build_pair_membership(
+            execution_recipe.objective_policy.pair_membership, feature_bank
+        ),
+        pair_partition_relation=(
+            execution_recipe.objective_policy.pair_membership.relation
+            if execution_recipe.objective_policy.pair_membership is not None
+            else CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL
+        ),
         secondary_pair_scope=execution_recipe.objective_policy.secondary_pair_scope,
         secondary_pair_scope_threshold=execution_recipe.objective_policy.secondary_pair_scope_threshold,
         raw_r_loss_name=raw_r_loss_name,
@@ -2254,6 +2263,8 @@ def _train_epoch(
     prefetch_workers: int = 1,
     pairwise_reduction: str = CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR,
     pair_weight_policy: str = CONTINUOUS_RANKER_PAIR_WEIGHT_POLICY_NONE,
+    pair_partition_membership=None,
+    pair_partition_relation: str = CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL,
     secondary_pair_scope: str = CONTINUOUS_RANKER_SECONDARY_PAIR_SCOPE_ALL,
     secondary_pair_scope_threshold: float | None = None,
     raw_r_loss_name: str | None = None,
@@ -2453,6 +2464,11 @@ def _train_epoch(
                         group_dates_series.iloc[ids].to_numpy(),
                         reduction=str(pairwise_reduction),
                         pair_weight_policy=str(pair_weight_policy),
+                        pair_partition_membership=(
+                            pair_partition_membership[ids]
+                            if pair_partition_membership is not None else None
+                        ),
+                        pair_partition_relation=pair_partition_relation,
                     )
                     if loss is None:
                         continue

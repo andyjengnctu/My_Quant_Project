@@ -1704,6 +1704,8 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
     # including ones not used by the active UI, must inherit the SAME mapping.
     # No experiment identity, architecture list, or fixed config value is pinned.
     _previous_epoch_impl = ranker_stage_owner._train_epoch
+    _previous_membership_impl = ranker_stage_owner.build_pair_membership
+    _membership_sentinel = np.asarray([True, False], dtype=bool)
     _epoch_calls = []
     _epoch_provider = object()
     def _capture_ranker_epoch(*_args, **_kwargs):
@@ -1711,6 +1713,9 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
         return 0.125
     try:
         ranker_stage_owner._train_epoch = _capture_ranker_epoch
+        ranker_stage_owner.build_pair_membership = (
+            lambda policy, bank: None if policy is None else _membership_sentinel
+        )
         _stage_args = SimpleNamespace(
             seed=91, batch_size=13, gradient_clip_norm=1.5,
             train_prefetch_batches=2, train_prefetch_workers=3,
@@ -1746,6 +1751,15 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
                     or continuous_ranker_runtime.CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR
                 ),
                 "pair_weight_policy": _candidate_recipe.objective_policy.pair_weight_policy,
+                "pair_partition_membership": (
+                    _membership_sentinel
+                    if _candidate_recipe.objective_policy.pair_membership is not None else None
+                ),
+                "pair_partition_relation": (
+                    _candidate_recipe.objective_policy.pair_membership.relation
+                    if _candidate_recipe.objective_policy.pair_membership is not None
+                    else continuous_ranker_runtime.CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL
+                ),
                 "secondary_pair_scope": _candidate_recipe.objective_policy.secondary_pair_scope,
                 "secondary_pair_scope_threshold": _candidate_recipe.objective_policy.secondary_pair_scope_threshold,
                 "raw_r_loss_name": "sentinel_loss",
@@ -1769,6 +1783,7 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
         )
     finally:
         ranker_stage_owner._train_epoch = _previous_epoch_impl
+        ranker_stage_owner.build_pair_membership = _previous_membership_impl
 
     # Both fitting stages retain the shared model/optimizer/scaler return contract.
     _stage_init_errors = []
