@@ -5792,3 +5792,42 @@ DS−CJ 的 RoMD 為 Exact **−2.24**、Direct **−2.54**；MDD 分別 **+0.80
 **成果來源。** 模型正式 owner 為新 profile 下 `point_in_time/selection_point_in_time_audit.json` 與六折 manifest；策略 owner 為 `outputs/strategy_compare/broker_cash_dl_conversion/rolling_2021_forward/latest/strategy_comparison.json`，其 immutable comparison SHA256=`a283c7fb760b8f3ab0aa9fab72306cc04ff7d206d1338ef348fc34cd1b1a3dd6`。一次性完整數值、原始與重繪 run、同源七 contrasts、PIT／來源保護證據見 `outputs/audit/breakout_quality/one_time/t40_breakout_pairs_20261201/scientific_acceptance_and_results.json` 與同目錄證據。所有數字直接核對本機正式工件；正負結果均保留。
 
 **2026-12-02 使用者後續退役決策。** MR-0017／C218／C219 改為 `RETIRED / SEED42_COMPLETE / MODEL_QUALITY_GATE_PASS / EXACT_MDD_INCREASE / NO_ADVANCEMENT / FOUR_SEED_NOT_RUN / HISTORICAL_ID_RESERVED`；只退役這兩列及已無現行依賴的專屬 profile／registration／source／接線，不變動 C210 或其他歷史身分。原六折、630,589 PIT scores、Replay、上述正負數值及歷史比較契約永久保留；不復活 active roster、不重訓，也不建立跨退役 arm 常駐 contrast。通用 Breakout pair membership capability 保留供新研究。退役前不可變來源核對與完整契約存於 `outputs/audit/breakout_quality/one_time/t40_value_aware_20261202/historical_control.json`；原驗收 SHA256=`cc7aaefa7125a5b7fb34bf4d6001875a246100346b4083ff29b59811f34d1c01`。後續 MR-0018 只准以 same-seed／scope／engine／parameter 的一次性唯讀 audit 作歷史直接對照，不能將舊結果改作新模型成果。
+
+## 2026-12-02 MR-0018 Value-Aware Delta-NDCG：高分端及策略 RoMD 未改善
+
+**控制與唯一變數。** MR-0018／FIT v1、C220 Exact／C221 Direct／Replay v1；直接控制為已完成且已退役的 MR-0017／C218／C219。只把原 full-list Delta-NDCG 的 loss gain 從合法每日百分位改為 `G=1+canonical T40`（R 單位）；每日全市場 list／同 gain IDCG／canonical score-rank discounts、Breakout-to-Breakout pair mask、normalized pairwise logistic、batch/date weighting、zero-pair forward 但不更新 optimizer、原 percentile validation／Daily Spearman／tie-break／early-stop／從頭 refit、300×10 InceptionTime、Adam、Seed42、六折、原 P16／費稅／現金及 Selector 均保持。下界證明與 18 階段成熟度核對通過，2,033,923 個不同合法來源列的 T40 獨立重建一致，無負／非有限 gain；未 clip／minmax／加入權重或使用階段外／當折 OOS 統計。新舊六折共同契約、同 Seed／scope／Replay engine／完整參數身分核對相同；歷史比較只作一次性唯讀 audit，未復活 MR-0017 或重訓它。
+
+**模型實測。** selected epochs=`[1,1,1,3,3,2]`（MR-0017=`[1,1,1,3,4,2]`；原選模規則未變）。PIT scores=630,589/630,589、100% coverage，duplicate／missing／extra=0；Global／Breakout 共同成熟 cohort=608,204／17,346。新模型 Gate PASS，完整成熟年度正 ρ 5/5、正 Top−Bottom 4/5（MR-0017 為 3/5）；不是四 Seed 證據。
+
+| 模型／範圍 | Daily ρ | Pair | 前十分位 raw T40 | 後十分位 raw T40 | 每日 Top-10 raw T40 | 每日 Top-10 lift |
+|---|---:|---:|---:|---:|---:|---:|
+| MR-0005 Global | 0.208987 | 57.7515% | -0.223457 | -0.079931 | -0.041935 | 0.103363 |
+| MR-0005 Breakout | 0.182460 | 57.2899% | -0.150864 | -0.089456 | -0.012907 | 0.014051 |
+| MR-0017 Global | 0.247145 | 58.9935% | -0.078066 | -0.073026 | -0.151417 | -0.006119 |
+| MR-0017 Breakout | 0.245437 | 59.9831% | 0.047646 | 0.086905 | -0.026553 | 0.000406 |
+| MR-0018 Global | 0.174865 | 56.4288% | -0.093751 | -0.154710 | -0.132571 | 0.012727 |
+| MR-0018 Breakout | 0.180727 | 56.5752% | 0.076463 | 0.053217 | -0.044721 | -0.017762 |
+
+新模型 pooled Global／Breakout Top−Bottom=`+0.060959／+0.023246`，相對 MR-0017 改善，但 Daily ρ、Pair 下降，Breakout 每日 Top-10 raw T40／lift 亦下降。Top-10 仍沿用原競爭日口徑（Breakout 603 日，candidate count>10），不以 pooled 十分位取代每日高分端；Global Top-10 相對 MR-0017 改善，但仍弱於 MR-0005。score drift flag=true，最大 `1.391693 pooled σ`、落於 2026 Fold；未依 OOS 重新校準或改 Gate。
+
+**同 Seed 策略（2021-01-01～2026-03-02；2026 部分年）。**
+
+| 策略 | RoMD | 總報酬 | MDD | EV(A) | 成交數 | 平均曝險 |
+|---|---:|---:|---:|---:|---:|---:|
+| C96 | 8.812383 | 120.570590% | 13.681851% | 0.772589 R | 342 | 91.402042% |
+| C107 | 7.385449 | 107.033435% | 14.492374% | 0.565385 R | 345 | 91.262090% |
+| C218 | 7.864788 | 119.457903% | 15.188853% | 0.729190 R | 358 | 90.974147% |
+| C220 | 6.935897 | 97.303691% | 14.028899% | 0.672854 R | 345 | 91.382834% |
+| C109 | 5.601732 | 85.673963% | 15.294091% | 0.427786 R | 401 | 82.813147% |
+| C219 | 4.122370 | 54.499007% | 13.220210% | 0.458672 R | 400 | 86.934425% |
+| C221 | 2.465085 | 53.072764% | 21.529691% | 0.359266 R | 417 | 82.934766% |
+| C125 | 16.989470 | 184.451132% | 10.856692% | 1.002987 R | 263 | 69.937757% |
+| C126 | 14.197505 | 160.456403% | 11.301633% | 0.824328 R | 279 | 60.715197% |
+
+C220−C218：ΔRoMD=`−0.928891`、Δ報酬=`−22.154212pp`、ΔMDD=`−1.159955pp`、ΔEV(A)=`−0.056336R`、成交−13。C221−C219：ΔRoMD=`−1.657285`、Δ報酬=`−1.426243pp`、ΔMDD=`+8.309481pp`、ΔEV(A)=`−0.099406R`、成交+17。對現行 MR-0005 參考，C220−C107 ΔRoMD=`−0.449552`，C221−C109=`−3.136647`；C220 亦低於同 P16 無 DL C96（ΔRoMD=`−1.876486`）。Exact 回撤降低不足以抵銷報酬及 RoMD 退步；Direct 回撤明顯增加。C125／C126 是不同 Target／模型的補充參考，不作本輪單變因控制。
+
+**loss 集中度。** 28 個實際訓練 epoch／94,476 個有監督 batch 的 loss 均有限，29,239 個零監督 batch 依原契約不更新 optimizer。僅計六折 selected-epoch final refit（11 epochs），按實際 optimizer update 等權累計，該階段最大 T40 值相關 pairs 的 loss 占比為 `0.022203%`，同分數舊 percentile gain 唯讀反事實為 `0.009585%`；每日最高 T40 端點 pairs 的占比為 `54.301235%／41.031327%`，平均有效 pairs=`28.619965／34.809038`。權重確實更集中於每日高價值端，未見每階段最大值相關 pairs 主導整體 loss；這是 loss 集中度描述，不是歷史 MR-0017 重訓結果、gradient norm 或策略退步的因果證明。只讀觀測回傳原 loss／gradient，沒有介入選模／optimizer。
+
+**停止與限制。** 事前條件中 Gate PASS、Exact MDD 不增加通過；Exact RoMD、Breakout 每日 Top-10 raw T40／lift 未改善，故 `NO_ADVANCEMENT / FOUR_SEED_NOT_RUN / RESULT_AVAILABLE_PENDING_REVIEW / NO_TRADING`，停止此路線追加訓練。未執行四 Seed，不標 FAIL／0 of 4；未調參、加門檻、啟動其他模型／Oracle 市場重算或 Trading promotion。Training Model 保持 MR-0005，MR-0017／C218／C219 保持退役，MR-0018 後續由原聊天及使用者判讀。原 15 模型及 34 策略合法重用、數值保持；C181／C217 原證據保持。2021 起仍是迭代研究 OOS，單 Seed 不證明穩健性或顯著性；2026 策略為部分年，模型只評估已成熟真值，不補造 2026 年度 ρ。Q01 資格／資料 vintage 未解，維持原 quote-adjacency。
+
+**正式來源。** 新 profile 的六折 manifest／checkpoint／PIT scores 與 `point_in_time/selection_point_in_time_audit.json`，以及 immutable strategy comparison SHA256=`40f5be5b2338e84dc5e27154d5ba431c8b9ccf9d07e85362d934c0c4b7d0af56`。完整配對、逐年、loss 集中度與來源證據：`outputs/audit/breakout_quality/one_time/t40_value_aware_20261202/scientific_acceptance_and_results.json`，SHA256=`aecb24ce25b3708878b0ab44fefff42cd304d024dfe0d239f62af4691b8ba438`。原 MR-0017 驗收 SHA256=`cc7aaefa7125a5b7fb34bf4d6001875a246100346b4083ff29b59811f34d1c01` 保持；所有數字直接核對本機正式工件。

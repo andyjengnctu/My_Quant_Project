@@ -81,6 +81,12 @@ T40／R40／MAE 公式與 -1R 天然下界須先由 canonical owner 推導，再
 
 不支持即停止本路線追加訓練；即使全部支持也先交回原聊天分析與使用者決策，**不自動四 Seed、門檻／參數／其他模型研究或 Trading promotion**。未跑四 Seed 不寫作 FAIL／0 of 4。2021-01-01～2026-03-02 是迭代研究 OOS、2026 部分年；Q01／資料 vintage 限制延續。初始狀態：`IMPLEMENTED / LOWER_BOUND_AND_PIT_PREFLIGHT_PASS / FORMAL_PENDING / SEED42_ROLLING_AUTHORIZED / MARKET_RESULTS_PENDING / FOUR_SEED_NOT_RUN / NO_TRADING`；市場結果取得後依 Log 增量規則登錄真實正負證據，工程過程不作科學結果。
 
+**2026-12-02 MR-0018 Seed42 實測更新（目前狀態）。** 六折全部完成，selected epochs=`[1,1,1,3,3,2]`，630,589/630,589 PIT scores、100% coverage，duplicate／missing／extra 均為 0。canonical T40 下界推導及 18 個合法成熟階段核對通過；2,033,923 個不同合法來源列獨立重建原 T40 一致，無負／非有限 gain。原 MR-0017 六折共同訓練契約欄位與新來源相同，只有宣告的 loss gain 改變；原 percentile metric／epoch tie-break 保留。原 15 模型 REUSE，新模型 6 folds BUILD、無 checkpoint import；策略新 2 arms RUN、原 34 arms REUSE。309 個受保護工件未變，C181／C217 數值保持，C210 原歷史記錄未變。MR-0017／C218／C219 維持退役，只有一次性唯讀同 seed／scope／engine／parameter 歷史直接配對，無常駐跨退役 contrast。
+
+新模型 Gate PASS，但 Global／Breakout Daily ρ=`0.174865／0.180727`，低於 MR-0017 的 `0.247145／0.245437`；pooled Top−Bottom 改善至 `+0.060959／+0.023246`。Breakout 每日 Top-10 raw T40／lift=`−0.044721／−0.017762`，低於 MR-0017 的 `−0.026553／+0.000406`，亦低於 MR-0005。C220 Exact RoMD／return／MDD=`6.935897／97.303691%／14.028899%`；對 C218 ΔRoMD=`−0.928891`、ΔMDD=`−1.159955pp`。C221 Direct 為 `2.465085／53.072764%／21.529691%`；對 C219 ΔRoMD=`−1.657285`、ΔMDD=`+8.309481pp`。Exact RoMD 亦低於 C107 `7.385449` 及 C96 `8.812383`。原模型 Gate 及 Exact MDD 不增加條件通過，但 Exact RoMD、Breakout 每日 Top-10 raw T40／lift 未改善，**停止此路線追加訓練**；不因 pooled 十分位或 Gate PASS 宣稱突破。
+
+目前狀態=`SEED42_ROLLING_COMPLETE / MODEL_QUALITY_GATE_PASS / EXACT_ROMD_DECREASE / BREAKOUT_TOP10_DECREASE / NO_ADVANCEMENT / FOUR_SEED_NOT_RUN / RESULT_AVAILABLE_PENDING_REVIEW / NO_TRADING`。未執行四 Seed、額外參數／門檻／其他模型研究、Oracle 市場重算或 Trading promotion；未測不作四 Seed FAIL／0 of 4。Training Model 保持 MR-0005，後續由原聊天分析及使用者決策。完整實測、逐年、實際 loss 集中度及合法歷史配對證據：`outputs/audit/breakout_quality/one_time/t40_value_aware_20261202/scientific_acceptance_and_results.json`，SHA256=`aecb24ce25b3708878b0ab44fefff42cd304d024dfe0d239f62af4691b8ba438`。Experiment Log 同日條目持有研究結果與限制。
+
 ### 2026-11-29 現行 FIT／Replay 實作契約修復
 
 本項依 PROJECT_SETTINGS C23 恢復既有 PIT supervision 與交易生命週期契約，不建立新的 MR、Target、Compare arm 或 Report identity。原始研究數值、退役決策及既有工件保留；以下版本之前、實際受缺陷影響的結果不具現行有效證據資格，須由原工作入口依完整依賴重建／重驗。修復交付時尚未取得完整市場結果；其後依使用者授權，在原 `research_v1` frozen 期間完成共用 Dataset、15 個現行模型的 Seed42 Rolling 與 33 個現行策略比較。**本次取得範圍為 Seed42／2021-01-01～2026-03-02，研究結果仍待判讀；數值與有效性更正見 Experiment Log 同日補記。** 四 Seed、Oracle 市場驗證、歷史參考模型與 Trading promotion 未執行，不將此完成範圍擴張為全部失效工件已重建。
