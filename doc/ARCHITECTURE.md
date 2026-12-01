@@ -325,6 +325,11 @@ consumer 明確要求的執行日期。精確日期或年度範圍先由同一 o
 個股日期聯集或傳入的缺列日期清單取代市場日曆。原價格／特徵 prefix 不裁切；真正產生
 歷史交易 logs／PIT stats、Optimizer 或 Teacher 的上游仍需自己的完整執行證據，
 不能僅因下游 OOS 起點較晚而免除早期驗證。
+同一 owner 的 `research_preparation_dates` 僅建立準備階段的日曆索引，不宣稱執行覆蓋，
+也不改寫原 batch 起訖或價格。Daily common-filter 準備不產生 Breakout 歷史交易統計，
+因此其價格暖機 prefix 不額外構成交易期間。實際 Replay 仍重新驗證原要求範圍；
+Optimizer Session 與公開 walk-forward 入口須在使用投影索引前驗證原 train 起點及 batch 終點，
+不能從投影後首日反推原研究期間。真正的 standalone／PIT 歷史執行保留原覆蓋檢查。
 Optimizer fold／chain 的自然 OOS 終點作為 schedule 上限，與已宣告的原 batch 終點取交集；
 使用者直接傳入的 `end_date` 維持硬終點。單股缺 quote 不會縮短原 batch 範圍。
 Filter 透過 `core/market_data_execution_port.py` 的唯讀介面取得同一日曆與執行身分，

@@ -193,14 +193,23 @@ def run_premarket_evidence_checks(base_params=None):
     check("resumption_first_session_continuation_is_orderable", 1, len(observed_plans[0]))
     check("resumption_continuation_today_row_prefix_invariance", [observed_plans[0]] * 3, observed_plans)
     from .portfolio_tool_checks import _verified_single_stock_validation_calendar
-    with patch("services.market_data.provider_snapshot_repository.load_ready_provider_snapshot_archive", return_value=SimpleNamespace(snapshot_fingerprint="c"*64)), \
-         patch("services.breakout_quality.trade_count_source.load_verified_exchange_calendar", return_value=pd.DatetimeIndex(calendar)):
+    # Import consumers before patching: a cold import must not retain a mock
+    # through trade_count_source's module-level archive-loader binding.
+    from services.market_data import provider_snapshot_repository
+    from services.breakout_quality import trade_count_source
+    archive_loader = provider_snapshot_repository.load_ready_provider_snapshot_archive
+    calendar_loader = trade_count_source.load_verified_exchange_calendar
+    with patch.object(provider_snapshot_repository, "load_ready_provider_snapshot_archive", return_value=SimpleNamespace(snapshot_fingerprint="c"*64)), \
+         patch.object(trade_count_source, "load_verified_exchange_calendar", return_value=pd.DatetimeIndex(calendar)):
         verified, lower, upper, identity = _verified_single_stock_validation_calendar(pd.to_datetime([calendar[0],calendar[2]]), start_year=2024)
         check("single_stock_missing_row_keeps_market_session", calendar[:3], verified[(verified>=lower)&(verified<=upper)].strftime("%Y-%m-%d").tolist())
         check("single_stock_calendar_source_identity", "c"*64, identity["provider_snapshot_fingerprint"])
         check_true("calendar_missing_coverage_blocks", raises_expected(MarketEvidenceBlocked, lambda: _verified_single_stock_validation_calendar(pd.to_datetime(["2023-12-29",calendar[2]]),start_year=2023)))
-    with patch("services.market_data.provider_snapshot_repository.load_ready_provider_snapshot_archive", side_effect=FileNotFoundError("fixture has no official calendar")):
+    with patch.object(provider_snapshot_repository, "load_ready_provider_snapshot_archive", side_effect=FileNotFoundError("fixture has no official calendar")):
         check_true("single_stock_no_calendar_source_blocks", raises_expected(MarketEvidenceBlocked, lambda: _verified_single_stock_validation_calendar(pd.to_datetime(calendar),start_year=2024)))
+    check_true("single_stock_calendar_patch_restores_archive_loader", provider_snapshot_repository.load_ready_provider_snapshot_archive is archive_loader)
+    check_true("single_stock_calendar_cold_import_keeps_real_archive_loader", trade_count_source.load_ready_provider_snapshot_archive is archive_loader)
+    check_true("single_stock_calendar_patch_restores_calendar_loader", trade_count_source.load_verified_exchange_calendar is calendar_loader)
     with TemporaryDirectory(prefix="premarket-evidence-validation-") as directory:
         check("missing_formal_receipt_empty", [], load_premarket_evidence_context(directory).to_payload()["memberships"])
         root = Path(directory)
@@ -334,6 +343,36 @@ def _check_publication_upper_bounds(payload, arguments, check, check_true):
     check("verified_publication_date_upper_bound_allows_next_day", "ALLOW", decision(bounded).status)
     check("upper_bound_is_not_written_as_original_timestamp", False,
           "original_published_at" in bounded["sources"]["synthetic_original"])
+    alias = deepcopy(bounded)
+    alias["sources"]["availability_proof"]["source_sha256"] = alias["sources"]["synthetic_original"]["source_sha256"]
+    check("publication_bound_requires_independent_original_bytes",
+          "PUBLICATION_UPPER_BOUND_EVIDENCE_NOT_INDEPENDENT", decision(alias).reason)
+    nested_alias = deepcopy(bounded)
+    nested_alias["sources"]["availability_proof"]["availability_source_ids"] = ["availability_alias"]
+    nested_alias["sources"]["availability_alias"] = {
+        **bounded["sources"]["availability_proof"],
+        "source_url": "https://www.twse.com.tw/synthetic-availability-alias",
+    }
+    check("nested_publication_bound_proof_requires_independent_bytes",
+          "PUBLICATION_UPPER_BOUND_EVIDENCE_NOT_INDEPENDENT", decision(nested_alias).reason)
+    with TemporaryDirectory(prefix="publication-bound-independence-") as directory:
+        root = Path(directory)
+        receipt = deepcopy(bounded)
+        for source_id, item in receipt["sources"].items():
+            path = root / f"{source_id}.txt"
+            path.write_text(f"synthetic original bytes: {source_id}", encoding="utf-8")
+            item.update(source_path=path.name, source_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+        receipt_path = root / "receipt.json"
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+        check("publication_bound_separate_archived_proof_allows", "ALLOW",
+              decision(load_premarket_evidence_receipt(receipt_path)).status)
+        original = receipt["sources"]["synthetic_original"]
+        receipt["sources"]["availability_proof"].update(
+            source_path=original["source_path"], source_sha256=original["source_sha256"])
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+        check("publication_bound_same_archived_original_alias_blocks",
+              "PUBLICATION_UPPER_BOUND_EVIDENCE_NOT_INDEPENDENT",
+              decision(load_premarket_evidence_receipt(receipt_path)).reason)
     for field, value in (("available_by_verified", False), ("availability_source_ids", []),
                          ("availability_source_ids", ["absent_availability_proof"]),
                          ("availability_source_ids", ["availability_proof", "availability_proof"]),
@@ -427,6 +466,26 @@ def _check_independent_optional_source_integrity(payload, stopped, frame, argume
     undated_broken["sources"]["stop_source"].update(original_published_at=None,
         verification_error="ORIGINAL_SOURCE_SHA256_MISMATCH")
     check("undated_stop_does_not_hide_corrupt_original", "BLOCKED", decision(undated_broken).status)
+    # Unknown publication time is not permission to discard a declared conflict
+    # or an unverified source; only otherwise valid undated notices are skipped.
+    for field, value in (("kind", "current_vintage"),
+                         ("original_publication_verified", False),
+                         ("revision_review_complete", False), ("revision_conflict", True)):
+        invalid_undated = deepcopy(stopped)
+        invalid_undated["sources"]["stop_source"].update(original_published_at=None, **{field: value})
+        check(f"undated_stop_invalid_{field}_blocks_admission", "BLOCKED", decision(invalid_undated).status)
+        for volume in (100., 0.):
+            observed = frame.copy()
+            observed.loc[arguments["execution_date"], "Volume"] = volume
+            check_true(f"undated_stop_invalid_{field}_blocks_outcome_{volume}", raises_expected(
+                MarketEvidenceBlocked, lambda observed=observed, invalid_undated=invalid_undated:
+                    require_session_outcome(stock_id="2330", session=arguments["execution_date"],
+                                            frame=observed, context=invalid_undated)))
+    valid_undated = deepcopy(stopped)
+    valid_undated["sources"]["stop_source"]["original_published_at"] = None
+    check("valid_undated_stop_keeps_original_premarket_decision", "ALLOW", decision(valid_undated).status)
+    check("valid_undated_stop_does_not_override_observed_outcome", "QUOTE", require_session_outcome(
+        stock_id="2330", session=arguments["execution_date"], frame=frame, context=valid_undated).status)
     future = deepcopy(missing_reference)
     future["sources"]["stop_source"]["original_published_at"] = "2024-01-03T08:30:01+08:00"
     check("future_stop_missing_review_does_not_rewrite_decision_prefix", "ALLOW", decision(future).status)
@@ -459,6 +518,14 @@ def _check_independent_optional_source_integrity(payload, stopped, frame, argume
     resume_quote.index = pd.to_datetime(["2024-01-04"])
     check_true("resume_integrity_propagates_to_quote_outcome", raises_expected(MarketEvidenceBlocked,
         lambda: require_session_outcome(stock_id="2330", session="2024-01-04", frame=resume_quote, context=resumed)))
+    undated_resume = deepcopy(resumed)
+    undated_resume["sources"]["resume_source"].update(
+        original_published_at=None, revision_conflict=True, review_source_ids=[])
+    check("undated_conflicting_resume_blocks_admission", "BLOCKED", decision(undated_resume,
+        information_date="2024-01-03", execution_date="2024-01-04").status)
+    check_true("undated_conflicting_resume_cannot_fall_back_to_quote", raises_expected(MarketEvidenceBlocked,
+        lambda: require_session_outcome(stock_id="2330", session="2024-01-04",
+                                        frame=resume_quote, context=undated_resume)))
     observed = deepcopy(payload)
     observed["sources"]["outcome_source"] = {**payload["sources"]["synthetic_original"],
         "review_source_ids": ["missing_outcome_review"]}
@@ -466,6 +533,12 @@ def _check_independent_optional_source_integrity(payload, stopped, frame, argume
         session=arguments["execution_date"], status="NO_EXECUTION", full_session=True)]
     check_true("declared_no_execution_bad_review_cannot_fall_back_to_quote", raises_expected(MarketEvidenceBlocked,
         lambda: require_session_outcome(stock_id="2330", session=arguments["execution_date"], frame=frame, context=observed)))
+    undated_outcome = deepcopy(observed)
+    undated_outcome["sources"]["outcome_source"].update(
+        original_published_at=None, revision_conflict=True, review_source_ids=[])
+    check_true("undated_conflicting_no_execution_cannot_fall_back_to_quote", raises_expected(MarketEvidenceBlocked,
+        lambda: require_session_outcome(stock_id="2330", session=arguments["execution_date"],
+                                        frame=frame, context=undated_outcome)))
     with TemporaryDirectory(prefix="independent-stop-integrity-") as directory:
         root = Path(directory)
         receipt = deepcopy(independent)

@@ -28,7 +28,7 @@ from services.optimizer.outer_rolling_plan import OuterRollingConfig
 from services.optimizer.outer_rolling_policy import CHAIN_POLICY_NAMES
 from services.optimizer.trial_inputs import prepare_trial_inputs
 from services.optimizer.trial_inputs import _build_process_pool_executor
-from services.market_data.research_execution_context import research_execution_dates
+from services.market_data.research_execution_context import research_preparation_dates
 
 def _load_active_replay_contexts_by_signature(
     *,
@@ -98,7 +98,7 @@ def _load_active_replay_contexts_by_signature(
         required_min_rows = max(int(params_required_min_rows), int(contract_min_rows))
         raw_data_cache = load_all_raw_data(data_dir, required_min_rows, output_dir, verbose=False)
         static_fast_cache = {ticker: pack_static_market_data(df) for ticker, df in raw_data_cache.items()}
-        static_master_dates = set(research_execution_dates(raw_data_cache)[1])
+        static_master_dates = set(research_preparation_dates(raw_data_cache)[1])
         from services.optimizer.independent_seed_fold_queue import independent_fold_preparation_bundle
         reusable_prep_executor_bundle = independent_fold_preparation_bundle()
         if reusable_prep_executor_bundle is not None:

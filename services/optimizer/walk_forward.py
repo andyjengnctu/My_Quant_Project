@@ -258,6 +258,11 @@ def evaluate_walk_forward(
     holdout_period: dict | None = None,
     include_equity_curve: bool = False,
 ):
+    # AI: Direct callers also validate the original request; a projected prep
+    # grid cannot silently move an uncovered train/OOS boundary forward.
+    trading_calendar, _execution_dates = research_execution_dates(
+        all_dfs_fast, start_date=train_start_date, start_year=train_start_year,
+    )
     if holdout_period is None:
         holdout_period = build_test_holdout_period(
             sorted_dates,
@@ -272,7 +277,7 @@ def evaluate_walk_forward(
     if holdout_period is not None:
         period_metrics = _evaluate_single_holdout_period(
             holdout_period=holdout_period,
-            trading_calendar=research_execution_dates(all_dfs_fast)[0],
+            trading_calendar=trading_calendar,
             all_dfs_fast=all_dfs_fast,
             all_trade_logs=all_trade_logs,
             params=params,

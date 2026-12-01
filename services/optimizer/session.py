@@ -560,7 +560,13 @@ class OptimizerSession:
                             'execution_evaluation_start', 'execution_evaluation_end')}}
                 for ticker, data in static_fast_cache.items() if ticker in self.raw_data_cache}
 
-        self.trading_calendar, execution_dates = research_execution_dates(self.static_fast_cache)
+        # AI: Validate the original train request before any prepared date
+        # projection. Warmup prices remain in the complete static/raw inputs.
+        self.trading_calendar, execution_dates = research_execution_dates(
+            self.static_fast_cache,
+            start_date=self.walk_forward_policy.get('train_start_date'),
+            start_year=self.train_start_year,
+        )
         self.master_dates = set(execution_dates)
         self.sorted_master_dates = list(execution_dates)
 

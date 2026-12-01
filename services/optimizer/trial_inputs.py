@@ -397,7 +397,7 @@ def _run_prep_with_executor(executor, tickers, params, all_dfs_fast, all_trade_l
 
 
 def prepare_trial_inputs(raw_data_cache, params, default_max_workers, executor_bundle=None, static_fast_cache=None, static_master_dates=None, include_trade_logs=True, include_pit_stats_index=False, profile_enabled=True, execution_contract=None, prepared_fast_cache=None):
-    from services.market_data.research_execution_context import bind_research_execution_context, research_execution_dates
+    from services.market_data.research_execution_context import bind_research_execution_context, research_preparation_dates
     bind_research_execution_context(raw_data_cache, declare_batch_end=True)
     t_static_pack = time.perf_counter()
     if static_fast_cache is None:
@@ -516,7 +516,7 @@ def prepare_trial_inputs(raw_data_cache, params, default_max_workers, executor_b
                 master_dates.update(resolved_static_fast_cache[ticker]["dates"])
         prep_profile["master_union_sec"] += time.perf_counter() - t_master_union
 
-    trading_calendar, execution_dates = research_execution_dates(all_dfs_fast)
+    trading_calendar, execution_dates = research_preparation_dates(all_dfs_fast)
     master_dates = set(execution_dates)
     prep_wall_sec = time.perf_counter() - prep_wall_start
     return {

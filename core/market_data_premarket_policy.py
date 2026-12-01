@@ -299,6 +299,12 @@ def _review_sources_status(payload, source_id) -> str:
                     or any(not isinstance(value, str) or not value for value in references)
                     or len(set(references)) != len(references)):
                 return "INVALID_REVIEW_SOURCE_DEPENDENCY"
+            if field == "availability_source_ids":
+                for reference in references:
+                    availability_source = payload["sources"].get(reference)
+                    if (availability_source is not None
+                            and availability_source.get("source_sha256") == source.get("source_sha256")):
+                        return "PUBLICATION_UPPER_BOUND_EVIDENCE_NOT_INDEPENDENT"
             dependencies.extend(references)
         reviewed.add(current_id)
         pending.extend((value, (*ancestors, current_id)) for value in dependencies)
@@ -365,13 +371,11 @@ def _source_status(payload, source_id, cutoff) -> str:
         try:
             published = pd.Timestamp(source.get("original_published_at"))
             if pd.isna(published) or published.tzinfo is None:
-                status = _review_sources_status(payload, source_id)
-                return status if status != "READY" else "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING"
-            if published > cutoff:
+                published = None
+            elif published > cutoff:
                 return "NOT_YET_PUBLISHED"
         except (ValueError, TypeError):
-            status = _review_sources_status(payload, source_id)
-            return status if status != "READY" else "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING"
+            published = None
     status = _review_sources_status(payload, source_id)
     if status != "READY":
         return status
@@ -381,6 +385,8 @@ def _source_status(payload, source_id, cutoff) -> str:
         return "ORIGINAL_PUBLICATION_NOT_VERIFIED"
     if source.get("revision_review_complete") is not True or source.get("revision_conflict") is not False:
         return "REVISION_EVIDENCE_UNRESOLVED"
+    if published is None:
+        return "ORIGINAL_PUBLICATION_TIMESTAMP_MISSING"
     # A claimed upper bound is usable only after its proof has been verified.
     # An unverified future bound must not hide a corrupt already-declared source.
     if published > cutoff:

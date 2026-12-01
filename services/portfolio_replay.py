@@ -38,7 +38,10 @@ from core.active_param_ensemble import (
 from filters.breakout_quality import runtime as _breakout_quality_runtime_adapter
 
 from core.portfolio_engine import run_portfolio_timeline
-from services.market_data.research_execution_context import research_execution_dates, research_execution_source_bounds
+from services.market_data.research_execution_context import (
+    research_execution_dates, research_execution_source_bounds, resolve_research_execution_date,
+    research_preparation_dates,
+)
 from core.portfolio_entry_policy import (
     resolve_portfolio_execution_contract, daily_execution_uses_common_filters,
 )
@@ -398,7 +401,8 @@ def _context_execution_dates(contexts, *, start_date=None, end_date=None, defaul
         # A schedule/year ceiling retains the original available input tail.
         # An explicitly requested end_date is never shortened this way.
         _, source_end = research_execution_source_bounds(frames)
-        end_date = min(pd.Timestamp(default_end_date), source_end) if source_end is not None else default_end_date
+        ceiling = resolve_research_execution_date(default_end_date, 'end')
+        end_date = min(ceiling, source_end) if source_end is not None else ceiling
     return research_execution_dates(frames, start_date=start_date, end_date=end_date,
                                     start_year=start_year, end_year=end_year)
 
@@ -698,7 +702,7 @@ def _prepare_portfolio_context_from_raw_sequential(raw_data_cache, params, *, ve
     if not all_dfs_fast:
         raise RuntimeError("未能成功建立任何 portfolio sim 快取標的！")
     vprint(f"\n{C_GREEN}✅ 預處理完成！共載入 {len(all_dfs_fast)} 檔標的。{C_RESET}\n")
-    trading_calendar, execution_dates = research_execution_dates(all_dfs_fast)
+    trading_calendar, execution_dates = research_preparation_dates(all_dfs_fast)
     return {
         "all_dfs_fast": all_dfs_fast,
         "all_trade_logs": all_trade_logs,
@@ -736,7 +740,7 @@ def _build_in_memory_raw_context_source(data_dir, params_list, *, verbose=True, 
     return {
         "raw_data_cache": raw_data_cache,
         "static_fast_cache": {ticker: pack_static_market_data(df) for ticker, df in raw_data_cache.items()},
-        "static_master_dates": set(research_execution_dates(raw_data_cache)[1]),
+        "static_master_dates": set(research_preparation_dates(raw_data_cache)[1]),
         "prep_workers": _resolve_portfolio_prep_workers(len(raw_data_cache)),
     }
 
@@ -900,7 +904,8 @@ def load_portfolio_market_context(
 
 def run_portfolio_simulation_prepared(all_dfs_fast, all_trade_logs, sorted_dates, params, max_positions=5, enable_rotation=False, start_year=None, end_year=None, start_date=None, end_date=None, benchmark_ticker=PORTFOLIO_DEFAULT_BENCHMARK_TICKER, verbose=True, pit_stats_index=None, replay_counts=None, replay_execution_rows=None, replay_selector_trace_rows=None, execution_contract=None):
     execution_contract = resolve_portfolio_execution_contract(execution_contract)
-    resolved_start_year = resolve_default_portfolio_start_year() if start_year is None else int(start_year)
+    resolved_start_year = (int(resolve_research_execution_date(start_date, 'start').year)
+        if start_date is not None else resolve_default_portfolio_start_year() if start_year is None else int(start_year))
     if start_date is not None or end_date is not None:
         trading_calendar, execution_dates = research_execution_dates(
             all_dfs_fast, start_date=start_date, end_date=end_date,
@@ -968,11 +973,15 @@ def run_portfolio_simulation_with_param_schedule(
     schedule_start_date = pd.Timestamp(schedule_records[0]["effective_date_text"]).normalize()
     schedule_end_text = str(schedule_records[-1].get("effective_end_date_text") or schedule_records[-1]["effective_date_text"])
     schedule_end_date = pd.Timestamp(schedule_end_text).normalize()
-    resolved_start_year = int(schedule_records[0]["year"] if start_year is None else start_year)
-    requested_start_date = pd.Timestamp(start_date).normalize() if start_date is not None else pd.Timestamp(year=resolved_start_year, month=1, day=1)
+    declared_start = resolve_research_execution_date(start_date, 'start') if start_date is not None else None
+    resolved_start_year = int(declared_start.year if declared_start is not None
+                              else schedule_records[0]["year"] if start_year is None else start_year)
+    requested_start_date = declared_start if declared_start is not None else pd.Timestamp(year=resolved_start_year, month=1, day=1)
     resolved_start_date = max(requested_start_date, schedule_start_date)
+    if start_date is not None:
+        resolved_start_year = int(resolved_start_date.year)
     if end_date is not None:
-        requested_end_date = pd.Timestamp(end_date).normalize()
+        requested_end_date = resolve_research_execution_date(end_date, 'end')
     elif end_year is not None:
         requested_end_date = pd.Timestamp(year=int(end_year), month=12, day=31)
     else:
@@ -1125,14 +1134,17 @@ def run_portfolio_simulation_with_param_ensemble(
 
     policy = get_active_param_ensemble_policy(ensemble_payload)
     mode = resolve_active_param_ensemble_mode(ensemble_payload)
+    declared_start = resolve_research_execution_date(start_date, 'start') if start_date is not None else None
+    declared_end = resolve_research_execution_date(end_date, 'end') if end_date is not None else None
     if mode == ACTIVE_PARAM_ENSEMBLE_MODE_STATIC:
         schedule_start_date = None
         schedule_end_date = None
-        resolved_start_year = resolve_default_portfolio_start_year(data_dir) if start_year is None else int(start_year)
-        requested_start_date = pd.Timestamp(start_date).normalize() if start_date is not None else pd.Timestamp(year=resolved_start_year, month=1, day=1)
+        resolved_start_year = (int(declared_start.year) if declared_start is not None
+            else resolve_default_portfolio_start_year(data_dir) if start_year is None else int(start_year))
+        requested_start_date = declared_start if declared_start is not None else pd.Timestamp(year=resolved_start_year, month=1, day=1)
         resolved_start_date = requested_start_date
         if end_date is not None:
-            resolved_end_date = pd.Timestamp(end_date).normalize()
+            resolved_end_date = declared_end
         elif end_year is not None:
             resolved_end_date = pd.Timestamp(year=int(end_year), month=12, day=31)
         else:
@@ -1141,17 +1153,20 @@ def run_portfolio_simulation_with_param_ensemble(
         first_date, last_date = get_active_param_ensemble_date_range(ensemble_payload)
         schedule_start_date = pd.Timestamp(first_date).normalize()
         schedule_end_date = pd.Timestamp(last_date).normalize()
-        resolved_start_year = int(schedule_records[0]["year"] if start_year is None else start_year)
-        requested_start_date = pd.Timestamp(start_date).normalize() if start_date is not None else pd.Timestamp(year=resolved_start_year, month=1, day=1)
+        resolved_start_year = int(declared_start.year if declared_start is not None
+                                  else schedule_records[0]["year"] if start_year is None else start_year)
+        requested_start_date = declared_start if declared_start is not None else pd.Timestamp(year=resolved_start_year, month=1, day=1)
         resolved_start_date = max(requested_start_date, schedule_start_date)
         if end_date is not None:
-            requested_end_date = pd.Timestamp(end_date).normalize()
+            requested_end_date = declared_end
         elif end_year is not None:
             requested_end_date = pd.Timestamp(year=int(end_year), month=12, day=31)
         else:
             requested_end_date = schedule_end_date
         resolved_end_date = min(requested_end_date, schedule_end_date)
 
+    if declared_start is not None:
+        resolved_start_year = int(resolved_start_date.year)
     if resolved_end_date is not None and resolved_end_date < resolved_start_date:
         raise ValueError("active-param ensemble replay 日期區間無效：結束日早於開始日")
 

@@ -112,7 +112,7 @@ def bind_research_execution_context(frames, project_root=None, *, evaluation_end
     return frames
 
 
-def _execution_scope_date(value, name):
+def resolve_research_execution_date(value, name):
     """AI: A session bound is a local date, never a silently truncated instant."""
     try:
         stamp = pd.Timestamp(value)
@@ -131,22 +131,13 @@ def research_execution_source_bounds(frames):
         dates = data.index if isinstance(data, pd.DataFrame) else data.get('dates', ())
         if len(dates) == 0:
             continue
-        starts.append(_execution_scope_date(metadata.get('execution_evaluation_start') or dates[0], 'source start'))
-        ends.append(_execution_scope_date(metadata.get('execution_evaluation_end') or dates[-1], 'source end'))
+        starts.append(resolve_research_execution_date(metadata.get('execution_evaluation_start') or dates[0], 'source start'))
+        ends.append(resolve_research_execution_date(metadata.get('execution_evaluation_end') or dates[-1], 'source end'))
     return (min(starts), max(ends)) if starts else (None, None)
 
 
-def research_execution_dates(frames, *, start_date=None, end_date=None,
-                             start_year=None, end_year=None):
-    """Return one calendar and the consumer's declared execution grid.
-
-    Supports sanitized frames and packed market data. Quote endpoints establish
-    default source bounds only. An explicit consumer date range is resolved
-    before calendar coverage, independently of the retained feature/history
-    prefix. Year selectors restrict the original input range; exact dates are
-    authoritative, including an explicitly requested missing tail. This does
-    not waive evidence for upstream work that actually executes earlier paths.
-    """
+def _research_calendar(frames):
+    """Validate the shared calendar independently of any consumer's scope."""
     calendar = None
     for ticker, data in frames.items():
         metadata = data.attrs if isinstance(data, pd.DataFrame) else data
@@ -164,11 +155,39 @@ def research_execution_dates(frames, *, start_date=None, end_date=None,
         if calendar is not None and not calendar.equals(declared):
             raise MarketEvidenceBlocked('BLOCKED: market inputs declare conflicting exchange calendars')
         calendar = declared
+    return calendar
+
+
+def research_preparation_dates(frames):
+    """Project prepared indexes only; never establish execution readiness.
+
+    Prices, indicators and original input bounds stay intact. A later execution
+    owner must validate its original request with research_execution_dates;
+    standalone/PIT preparation that really executes history retains its own
+    strict coverage check. This projection cannot authorize that history.
+    """
+    calendar = _research_calendar(frames)
+    if calendar is None:
+        return (), ()
+    lower, upper = research_execution_source_bounds(frames)
+    return tuple(calendar), tuple(calendar[(calendar >= lower) & (calendar <= upper)])
+
+
+def research_execution_dates(frames, *, start_date=None, end_date=None,
+                             start_year=None, end_year=None):
+    """Return one calendar and the consumer's declared execution grid.
+
+    Quote endpoints establish default source bounds only. Explicit consumer
+    bounds are resolved before coverage, independently of feature prefixes.
+    Year selectors restrict original input bounds; exact dates are authoritative.
+    Upstream work that actually executes history retains its own strict gate.
+    """
+    calendar = _research_calendar(frames)
     if calendar is None:
         return (), ()
     source_start, source_end = research_execution_source_bounds(frames)
-    lower = source_start if start_date is None else _execution_scope_date(start_date, 'start')
-    upper = source_end if end_date is None else _execution_scope_date(end_date, 'end')
+    lower = source_start if start_date is None else resolve_research_execution_date(start_date, 'start')
+    upper = source_end if end_date is None else resolve_research_execution_date(end_date, 'end')
     try:
         if start_date is None and start_year is not None:
             lower = max(lower, pd.Timestamp(year=int(start_year), month=1, day=1))

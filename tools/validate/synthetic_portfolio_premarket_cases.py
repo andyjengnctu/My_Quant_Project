@@ -146,8 +146,75 @@ def run_portfolio_premarket_separation_checks(base_params):
     _check_rotation_and_terminal_contract(check, params=params, calendar=calendar, evidence=evidence,
                                           base=base, no_fill=no_fill, halted=halted)
     _check_execution_scope_contract(check, params=params, calendar=calendar, evidence=evidence, base=base)
+    _check_preparation_prefix_scope(check)
     summary['market_replay_executed'] = False
     return results,summary
+
+
+def _check_preparation_prefix_scope(check):
+    """AI: Real preparation retains old prices without executing absent history."""
+    from types import SimpleNamespace
+    from dataclasses import replace
+    from core.portfolio_entry_policy import PortfolioExecutionContract, DAILY_EXECUTION_CLOSE_FILTERS
+    from core import portfolio_fast_data
+    from services import portfolio_replay as service
+    from services.optimizer.trial_inputs import prepare_trial_inputs
+    from services.optimizer.session import OptimizerSession
+    from services.optimizer.walk_forward import evaluate_walk_forward
+    from .synthetic_daily_trade40_cases import fixture
+
+    dates, frame, breakout_params, _ = fixture(count=130)
+    params = replace(breakout_params, use_breakout_buy=False)
+    old = frame.iloc[:1].copy()
+    old.index = pd.to_datetime(['1992-01-06'])
+    full = pd.concat([old, frame])
+    full.attrs.update(frame.attrs)
+    preparation_calendar = [pd.Timestamp('2022-12-30'), *dates]
+    full.attrs['exchange_calendar'] = preparation_calendar
+    raw = {'2330': full}
+    original = full.copy(deep=True)
+    contract = PortfolioExecutionContract('Daily', DAILY_EXECUTION_CLOSE_FILTERS, 'daily_unscored')
+    with patch.object(portfolio_fast_data, 'run_v16_backtest',
+                      side_effect=AssertionError('Daily common filters has no standalone consumer')):
+        sequential = service._prepare_portfolio_context_from_raw_sequential(
+            raw, params, verbose=False, execution_contract=contract)
+        trial = prepare_trial_inputs(raw, params, 1, executor_bundle={'executor_kind': 'inline'},
+            include_trade_logs=True, include_pit_stats_index=True, execution_contract=contract)
+        source = service._build_in_memory_raw_context_source('synthetic', [params], verbose=False,
+            raw_data_loader=lambda *_args, **_kwargs: raw)
+    check('daily_prep_preserves_all_price_values', True, full.equals(original))
+    for label, prepared, date_key in (('sequential', sequential, 'sorted_dates'),
+                                      ('trial', trial, 'master_dates')):
+        check(label + '_prep_retains_1992_feature_prefix', tuple(full.index),
+              tuple(prepared['all_dfs_fast']['2330']['dates']))
+        check(label + '_prep_only_projects_calendar', preparation_calendar, sorted(prepared[date_key]))
+        check(label + '_prep_does_not_produce_trade_history', [], prepared['all_trade_logs']['2330'])
+        check(label + '_original_execution_bound_not_rewritten', '1992-01-06',
+              prepared['all_dfs_fast']['2330']['execution_evaluation_start'])
+    check('raw_source_keeps_full_prefix', tuple(full.index), tuple(source['raw_data_cache']['2330'].index))
+    check('actual_uncovered_replay_blocks_after_successful_prep', True, raises_expected(
+        MarketEvidenceBlocked, lambda: service.run_portfolio_simulation_prepared(
+            sequential['all_dfs_fast'], {}, sequential['sorted_dates'], params,
+            start_year=1992, verbose=False, execution_contract=contract)))
+    # Exercise the real session installation gate without starting search or pools.
+    session = SimpleNamespace(close_trial_prep_executor=lambda: None,
+        _precompute_optimizer_true_range=lambda: None, _precompute_optimizer_security_profiles=lambda: None,
+        _prepared_trial_input_cache_is_shared=False, _prepared_trial_input_cache={}, _full_evaluation_cache={},
+        walk_forward_policy={}, train_start_year=1992)
+    check('optimizer_original_train_request_blocks_before_projection', True, raises_expected(
+        MarketEvidenceBlocked, lambda: OptimizerSession.install_raw_data_cache(session, 'synthetic', raw)))
+    session.train_start_year = 2023
+    OptimizerSession.install_raw_data_cache(session, 'synthetic', raw)
+    check('optimizer_covered_train_keeps_original_prefix', tuple(full.index),
+          tuple(session.static_fast_cache['2330']['dates']))
+    check('optimizer_covered_train_preserves_market_grid', list(dates), session.sorted_master_dates)
+    check('walk_forward_direct_uncovered_train_blocks', True, raises_expected(
+        MarketEvidenceBlocked, lambda: evaluate_walk_forward(
+            all_dfs_fast=sequential['all_dfs_fast'], all_trade_logs={}, sorted_dates=list(dates),
+            params=params, max_positions=1, enable_rotation=False, train_start_year=1992)))
+    check('breakout_actual_historical_pit_still_blocks', True, raises_expected(
+        MarketEvidenceBlocked, lambda: service._prepare_portfolio_context_from_raw_sequential(
+            raw, breakout_params, verbose=False, execution_contract=PortfolioExecutionContract())))
 
 
 def _check_execution_scope_contract(check, *, params, calendar, evidence, base):
@@ -202,6 +269,9 @@ def _check_execution_scope_contract(check, *, params, calendar, evidence, base):
         MarketEvidenceBlocked, lambda: replay_service._context_execution_dates(
             [context], start_date=calendar[1], end_date='2024-12-31',
             default_end_date='2024-12-31')))
+    check('schedule_ceiling_cannot_hide_intraday_value_by_clamping', True, raises_expected(
+        MarketEvidenceBlocked, lambda: replay_service._context_execution_dates(
+            [context], start_date=calendar[1], default_end_date='2024-12-31 09:00')))
 
     # Execute the real shared engine on synthetic prices. A missing session in
     # the supplied legacy date list must still be in the requested market grid.
@@ -263,6 +333,64 @@ def _check_execution_scope_contract(check, *, params, calendar, evidence, base):
     check('oos_window_keeps_declared_tail_without_quote', (*calendar[1:], declared_tail),
           replay_service._context_execution_dates(
               [tail_context], start_date=calendar[1], default_end_date='2024-12-31')[1])
+    _check_public_wrapper_scope_dates(check, params=params, calendar=calendar, context=context)
+
+
+def _check_public_wrapper_scope_dates(check, *, params, calendar, context):
+    """AI: Exercise public wrappers and the real engine with declared fixture sources."""
+    from contextlib import ExitStack
+    from services import portfolio_replay as service
+
+    start, end = str(calendar[1].date()), str(calendar[-1].date())
+    record = dict(effective_date_text=start, effective_end_date_text=end,
+                  effective_date=calendar[1].date(), year=2024, params_obj=params,
+                  params_signature='synthetic-wrapper-scope')
+    member = dict(params_obj=params, params_signature=record['params_signature'], member_index=1, seed=42)
+    ensemble_record = {**record, 'members': [member]}
+    expected_dates = [start, end]
+    for mode in ('prepared', 'schedule', 'rolling_ensemble', 'static_ensemble'):
+        with ExitStack() as stack:
+            # Only published parameters and prepared input data are fixtures.
+            # Scope validation and the portfolio engine are the real owners.
+            stack.enter_context(patch.object(service, 'resolve_raw_universe_required_min_rows', return_value=None))
+            stack.enter_context(patch.object(service, 'build_active_param_objects_from_payload', return_value=[record]))
+            stack.enter_context(patch.object(service, '_load_contexts_for_active_schedule', return_value={start: context}))
+            stack.enter_context(patch.object(service, 'build_active_param_ensemble_objects_from_payload', return_value=[ensemble_record]))
+            stack.enter_context(patch.object(service, '_load_contexts_for_active_ensemble_schedule', return_value={start: [context]}))
+            stack.enter_context(patch.object(service, 'get_active_param_ensemble_policy', return_value=dict(seed_count=1, min_agree=1)))
+            stack.enter_context(patch.object(service, 'resolve_active_param_ensemble_mode',
+                                            return_value=service.ACTIVE_PARAM_ENSEMBLE_MODE_STATIC if mode == 'static_ensemble' else 'rolling'))
+            stack.enter_context(patch.object(service, 'get_active_param_ensemble_date_range', return_value=(start, end)))
+            stack.enter_context(patch.object(service, 'resolve_default_portfolio_start_year', return_value=2025))
+            engine = stack.enter_context(patch.object(service, 'run_portfolio_timeline', wraps=service.run_portfolio_timeline))
+
+            def run(**overrides):
+                kwargs = dict(start_year=2024, start_date=start, end_date=end, verbose=False)
+                kwargs.update(overrides)
+                if mode == 'prepared':
+                    return service.run_portfolio_simulation_prepared(
+                        context['all_dfs_fast'], {}, list(calendar), params, **kwargs)
+                runner = (service.run_portfolio_simulation_with_param_schedule if mode == 'schedule'
+                          else service.run_portfolio_simulation_with_param_ensemble)
+                return runner('synthetic-wrapper-scope', {}, use_prepared_cache=False,
+                              write_prepared_cache=False, **kwargs)
+
+            baseline = run()
+            baseline_dates = pd.to_datetime(baseline[0]['Date']).dt.strftime('%Y-%m-%d').tolist()
+            check(mode + '_valid_exact_scope_unchanged', expected_dates, baseline_dates)
+            for label, year in (('conflicting_year', 2025), ('later_default_year', None)):
+                result = run(start_year=year)
+                actual_dates = pd.to_datetime(result[0]['Date']).dt.strftime('%Y-%m-%d').tolist()
+                check(mode + '_' + label + '_keeps_requested_first_session', baseline_dates, actual_dates)
+                check(mode + '_' + label + '_engine_year_matches_exact_start', 2024, engine.call_args.args[3])
+            for field in ('start_date', 'end_date'):
+                for label, value in (('intraday', '2024-01-02 09:00'),
+                                     ('timezone', '2024-01-02T00:00:00+08:00'),
+                                     ('nat', pd.NaT), ('invalid', 'not-a-date')):
+                    before = engine.call_count
+                    check(mode + '_' + field + '_' + label + '_blocks', True,
+                          raises_expected(MarketEvidenceBlocked, lambda field=field, value=value: run(**{field: value})))
+                    check(mode + '_' + field + '_' + label + '_does_not_start_engine', before, engine.call_count)
 
 
 def _check_rotation_and_terminal_contract(check, *, params, calendar, evidence, base, no_fill, halted):
