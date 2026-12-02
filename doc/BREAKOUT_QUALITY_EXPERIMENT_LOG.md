@@ -5831,3 +5831,35 @@ C220−C218：ΔRoMD=`−0.928891`、Δ報酬=`−22.154212pp`、ΔMDD=`−1.159
 **停止與限制。** 事前條件中 Gate PASS、Exact MDD 不增加通過；Exact RoMD、Breakout 每日 Top-10 raw T40／lift 未改善，故 `NO_ADVANCEMENT / FOUR_SEED_NOT_RUN / RESULT_AVAILABLE_PENDING_REVIEW / NO_TRADING`，停止此路線追加訓練。未執行四 Seed，不標 FAIL／0 of 4；未調參、加門檻、啟動其他模型／Oracle 市場重算或 Trading promotion。Training Model 保持 MR-0005，MR-0017／C218／C219 保持退役，MR-0018 後續由原聊天及使用者判讀。原 15 模型及 34 策略合法重用、數值保持；C181／C217 原證據保持。2021 起仍是迭代研究 OOS，單 Seed 不證明穩健性或顯著性；2026 策略為部分年，模型只評估已成熟真值，不補造 2026 年度 ρ。Q01 資格／資料 vintage 未解，維持原 quote-adjacency。
 
 **正式來源。** 新 profile 的六折 manifest／checkpoint／PIT scores 與 `point_in_time/selection_point_in_time_audit.json`，以及 immutable strategy comparison SHA256=`40f5be5b2338e84dc5e27154d5ba431c8b9ccf9d07e85362d934c0c4b7d0af56`。完整配對、逐年、loss 集中度與來源證據：`outputs/audit/breakout_quality/one_time/t40_value_aware_20261202/scientific_acceptance_and_results.json`，SHA256=`aecb24ce25b3708878b0ab44fefff42cd304d024dfe0d239f62af4691b8ba438`。原 MR-0017 驗收 SHA256=`cc7aaefa7125a5b7fb34bf4d6001875a246100346b4083ff29b59811f34d1c01` 保持；所有數字直接核對本機正式工件。
+
+**2026-12-02 使用者後續退役決策。** MR-0018／C220／C221 改為 `RETIRED / NO_ADVANCEMENT / FOUR_SEED_NOT_RUN / HISTORICAL_ID_RESERVED / NO_TRADING`。原六折 FIT、PIT scores、Replay、上述實測及 ID 永久保留；移除其專屬現行接線與已無依賴的 gain implementation/tests，通用 Breakout membership 能力保留。MR-0017／C218／C219 維持退役；Training Model 保持 MR-0005，C181／C217 及其他既有工件不變。
+
+## 2026-12-02 Breakout-Local 最小唯讀決策 Audit：INCONCLUSIVE，不建立新 FIT
+
+**問題與共同條件。** 依使用者事前條件，檢查 MR-0017 相對修正後 MR-0005 的排序改善是否落在真正競爭日／可下單候選，以及 local geometry 是否足以解釋前端劣化。只讀原 FIT v1／v2 的相同 Seed42、六折、630,589 ticker/date/group/fold/cutoff PIT keys、canonical mature T40、固定 high_len B_t，以及原 P16 候選／容量／執行 evidence；不重訓、不重播策略、不重算市場 Oracle、不佔新研究編號。Global 成熟 608,204 列／1,203 日；非空成熟 B_t 17,346 列／1,176 日，另 27 日沒有成熟 B_t。原完整 Breakout 指標逐項重現正式工件。
+
+| 成熟 B_t 日期分層 | 非空日／列 | 可識別 rho、Pair 日／pairs | Daily rho MR-0005→MR-0017 | Pair（正式 pair-weighted） | Pair（另列 equal-date） |
+|---|---:|---:|---:|---:|---:|
+| >10（真正 Top-10 競爭） | 603／14,204 | 599／185,300 | 0.200858→0.261396 | 57.294657%→59.995683% | 58.657949%→61.401193% |
+| ≤10（非空） | 573／3,142 | 502／7,721 | 0.160508→0.226394 | 57.175236%→59.681388% | 57.996780%→61.266141% |
+
+無法識別 rho／pair 的日期不補 0。>10 日的正式 Top-10 raw T40／lift 由 `−0.012907／+0.014051` 降至 `−0.026553／+0.000406`；固定寬度 3 的 boundary raw gap=`+0.028759→−0.075809`。≤10 日的 Top-10 指標依原 competition-days-only 定義為 null，不以全選的 0 lift 代替。各分層 pooled 前／後十分位與 spread 完整保存在 evidence；不與每日選股混用。
+
+**P16 的實際競爭與同候選比較。** 下表每一列均以該 arm 自己的原候選／持倉／現金路徑固定候選集合，再同表比較兩模型，絕不將不同 arm 的成交／持倉視為同 cohort。「實際競爭」為原 orderable 數>原可用部位>0；rho 分母另要求兩模型皆可評分且 canonical label 成熟。Top-10 仍為固定 K=10 且成熟同候選數>10 的正式口徑，並非當日實際下單數。
+
+| 原路徑 | 實際競爭日／可識別成熟日 | 同表 Daily rho MR-0005→MR-0017 | Top-10 日 | 同表 Top-10 raw T40 | 同表 Top-10 lift |
+|---|---:|---:|---:|---:|---:|
+| C107 | 904／864 | 0.219669→0.274855 | 835 | −0.054512→−0.010773 | 0.071639→0.115378 |
+| C218（歷史） | 830／809 | 0.218637→0.257073 | 774 | −0.029930→0.023017 | 0.057001→0.109949 |
+| C109 | 431／425 | 0.172724→0.257869 | 387 | −0.112189→−0.053657 | 0.058291→0.116823 |
+| C219（歷史） | 548／531 | 0.187587→0.252307 | 485 | 0.020859→0.105598 | 0.021639→0.106378 |
+
+C107／C218 共同候選為 93,465 列，其中成熟 84,845；兩路徑同為競爭的日期有 811 日，成熟同候選可識別 790 日，rho=`0.222607→0.257861`、equal-date Pair=`59.119593%→60.556940%`；其中 Top-10 合法 750 日，raw T40=`−0.033413→+0.003509`、lift=`+0.068372→+0.105294`。C109／C219 共同候選 73,272 列，其中成熟 65,966；兩路徑同為競爭 318 日，成熟同候選 312 日中 rho 可識別 311 日，rho=`0.171162→0.257904`。Direct 這個交集的正式 pair-weighted Pair 由 `62.303939%` 降至 `61.822771%`，equal-date Pair 則由 `57.542623%` 升至 `60.826012%`，兩者分母／權重差異均保留，不選有利數字代替。
+
+共同候選只是同日配對描述，無法證明完整前置狀態相同。Exact／Direct 兩路徑同時觀察到首筆下單前現金的日期為 211／202 日，其中 209／199 日現金不同；其他日期沒有完整下單前現金欄位，不重建或假造。四條原路徑的候選總列／可評分／成熟列分別為 C107=`95,921／93,168／87,082`、C218=`96,991／94,278／87,987`、C109=`82,871／80,106／74,539`、C219=`79,809／77,055／72,285`，原實際 score-available mask 與 PIT join 完全一致。成熟候選約 88–90% 是延續候選，只有約 12–14% 屬其評分資訊日的 B_t；normal／extended、非競爭／零部位日與各模型 Pair 等分母完整另存。延續候選重複出現是候選日觀測，不是獨立 outcomes，也不當成實際成交的 R。
+
+**固定幾何探針與決策。** 同日同一份既有 score、全市場成熟 percentile gains、同 B_t strict pairs，canonical float32 discounts，predicted ties 用穩定 group 順序，target ties 不成 pair；固定觀察 cutoff=1／10，不用 OOS 調 cutoff。MR-0017 在可識別 >10 的 599 日，full→local 的 top1-incident normalized share=`32.551450%→39.988045%`、top10-incident=`91.680727%→94.402566%`；但 top10-versus-rest boundary share=`61.035441%→60.798930%`。局部化確有前端權重變化，卻未一致強化選擇邊界；本探針只作同日 masked weight 正規化觀測，不冒充實際 batch／gradient 歸因。其他無 pair／全 ties 日期逐項保留，沒有補 0。
+
+主要 GO 前提未成立：MR-0017 的改善已到達 B_t 與實際 P16 競爭日。混合證據中，B_t high-end 確實劣化，但 P16 固定路徑與共同候選 high-end 並未一致劣化，B_t local 也不是完整 P16 候選榜單，未能明確建立使用者例外所要求的連結，故不援引 mixed-evidence GO。科學結論=`INCONCLUSIVE / NO_NEW_FIT / FOUR_SEED_NOT_RUN / NO_TRADING`，不是證偽 local geometry；不盲目訓練、不開新 MR／策略，亦不將未執行的新模型 Gate、六折或四 Seed 寫成 FAIL／0 of 4。退役交付後回原聊天判斷 Target／預測方式，不自行開其他研究。
+
+**來源與限制。** 完整實測、事前 plan、逐日分母、正負觀察、geometry IDCG／weights 及來源 SHA：`outputs/audit/breakout_quality/one_time/breakout_local_decision_20261202/scientific_decision_and_results.json`，SHA256=`b7230504bac482da8ca84533bb5ea56df10f6a35609df0e0fea9c42433ce603e`。只使用迭代研究 OOS 形成假說，沒有把診斷輸入 fitting／selection／normalization／threshold／weights；不是 untouched holdout、顯著性或四 Seed 證據。2026 部分年、Q01／current-vintage／quote-adjacency 限制沿用。原 MR-0017、MR-0018 與其他模型／策略市場工件及原始結果保持。

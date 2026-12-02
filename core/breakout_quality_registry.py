@@ -22,7 +22,6 @@ from config.execution_policy import (
     DEFAULT_PORTFOLIO_ROTATION,
 )
 from core.breakout_quality_runtime import (
-    ContinuousRankerNDCGGainPolicy,
     ContinuousRankerPairMembershipPolicy,
     FULLTRADE_FULLCYCLE_NETPNL_TARGET_ID,
     DAILY_MIN_P18_FULLCYCLE_NETPNL_TARGET_ID,
@@ -341,7 +340,6 @@ DAILY_UNIVERSAL_SHARED_FULL_D20_SAFETY_HS_CONDITIONAL_MFE_PROFILE = (
 DAILY_UNIVERSAL_TERMINAL_R40_PAIRWISE_PROFILE = "daily_universal_terminal_r40_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_TERMINAL_R40_POSITIVE_PROFILE = "daily_universal_terminal_r40_positive_binary"
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PAIRWISE_PROFILE = "daily_universal_terminal_mae_gated_t40_full_list_ndcg_pairwise"
-DAILY_UNIVERSAL_T40_VALUE_AWARE_NDCG_PROFILE = "daily_universal_t40_breakout_value_aware_ndcg_v1"
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_POSITIVE_PROFILE = "daily_universal_terminal_mae_gated_t40_positive_binary"
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PROBABILISTIC_PROFILE = "daily_universal_terminal_mae_gated_t40_probabilistic_pairwise"
 DAILY_UNIVERSAL_FULL_HORIZON_MAE_GATED_MFE_T40_PAIRWISE_PROFILE = "daily_universal_full_horizon_mae_gated_mfe_t40_full_list_ndcg_pairwise"
@@ -462,11 +460,8 @@ class BreakoutQualityExperimentProfile:
     numerical_execution_policy: str = NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT
     bf16_backward_retry_scales: tuple[float, ...] = ()
     pair_membership: ContinuousRankerPairMembershipPolicy | None = None
-    ndcg_gain: ContinuousRankerNDCGGainPolicy | None = None
 
     def __post_init__(self) -> None:
-        if self.ndcg_gain is not None and not isinstance(self.ndcg_gain, ContinuousRankerNDCGGainPolicy):
-            raise ValueError("NDCG gains require their canonical policy")
         if self.pair_membership is not None and not isinstance(
             self.pair_membership, ContinuousRankerPairMembershipPolicy
         ):
@@ -671,8 +666,6 @@ class BreakoutQualityExperimentProfile:
             ]
         if self.pair_membership is not None:
             payload["pair_membership"] = self.pair_membership.as_dict()
-        if self.ndcg_gain is not None:
-            payload["ndcg_gain"] = self.ndcg_gain.as_dict()
         return payload
 
 
@@ -829,20 +822,6 @@ _EXPERIMENT_PROFILES = {
     DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PAIRWISE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PAIRWISE_PROFILE,
         fit_contract_version=2,
-        optimizer_name="adam",
-        training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
-        training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
-        continuous_target_id="daily_terminal_mae_gated_t40_v1",
-        loss_name="pairwise_logistic",
-        epoch_selection_metric="mean_daily_spearman",
-        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
-        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture="inception_time_v1",
-    ),
-    DAILY_UNIVERSAL_T40_VALUE_AWARE_NDCG_PROFILE: BreakoutQualityExperimentProfile(
-        name=DAILY_UNIVERSAL_T40_VALUE_AWARE_NDCG_PROFILE,
-        pair_membership=ContinuousRankerPairMembershipPolicy("fixed_high_len_breakout_union"),
-        ndcg_gain=ContinuousRankerNDCGGainPolicy("raw_r_plus_one"),
         optimizer_name="adam",
         training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
@@ -1148,10 +1127,6 @@ class ContinuousRankerResearchSpec:
         return get_breakout_quality_experiment_profile(self.profile_name).pair_membership
 
     @property
-    def ndcg_gain(self) -> ContinuousRankerNDCGGainPolicy | None:
-        return get_breakout_quality_experiment_profile(self.profile_name).ndcg_gain
-
-    @property
     def display_name(self) -> str:
         """Human description, independent of the immutable registered identity.
 
@@ -1190,8 +1165,6 @@ class ContinuousRankerResearchSpec:
             payload["safety_supervision_source"] = self.safety_supervision_source
         if self.pair_membership is not None:
             payload["pair_membership"] = self.pair_membership.as_dict()
-        if self.ndcg_gain is not None:
-            payload["ndcg_gain"] = self.ndcg_gain.as_dict()
         return payload
 
 
@@ -1424,29 +1397,6 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
             "changes to nonnegative full-path MAE-gated signed day-40 return. "
             "MAE>=1R gives -1R; neither MAE nor future R40 enter model features/inference. "
             "No OOS-fitted thresholds and no Trading promotion."
-        ),
-        metric_scope="all_stock_days_terminal_mae_gated_t40",
-        score_semantic_id="daily_terminal_mae_gated_t40_rank",
-        pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
-        selection_pit_authorized=True,
-        current_time_validation_authorized=True,
-    ),
-    DAILY_UNIVERSAL_T40_VALUE_AWARE_NDCG_PROFILE: ContinuousRankerResearchSpec(
-        profile_name=DAILY_UNIVERSAL_T40_VALUE_AWARE_NDCG_PROFILE,
-        model_research_id="MR-0018",
-        experiment_name="MR-0018 Breakout T40 Value-Aware Delta-NDCG",
-        phase="0018",
-        trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
-        target_description="same-date rank of the unchanged canonical T40 target",
-        objective_description=(
-            "Matched historical MR-0017 complete training contract; the only treatment "
-            "replaces daily percentile loss gains with 1+canonical raw T40 in R. "
-            "Full legal daily list, same-gain IDCG, canonical score-rank discounts, "
-            "fixed-high_len breakout-to-breakout pair mask and normalized logistic "
-            "reduction remain. Phase-legal labels only; no extra weighting or clipping. "
-            "Daily Spearman, percentile metric tie-break, early-stop/refit, T40 target "
-            "and score consumption stay unchanged. Independent FIT from the same seed; "
-            "no warm start, historical-model retraining or automatic promotion."
         ),
         metric_scope="all_stock_days_terminal_mae_gated_t40",
         score_semantic_id="daily_terminal_mae_gated_t40_rank",

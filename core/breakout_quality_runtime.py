@@ -1038,31 +1038,6 @@ class PayoffCategoricalTrainingPolicy(ContinuousRankerTrainingPolicy):
 
 
 @dataclass(frozen=True)
-class ContinuousRankerNDCGGainPolicy:
-    """Loss-only gains; target percentiles and selection metrics stay separate."""
-
-    construction: str
-
-    def __post_init__(self) -> None:
-        if self.construction != "raw_r_plus_one":
-            raise ValueError(f"unsupported NDCG gain construction: {self.construction!r}")
-
-    def as_dict(self) -> dict[str, Any]:
-        return {
-            "construction": self.construction,
-            "formula": "1+phase_legal_raw_target_r",
-            "source": "phase_scoped_mature_raw_target_only",
-            "required_raw_lower_bound_r": -1,
-            "role": "loss_gain_only_not_regression_metric_or_score",
-            "idcg": "same_gains_over_full_legal_daily_list",
-            "rank_positions": "canonical_stable_predicted_score_order",
-            "transform": "none_no_clipping_rescaling_or_fitted_statistics",
-            "arithmetic": "float64_gain_geometry_float32_canonical_discounts",
-            "zero_idcg": "zero_supervision_no_optimizer_update",
-        }
-
-
-@dataclass(frozen=True)
 class ContinuousRankerPairMembershipPolicy:
     """Supervision-only endpoint membership, independent of list geometry."""
 
@@ -1102,7 +1077,6 @@ class ContinuousRankerObjectivePolicy:
     secondary_pair_scope_threshold: float | None = None
     safety_supervision_source: str = CONTINUOUS_RANKER_SAFETY_SUPERVISION_ADVERSE_TO_PEAK
     pair_membership: ContinuousRankerPairMembershipPolicy | None = None
-    ndcg_gain: ContinuousRankerNDCGGainPolicy | None = None
 
     @property
     def true_hs_from_supervised_safety(self) -> bool:
@@ -1119,12 +1093,6 @@ class ContinuousRankerObjectivePolicy:
         if self.pairwise_reduction is not None and self.pairwise_reduction not in SUPPORTED_CONTINUOUS_RANKER_PAIRWISE_REDUCTIONS:
             raise ValueError(f"不支援的continuous-ranker pairwise reduction: {self.pairwise_reduction!r}")
         get_continuous_ranker_pair_weight_policy(self.pair_weight_policy)
-        if self.ndcg_gain is not None:
-            if not isinstance(self.ndcg_gain, ContinuousRankerNDCGGainPolicy):
-                raise ValueError("NDCG gains require their canonical policy")
-            if (self.pairwise_reduction != CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG
-                    or self.pair_target_schema != CONTINUOUS_RANKER_PAIR_TARGET_SCHEMA_SCALAR):
-                raise ValueError("independent NDCG gains require scalar full-list Delta-NDCG")
         if self.pair_target_schema not in {
             CONTINUOUS_RANKER_PAIR_TARGET_SCHEMA_SCALAR,
             CONTINUOUS_RANKER_PAIR_TARGET_SCHEMA_PARETO_COMPONENTS,
@@ -1347,8 +1315,6 @@ class ContinuousRankerExecutionRecipe:
         }
         if self.objective_policy.pair_membership is not None:
             payload["pair_membership"] = self.objective_policy.pair_membership.as_dict()
-        if self.objective_policy.ndcg_gain is not None:
-            payload["ndcg_gain"] = self.objective_policy.ndcg_gain.as_dict()
         return payload
 
 @lru_cache(maxsize=1)
@@ -2126,7 +2092,6 @@ def _resolve_continuous_ranker_objective_policy(spec: Any) -> ContinuousRankerOb
         secondary_pair_scope_threshold=secondary_pair_scope_threshold,
         safety_supervision_source=safety_supervision_source,
         pair_membership=getattr(spec, "pair_membership", None),
-        ndcg_gain=getattr(spec, "ndcg_gain", None),
     )
 
 
@@ -2147,10 +2112,6 @@ def build_continuous_ranker_execution_recipe(
     target_policy = _resolve_continuous_ranker_target_policy(profile)
     training_policy = get_continuous_ranker_training_policy(profile.training_objective)
     objective_policy = _resolve_continuous_ranker_objective_policy(spec)
-    if getattr(spec, "ndcg_gain", None) is not None:
-        if (objective_policy.ndcg_gain is None
-                or training_policy.loss_handler != CONTINUOUS_RANKER_LOSS_HANDLER_SINGLE_PAIRWISE):
-            raise ValueError("independent NDCG gains require scalar pairwise training")
     if getattr(spec, "pair_membership", None) is not None:
         if (objective_policy.pair_membership is None
                 or training_policy.loss_handler != CONTINUOUS_RANKER_LOSS_HANDLER_SINGLE_PAIRWISE
@@ -2321,7 +2282,6 @@ __all__ = (
     "SCORE_OUTPUT_POLICY_SAFETY_RAW_MFE_JOINT_MIN",
     "ContinuousRankerObjectivePolicy",
     "ContinuousRankerPairMembershipPolicy",
-    "ContinuousRankerNDCGGainPolicy",
     "ContinuousRankerDependencySpec",
     "BreakoutQualityOutputSchema",
     "BREAKOUT_QUALITY_OUTPUT_SCHEMA",

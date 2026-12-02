@@ -87,6 +87,18 @@ T40／R40／MAE 公式與 -1R 天然下界須先由 canonical owner 推導，再
 
 目前狀態=`SEED42_ROLLING_COMPLETE / MODEL_QUALITY_GATE_PASS / EXACT_ROMD_DECREASE / BREAKOUT_TOP10_DECREASE / NO_ADVANCEMENT / FOUR_SEED_NOT_RUN / RESULT_AVAILABLE_PENDING_REVIEW / NO_TRADING`。未執行四 Seed、額外參數／門檻／其他模型研究、Oracle 市場重算或 Trading promotion；未測不作四 Seed FAIL／0 of 4。Training Model 保持 MR-0005，後續由原聊天分析及使用者決策。完整實測、逐年、實際 loss 集中度及合法歷史配對證據：`outputs/audit/breakout_quality/one_time/t40_value_aware_20261202/scientific_acceptance_and_results.json`，SHA256=`aecb24ce25b3708878b0ab44fefff42cd304d024dfe0d239f62af4691b8ba438`。Experiment Log 同日條目持有研究結果與限制。
 
+### 2026-12-02 C220／C221 退役與 Breakout-Local 最小唯讀決策 Audit（使用者明確授權）
+
+使用者授權退役 **MR-0018／C220／C221**：現行 profile／spec、`CONT0018_ROLL` source、兩 arms、七條 contrasts、Summary bindings，以及無其他使用者的 raw-T40 gain policy／builder／loss channel 與專屬測試均實際移除。通用 fixed-high_len Breakout pair membership／mask／PIT／零監督能力與 invariant tests 保留；不保留退休 profile 或相容 stub。MR-0018 原六折 FIT v1、630,589 PIT scores、Replay v1、原始正負結果、evidence 與永久 ID 保留，不重訓、不物理清理、不回收。原結果仍為 Gate PASS 但 Exact RoMD／Breakout Top-10 未改善；最新 eligibility=`RETIRED / NO_ADVANCEMENT / FOUR_SEED_NOT_RUN / HISTORICAL_ID_RESERVED / NO_TRADING`。MR-0017／C218／C219 維持退役，僅消費其凍結歷史工件，沒有常駐跨退役 contrast。Training Model 維持 MR-0005（canonical MR-13CJ FIT v2）；C181／C217、其他模型／策略及其工件身分不變。
+
+本輪先執行無編號的一次性 **Breakout-Local Delta-NDCG 決策 Audit**，沒有開發 local loss、分配新 MR／策略、建立新 FIT／Replay 或重算市場 Oracle。待決策問題為 MR-0017 的排序改善是否只在不具選擇競爭的日期／候選，以及全市場 geometry 是否能解釋真正 P16 前端劣化。事前 plan、來源與完整結果：`outputs/audit/breakout_quality/one_time/breakout_local_decision_20261202/scientific_decision_and_results.json`，SHA256=`b7230504bac482da8ca84533bb5ea56df10f6a35609df0e0fea9c42433ce603e`。
+
+共同合法 PIT keys=630,589；成熟 Global／B_t=608,204／17,346 列。非空成熟 B_t 的 >10／≤10 日為 603／573，可識別 rho／Pair 分母為 599／502 日、185,300／7,721 pairs；27 個成熟 Global 日期沒有成熟 B_t，不併入非空分層。競爭日 MR-0005→MR-0017 Daily rho=`0.200858→0.261396`、equal-date Pair=`58.657949%→61.401193%`，改善不是只落在無競爭日。正式 Breakout 每日 Top-10 raw T40／lift 仍由 `−0.012907／+0.014051` 降為 `−0.026553／+0.000406`。P16 各自凍結路徑的同候選觀測中，MR-0017 在實際有空位競爭日的 rho 與 Top-10 raw T40／lift 均改善；Exact 兩歷史路徑共同候選／共同競爭日中，rho=`0.222607→0.257861`，Top-10 lift=`0.068372→0.105294`。這是相同候選上的描述，不宣稱兩路徑持倉／現金前置狀態相同，也不作執行反事實。
+
+固定 K=1／10 的同分數、同全市場 percentile gains、同 B_t pairs 唯讀 geometry 探針：MR-0017 在 599 個可識別 >10 日，local 令 top1-incident normalized share=`32.551450%→39.988045%`、top10-incident=`91.680727%→94.402566%`；但 top10-versus-rest boundary share=`61.035441%→60.798930%`，未一致增加選擇邊界權重。P16 成熟候選日約 88–90% 為延續候選，B_t 只涵蓋約 12–14%，不能將 B_t local 排名直接當成整份 P16 候選排名。探針不是實際 FIT／batch／gradient 歸因。
+
+**決策=`INCONCLUSIVE / NO_NEW_FIT / FOUR_SEED_NOT_RUN / NO_TRADING`。** 主要 GO 前提（改善主要不在真實競爭）未成立；幾何部分支持前端局部化，但實際 P16 high-end 沒有同樣一致劣化，無法明確建立允許 mixed-evidence GO 例外所需的關聯，因此不援引該例外、不盲目訓練。這不是 local geometry 已被證偽，也不是新模型／四 Seed FAIL；新模型 Gate、六折與策略測試均未執行。2021 起為迭代研究 OOS，只形成假說，不回饋 fitting／selection／threshold／weights。完整正負結果及實際交易可評分／成熟標籤／共同候選分母由 Experiment Log 與上述一次性 evidence 持有；下一步由原聊天與使用者判斷，不自行開其他研究。
+
 ### 2026-11-29 現行 FIT／Replay 實作契約修復
 
 本項依 PROJECT_SETTINGS C23 恢復既有 PIT supervision 與交易生命週期契約，不建立新的 MR、Target、Compare arm 或 Report identity。原始研究數值、退役決策及既有工件保留；以下版本之前、實際受缺陷影響的結果不具現行有效證據資格，須由原工作入口依完整依賴重建／重驗。修復交付時尚未取得完整市場結果；其後依使用者授權，在原 `research_v1` frozen 期間完成共用 Dataset、15 個現行模型的 Seed42 Rolling 與 33 個現行策略比較。**本次取得範圍為 Seed42／2021-01-01～2026-03-02，研究結果仍待判讀；數值與有效性更正見 Experiment Log 同日補記。** 四 Seed、Oracle 市場驗證、歷史參考模型與 Trading promotion 未執行，不將此完成範圍擴張為全部失效工件已重建。

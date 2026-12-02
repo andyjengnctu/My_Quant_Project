@@ -109,7 +109,7 @@ STRATEGY_COMPARE_SUITES = {
         # A compact connected contrast graph supports each selected model
         # versus C96 plus the matched CK/CJ label contrast. Historical AO/CH
         # contrasts remain registered and filter out with their inactive arms.
-        "contrast_ids": ('C189-C96', 'C190-C96', 'C189-C190', 'C189-C106', 'C190-C118', 'C186-C183', 'C97-C96', 'C98-C97', 'C98-C96', 'C103-C96', 'C106-C96', 'C107-C96', 'C109-C96', 'C111-C96', 'C112-C96', 'C118-C96', 'C123-C96', 'C124-C96', 'C125-C96', 'C126-C96', 'C109-C107', 'C111-C112', 'C106-C118', 'C123-C124', 'C125-C126', 'C123-C125', 'C124-C126', 'C147-C107', 'C148-C109', 'C147-C148', 'C153-C97', 'C154-C97', 'C153-C107', 'C154-C109', 'C154-C153', 'C155-C97', 'C156-C97', 'C155-C156', 'C155-C153', 'C156-C154', 'C157-C97', 'C158-C97', 'C157-C158', 'C157-C153', 'C158-C154', 'C181-C217', 'C179-C217', 'C107-C220', 'C109-C221', 'C96-C220', 'C96-C221', 'C125-C220', 'C126-C221', 'C220-C221'),
+        "contrast_ids": ('C189-C96', 'C190-C96', 'C189-C190', 'C189-C106', 'C190-C118', 'C186-C183', 'C97-C96', 'C98-C97', 'C98-C96', 'C103-C96', 'C106-C96', 'C107-C96', 'C109-C96', 'C111-C96', 'C112-C96', 'C118-C96', 'C123-C96', 'C124-C96', 'C125-C96', 'C126-C96', 'C109-C107', 'C111-C112', 'C106-C118', 'C123-C124', 'C125-C126', 'C123-C125', 'C124-C126', 'C147-C107', 'C148-C109', 'C147-C148', 'C153-C97', 'C154-C97', 'C153-C107', 'C154-C109', 'C154-C153', 'C155-C97', 'C156-C97', 'C155-C156', 'C155-C153', 'C156-C154', 'C157-C97', 'C158-C97', 'C157-C158', 'C157-C153', 'C158-C154', 'C181-C217', 'C179-C217'),
         "display_name_bases": {'C96': 'Min Base-Finalist-Best / Broker-Cash', 'C97': 'Full Base-Finalist-Best / Broker-Cash', 'C98': 'Full Corrected Same-Signal Agree 4x300 / Broker-Cash', 'C103': 'Min MR-13CG Exact K/R0 / Broker-Cash', 'C106': 'Min MR-13CI Exact K/R0 / Broker-Cash', 'C189': 'Min MR-13CI Rank + MR-13DL R40 Positive Exact K/R0 / Broker-Cash', 'C190': 'Min MR-13CI Rank + MR-13DL R40 Positive Direct No-K No-R0 / Broker-Cash', 'C107': 'Min MR-13CJ Exact K/R0 / Broker-Cash', 'C109': 'Min MR-13CJ T40 Direct No-K No-R0 / Broker-Cash', 'C111': 'Min MR-13K Pure-MFE Control Exact K/R0 / Broker-Cash', 'C112': 'Min MR-13K Pure-MFE Direct No-K No-R0 / Broker-Cash', 'C118': 'Min MR-13CI R40 Direct No-K No-R0 / Broker-Cash', 'C123': 'Min MR-13CO Formal MinTrade Full-cycle NetPnL Exact K/R0 / Broker-Cash', 'C124': 'Min MR-13CO Formal MinTrade Full-cycle NetPnL Direct No-K No-R0 / Broker-Cash', 'C125': 'Min MR-13CO Rank + MR-13CP Positive Exact K/R0 / Broker-Cash', 'C126': 'Min MR-13CO Rank + MR-13CP Positive Direct No-K No-R0 / Broker-Cash', 'C147': 'Min MR-13CX T40 Pairwise-Confidence Exact K/R0 / Broker-Cash', 'C148': 'Min MR-13CX T40 Pairwise-Confidence Direct No-K No-R0 / Broker-Cash', 'C153': 'Full MR-13CJ T40 Exact K/R0 / Broker-Cash', 'C154': 'Full MR-13CJ T40 Direct No-K No-R0 / Broker-Cash', 'C155': 'Full MR-13CZ Rank + MR-13DA Positive Exact K/R0 / Broker-Cash', 'C156': 'Full MR-13CZ Rank + MR-13DA Positive Direct No-K No-R0 / Broker-Cash', 'C157': 'Full MR-13CZ NetPnL Rank Exact K/R0 / Broker-Cash', 'C158': 'Full MR-13CZ NetPnL Rank Direct No-K No-R0 / Broker-Cash', 'C179': 'Daily (Min/P21) No DL / Default Selector / Broker-Cash'},
     },
     # Historical Round-10 suite retained unchanged for artifact interpretation/replay.
@@ -535,17 +535,6 @@ STRATEGY_DL_SOURCES = {
         "forward_scores_builder": {"enabled": True, "builder_type": "selection_pit_from_existing_folds",
                                    "options": {"resume": True, "allow_stale_source": False}},
     },
-    "CONT0018_ROLL": {
-        "filter_id": "breakout_quality_v1",
-        "model_architecture": "inception_time_v1",
-        "experiment_profile": "daily_universal_t40_breakout_value_aware_ndcg_v1",
-        "threshold": None,
-        "score_source": "selection_point_in_time",
-        "single_seed_strategy_conversion_authorized": True,
-        "description": "MR-0018 independent T40 value-aware Delta-NDCG FIT/PIT source; controlled P16 Exact/Direct Seed42 research only.",
-        "forward_scores_builder": {"enabled": True, "builder_type": "selection_pit_from_existing_folds",
-                                   "options": {"resume": True, "allow_stale_source": False}},
-    },
     "CONT13CX_ROLL": {
         "filter_id": "breakout_quality_v1",
         "model_architecture": "inception_time_v1",
@@ -798,31 +787,6 @@ STRATEGY_COMPARE_ARMS = {
             "preserve_k": False, "preserve_r0": False,
             "selection_order": "model_score_desc_then_canonical_tie_v1",
             "selection_only": True,
-        },
-        "robustness_role": "off",
-    },
-    "C220": {
-        "replay_contract_version": 1,
-        "name": "Min MR-0018 Breakout T40 Value-Aware Delta-NDCG Exact K/R0 / Broker-Cash",
-        "description": "Same C107 P16/Exact execution; only rank source changes to independent value-aware T40 scores.",
-        "param_source": "min_best_broker_cash_rolling_experiment",
-        "param_policy": "base-finalist-best", "rule_policy": "all_off",
-        "dl_enabled": True, "dl_id": "CONT0018_ROLL",
-        "dl_runtime_mode": "resource-aware-continuous-score-constrained-optimal",
-        "dl_runtime_options": {"preserve_k_r0": True, "constrained_solver": "exact_branch_and_bound_v1", "selection_only": True},
-        "robustness_role": "off",
-    },
-    "C221": {
-        "replay_contract_version": 1,
-        "name": "Min MR-0018 Breakout T40 Value-Aware Delta-NDCG Direct No-K No-R0 / Broker-Cash",
-        "description": "Same C109 P16/Direct execution; shares C220 independent FIT/PIT source.",
-        "param_source": "min_best_broker_cash_rolling_experiment",
-        "param_policy": "base-finalist-best", "rule_policy": "all_off",
-        "dl_enabled": True, "dl_id": "CONT0018_ROLL",
-        "dl_runtime_mode": "resource-aware-continuous-score-no-k-no-r0",
-        "dl_runtime_options": {
-            "preserve_k": False, "preserve_r0": False,
-            "selection_order": "model_score_desc_then_canonical_tie_v1", "selection_only": True,
         },
         "robustness_role": "off",
     },
@@ -1252,13 +1216,6 @@ for _mode in ("oos", "rolling"):
 # Contrast 是否啟用只由 STRATEGY_COMPARE_PROFILES[*]["contrast_ids"] 決定。
 
 STRATEGY_COMPARE_CONTRASTS = {
-    "C107-C220": {"left": "C107", "right": "C220", "description": "Same P16 Exact: value-aware T40 supervision versus corrected full-universe T40 (right minus left)"},
-    "C109-C221": {"left": "C109", "right": "C221", "description": "Same P16 Direct: value-aware T40 supervision versus corrected full-universe T40 (right minus left)"},
-    "C96-C220": {"left": "C96", "right": "C220", "description": "P16 value-aware T40 Exact versus matched no-DL reference (right minus left)"},
-    "C96-C221": {"left": "C96", "right": "C221", "description": "P16 value-aware T40 Direct versus matched no-DL reference (right minus left)"},
-    "C125-C220": {"left": "C125", "right": "C220", "description": "P16 value-aware T40 Exact versus NetPnL plus Positive Exact reference (right minus left)"},
-    "C126-C221": {"left": "C126", "right": "C221", "description": "P16 value-aware T40 Direct versus NetPnL plus Positive Direct reference (right minus left)"},
-    "C220-C221": {"left": "C220", "right": "C221", "description": "Same value-aware T40 FIT/P16: Direct versus Exact (right minus left)"},
     "C181-C217": {"left": "C181", "right": "C217", "description": "Same Daily P21 Direct: MR-0008 versus MR-0005 rank source (right minus left)"},
     "C179-C217": {"left": "C179", "right": "C217", "description": "Daily P21 MR-0008 Direct versus matched no-DL control (right minus left)"},
     "C189-C96": {"left": "C189", "right": "C96", "description": "CI R40 rank plus DL Positive Exact versus same-P16 no-DL control"},

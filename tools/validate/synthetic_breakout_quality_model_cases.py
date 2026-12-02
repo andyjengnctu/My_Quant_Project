@@ -1705,9 +1705,7 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
     # No experiment identity, architecture list, or fixed config value is pinned.
     _previous_epoch_impl = ranker_stage_owner._train_epoch
     _previous_membership_impl = ranker_stage_owner.build_pair_membership
-    _previous_gain_impl = ranker_stage_owner.build_ndcg_gains
     _membership_sentinel = np.asarray([True, False], dtype=bool)
-    _gain_sentinel = np.asarray([0., 6.], dtype=np.float64)
     _epoch_calls = []
     _epoch_provider = object()
     def _capture_ranker_epoch(*_args, **_kwargs):
@@ -1717,9 +1715,6 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
         ranker_stage_owner._train_epoch = _capture_ranker_epoch
         ranker_stage_owner.build_pair_membership = (
             lambda policy, bank: None if policy is None else _membership_sentinel
-        )
-        ranker_stage_owner.build_ndcg_gains = (
-            lambda policy, raw, ids: None if policy is None else _gain_sentinel
         )
         _stage_args = SimpleNamespace(
             seed=91, batch_size=13, gradient_clip_norm=1.5,
@@ -1756,9 +1751,6 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
                     or continuous_ranker_runtime.CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR
                 ),
                 "pair_weight_policy": _candidate_recipe.objective_policy.pair_weight_policy,
-                "ndcg_gains": (
-                    _gain_sentinel if _candidate_recipe.objective_policy.ndcg_gain is not None else None
-                ),
                 "pair_partition_membership": (
                     _membership_sentinel
                     if _candidate_recipe.objective_policy.pair_membership is not None else None
@@ -1792,7 +1784,6 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
     finally:
         ranker_stage_owner._train_epoch = _previous_epoch_impl
         ranker_stage_owner.build_pair_membership = _previous_membership_impl
-        ranker_stage_owner.build_ndcg_gains = _previous_gain_impl
 
     # Both fitting stages retain the shared model/optimizer/scaler return contract.
     _stage_init_errors = []
