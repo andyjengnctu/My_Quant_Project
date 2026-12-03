@@ -102,6 +102,13 @@ def build_inception_time(nn, torch, *, feature_count: int, context_count: int, s
             self.classifier = nn.Linear(module_output_channels, self.default_output_width)
             self.raw_safety_classifier = nn.Linear(module_output_channels, 2) if use_shared_safety_mfe else None
             self.raw_mfe_classifier = nn.Linear(module_output_channels, 2) if use_shared_safety_mfe else None
+            # Declared extra heads are created after legacy tensors, preserving their seeds.
+            if spec.output_heads:
+                self.declared_output_head_widths = dict(spec.output_heads)
+                self.output_heads = nn.ModuleDict({
+                    name: nn.Linear(module_output_channels, int(width))
+                    for name, width in spec.output_heads
+                })
 
         def _run_residual_stack(self, z, modules, projections):
             residual = z
@@ -140,6 +147,9 @@ def build_inception_time(nn, torch, *, feature_count: int, context_count: int, s
 
         def forward_output_head(self, x, context, output_head: str, *, relation_history_x=None):
             head = str(output_head).strip().lower()
+            if hasattr(self, "output_heads") and head in self.output_heads:
+                encoded, _ = self._encoded_for_heads(x, context)
+                return self.output_heads[head](encoded)
             if head in {"primary", "mfe", "primary_mfe"}:
                 return self.forward(x, context)
             if head in {"conditional_both", "both"}:

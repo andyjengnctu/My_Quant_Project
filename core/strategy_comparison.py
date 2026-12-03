@@ -1178,7 +1178,10 @@ def _validate_strategy_comparison_arm_runtime(settings: StrategyComparisonSettin
             if (primary.score_source != "selection_point_in_time"
                     or classifier.score_source != primary.score_source
                     or primary.filter_id != classifier.filter_id
-                    or primary.model_architecture != classifier.model_architecture
+                    # Independent sources may have different head topology. Their
+                    # declared sample scope must agree; each PIT source validates
+                    # its own architecture, cutoff and missing-score mask.
+                    or rank_profile.training_sample_scope != positive_profile.training_sample_scope
                     or ranking.target_builder != "scalar_pairwise"
                     or not ranking.uses_pairwise_loss
                     or classification.target_builder != "netpnl_positive_binary"

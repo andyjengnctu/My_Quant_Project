@@ -539,7 +539,7 @@ _PAIRWISE_SPECIALIZED_CONTRACTS = {
 }
 
 
-def training_semantics(profile) -> dict[str, Any]:
+def _base_training_semantics(profile) -> dict[str, Any]:
     """Return canonical artifact semantics for one continuous-ranker profile."""
 
     recipe = get_continuous_ranker_execution_recipe(profile.name)
@@ -713,6 +713,14 @@ def training_semantics(profile) -> dict[str, Any]:
         "dual_component_r_regression_contract": None,
         "conditional_mfe_safety_contract": None,
     }
+
+
+def training_semantics(profile) -> dict[str, Any]:
+    payload = _base_training_semantics(profile)
+    recipe = get_continuous_ranker_execution_recipe(profile.name)
+    if recipe.joint_training is not None:
+        payload["joint_training_contract"] = recipe.joint_training.as_dict()
+    return payload
 
 
 def training_semantics_mismatches(profile, payload) -> list[str]:

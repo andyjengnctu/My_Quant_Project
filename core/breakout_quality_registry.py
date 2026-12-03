@@ -6,6 +6,8 @@ on user-selected current settings from ``config.breakout_quality``.
 """
 
 from __future__ import annotations
+from core.alternating_task_contract import AlternatingTaskComposition
+from core.breakout_quality_runtime import DAILY_TERMINAL_MAE_GATED_T40_TARGET_ID
 
 import math
 from dataclasses import dataclass
@@ -461,8 +463,14 @@ class BreakoutQualityExperimentProfile:
     numerical_execution_policy: str = NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT
     bf16_backward_retry_scales: tuple[float, ...] = ()
     pair_membership: ContinuousRankerPairMembershipPolicy | None = None
+    joint_training: AlternatingTaskComposition | None = None
 
     def __post_init__(self) -> None:
+        if self.joint_training is not None:
+            if not isinstance(self.joint_training, AlternatingTaskComposition):
+                raise ValueError("joint training requires its canonical composition")
+            if self.training_objective != TRAINING_OBJECTIVE_DAILY_NETPNL_POSITIVE_BINARY:
+                raise ValueError("paired auxiliary composition requires categorical Positive primary")
         if self.pair_membership is not None and not isinstance(
             self.pair_membership, ContinuousRankerPairMembershipPolicy
         ):
@@ -667,6 +675,8 @@ class BreakoutQualityExperimentProfile:
             ]
         if self.pair_membership is not None:
             payload["pair_membership"] = self.pair_membership.as_dict()
+        if self.joint_training is not None:
+            payload["joint_training"] = self.joint_training.as_dict()
         return payload
 
 
@@ -909,6 +919,20 @@ _EXPERIMENT_PROFILES = {
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
         fit_contract_version=4,
+    ),
+    "daily_universal_netpnl_positive_joint_t40_v1": BreakoutQualityExperimentProfile(
+        name="daily_universal_netpnl_positive_joint_t40_v1",
+        optimizer_name="adam", training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
+        training_objective=TRAINING_OBJECTIVE_DAILY_NETPNL_POSITIVE_BINARY,
+        continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
+        loss_name="netpnl_positive_cross_entropy",
+        epoch_selection_metric="positive_validation_cross_entropy",
+        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
+        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
+        model_architecture="inception_time_multi_task_v1",
+        joint_training=AlternatingTaskComposition(
+            auxiliary_target_id=DAILY_TERMINAL_MAE_GATED_T40_TARGET_ID,
+        ),
     ),
     DAILY_MIN_P21_NETPNL_RANK_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_MIN_P21_NETPNL_RANK_PROFILE,
@@ -1551,6 +1575,16 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
         score_semantic_id="daily_formal_mintrade_fullcycle_netpnl_positive_probability",
         selection_pit_authorized=True,
         current_time_validation_authorized=True,
+    ),
+    "daily_universal_netpnl_positive_joint_t40_v1": ContinuousRankerResearchSpec(
+        profile_name="daily_universal_netpnl_positive_joint_t40_v1",
+        model_research_id="MR-0020", experiment_name="MR-0020 Positive with concurrent Daily T40 auxiliary",
+        phase="0020", trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
+        target_description="Original same-seed mature P16 full-cycle NetPnL>0 primary; independent mature Daily T40 auxiliary.",
+        objective_description="Shared canonical InceptionTime trunk, primary 2-class CE then equal-size auxiliary raw-T40 SmoothL1 update per original CP batch; fixed 1:1 schedule, no lambda or OOS selection.",
+        metric_scope="all_stock_days_formal_mintrade_fullcycle_netpnl_positive_binary",
+        score_semantic_id="daily_formal_mintrade_fullcycle_netpnl_positive_probability",
+        selection_pit_authorized=True, current_time_validation_authorized=True,
     ),
     DAILY_MIN_P21_NETPNL_RANK_PROFILE: ContinuousRankerResearchSpec(
         profile_name=DAILY_MIN_P21_NETPNL_RANK_PROFILE,

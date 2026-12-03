@@ -1288,6 +1288,7 @@ class ContinuousRankerExecutionRecipe:
     output_schema: BreakoutQualityOutputSchema
     historical_pit_authorized: bool
     current_time_validation_authorized: bool
+    joint_training: Any = None
 
     @property
     def pairwise_reduction(self) -> str | None:
@@ -1315,6 +1316,8 @@ class ContinuousRankerExecutionRecipe:
         }
         if self.objective_policy.pair_membership is not None:
             payload["pair_membership"] = self.objective_policy.pair_membership.as_dict()
+        if self.joint_training is not None:
+            payload["joint_training"] = self.joint_training.as_dict()
         return payload
 
 @lru_cache(maxsize=1)
@@ -2010,7 +2013,11 @@ def trade_path_fit_capability(contract):
 
 
 def _resolve_continuous_ranker_target_policy(profile: Any) -> ContinuousRankerTargetPolicy:
-    target_id = str(profile.continuous_target_id or "")
+    return get_continuous_ranker_target_policy(str(profile.continuous_target_id or ""))
+
+
+def get_continuous_ranker_target_policy(target_id: str) -> ContinuousRankerTargetPolicy:
+    """Resolve target semantics for a declared component, without a model identity."""
     try:
         return _continuous_ranker_target_policies()[target_id]
     except KeyError as exc:
@@ -2147,6 +2154,7 @@ def build_continuous_ranker_execution_recipe(
         current_time_validation_authorized=bool(
             spec.current_time_validation_authorized
         ),
+        joint_training=getattr(profile, "joint_training", None),
     )
 
 

@@ -95,6 +95,8 @@ def build_inception_variant_spec(architecture: str) -> BreakoutQualityModelSpec:
         head_width=options.get("head_width"),
     )
     output_classes = options.get("classifier_output_classes")
+    if options.get("output_heads"):
+        spec = replace(spec, output_heads=tuple(options["output_heads"]))
     if output_classes is not None:
         if int(output_classes) < 2:
             raise ValueError("categorical classifier width must be at least 2")

@@ -15,7 +15,10 @@ from filters.breakout_quality.torch_runtime import TorchExecutionPlan, autocast_
 from filters.breakout_quality.same_date_relations import normalize_relation_date_key
 
 
-def _resolve_output_width(output_head: str | None) -> int:
+def _resolve_output_width(output_head: str | None, model=None) -> int:
+    declared = getattr(model, "declared_output_head_widths", {})
+    if output_head in declared:
+        return int(declared[output_head])
     return BREAKOUT_QUALITY_OUTPUT_SCHEMA.width_for(output_head)
 
 
@@ -154,9 +157,9 @@ def strict_parallel_batched_logits(
     output_width = (
         int(getattr(model, "default_output_width", _resolve_output_width(None)))
         if output_head is None
-        else _resolve_output_width(output_head)
+        else _resolve_output_width(output_head, model)
     )
-    if output_width < 2:
+    if output_width < 1 or (output_head is None and output_width < 2):
         raise ValueError("invalid declared model inference output width")
     if row_count == 0:
         return np.empty((0, output_width), dtype=np.float32)

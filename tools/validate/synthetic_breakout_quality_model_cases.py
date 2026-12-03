@@ -3268,7 +3268,7 @@ def validate_breakout_quality_reusable_model_component_contract_case(_base_param
         probe_features = np.random.default_rng(42).normal(size=(5, sequence_length, feature_count)).astype(np.float32)
         model = build_active_model(feature_count, 0, architecture=architecture).eval()
         shared_heads = get_architecture_descriptor(architecture).has_capability("shared_safety_mfe")
-        heads = (None, "raw_safety", "conditional_mfe", "both") if shared_heads else (None, "primary")
+        heads = ((None, "raw_safety", "conditional_mfe", "both") if shared_heads else (None, "primary")) + tuple(name for name, _width in spec.output_heads)
         with torch.no_grad():
             x = torch.from_numpy(probe_features[order])
             context = torch.from_numpy(probe_context[order])
@@ -3289,6 +3289,8 @@ def validate_breakout_quality_reusable_model_component_contract_case(_base_param
                     "current_shared_head_output_order_is_safety_then_mfe",
                     torch.equal(model.forward_output_head(x, context, "both"), torch.cat((safety, mfe), dim=1)),
                 )
+    from .synthetic_alternating_task_checks import append_alternating_task_checks
+    append_alternating_task_checks(check, check_true)
     return _finish_case(results, summary)
 
 

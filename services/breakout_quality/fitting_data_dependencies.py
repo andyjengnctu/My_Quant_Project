@@ -149,6 +149,7 @@ class FitDataDependencies:
         """Exact V1 Forward source schema; never introduce a second fitting identity."""
         summary, target = self.summary, self.target
         return {
+            **({"joint_supervision": summary["joint_supervision"]} if "joint_supervision" in summary else {}),
             "dataset": summary.get("dataset"),
             "dataset_policy": summary.get("policy"),
             "training_universe_start_date": summary.get("training_universe_start_date"),
@@ -175,6 +176,7 @@ class FitDataDependencies:
         """Exact V2 PIT Fold source schema; preserve historical FitKey bytes."""
         summary, target = self.summary, self.target
         result = {
+            **({"joint_supervision": summary["joint_supervision"]} if "joint_supervision" in summary else {}),
             "dataset_policy": summary.get("policy"),
             "dataset_storage_schema_version": summary.get("dataset_storage_schema_version"),
             "source_data_inventory": summary.get("source_data_inventory"),

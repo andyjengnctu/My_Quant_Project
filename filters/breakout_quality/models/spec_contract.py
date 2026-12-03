@@ -21,6 +21,7 @@ class BreakoutQualityModelSpec:
     normalization_groups: int | None = None
     head_width: int | None = None
     classifier_output_classes: int | None = None
+    output_heads: tuple[tuple[str, int], ...] = ()
     branch_downsample_factors: tuple[int, ...] = ()
     branch_kernel_sizes: tuple[tuple[int, ...], ...] = ()
     branch_summary_windows_bars: tuple[tuple[int, ...], ...] = ()
@@ -246,6 +247,11 @@ class BreakoutQualityModelSpec:
             "dropout": float(self.dropout),
             "receptive_field_bars": int(self.receptive_field_bars),
         }
+        if self.output_heads:
+            names = [name for name, _width in self.output_heads]
+            if len(set(names)) != len(names) or any(not name or "." in name or width < 1 for name, width in self.output_heads):
+                raise ValueError("model output head names/widths must be unique and valid")
+            payload["output_heads"] = [[name, int(width)] for name, width in self.output_heads]
         optional_scalars = {
             "input_window_bars": self.input_window_bars,
             "normalization": self.normalization,

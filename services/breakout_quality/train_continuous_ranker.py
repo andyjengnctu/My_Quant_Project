@@ -893,7 +893,12 @@ def _train_ranker_fitting_epoch(
     adapter only forwards execution settings; it never derives an objective,
     changes samples, or recomputes a fitting/artifact identity.
     """
-    return _train_epoch(
+    task_state = getattr(model, "_alternating_task_state", None)
+    if execution_recipe.joint_training is not None and task_state is None:
+        raise ValueError("joint fitting stage was not prepared")
+    if task_state is not None:
+        task_state.begin_epoch(epoch)
+    result = _train_epoch(
         torch,
         model,
         optimizer,
@@ -930,7 +935,11 @@ def _train_ranker_fitting_epoch(
         numerical_execution_policy=profile.numerical_execution_policy,
         bf16_backward_retry_scales=profile.bf16_backward_retry_scales,
         adaptive_horizon_target_provider=adaptive_horizon_target_provider,
+        **({"alternating_task_state": task_state} if task_state is not None else {}),
     )
+    if task_state is not None:
+        model._joint_last_epoch = task_state.finish_epoch()
+    return result
 
 
 def _date_coherent_batches(
@@ -2272,6 +2281,7 @@ def _train_epoch(
     numerical_execution_policy: str = NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT,
     bf16_backward_retry_scales: tuple[float, ...] = (),
     adaptive_horizon_target_provider=None,
+    alternating_task_state=None,
 ) -> float:
     model.train()
     training_policy = get_continuous_ranker_training_policy(training_objective)
@@ -2648,6 +2658,12 @@ def _train_epoch(
         losses.append(value)
         weighted_loss_sum += value * float(loss_weight)
         weighted_loss_count += int(loss_weight)
+        if alternating_task_state is not None:
+            alternating_task_state.after_primary(
+                torch, model, optimizer, feature_bank, group_context, ids, value,
+                plan=plan, grad_scaler=grad_scaler,
+                gradient_clip_norm=float(gradient_clip_norm),
+            )
     if not losses or weighted_loss_count < 1:
         raise ValueError("continuous ranker training沒有任何有效batch／ranking supervision")
     if training_policy.epoch_loss_aggregation == CONTINUOUS_RANKER_EPOCH_LOSS_AGGREGATION_MEAN_BATCH:
@@ -4374,6 +4390,11 @@ def select_epoch(
         plan=plan,
         stage="inner_train_epoch_selection",
     )
+    from services.breakout_quality.alternating_tasks import prepare_alternating_stage
+    prepare_alternating_stage(
+        model, group_table, train_ids, recipe=execution_recipe, cutoff=inner_cutoff,
+        seed=int(args.seed), stage="inner_train",
+    )
     best_epoch = 0
     best_daily_spearman = -math.inf
     best_primary_mfe_daily_spearman = -math.inf
@@ -4620,6 +4641,7 @@ def select_epoch(
         history.append({
             "epoch": int(epoch),
             "batch_loss": float(batch_loss),
+            **({"joint_training": model._joint_last_epoch} if hasattr(model, "_joint_last_epoch") else {}),
             "inner_train_metrics": train_metrics,
             "inner_validation_metrics": validation_metrics,
             "inner_validation_conditional_mfe_safety_metrics": validation_conditional_metrics,
@@ -4908,6 +4930,11 @@ def fit_final(
         plan=plan,
         stage="full_selection_final_refit",
     )
+    from services.breakout_quality.alternating_tasks import prepare_alternating_stage
+    prepare_alternating_stage(
+        model, group_table, final_ids, recipe=execution_recipe, cutoff=fit_cutoff,
+        seed=int(args.seed), stage="final_refit",
+    )
     history: list[dict[str, Any]] = []
     compact_console = compact_console_enabled()
     if not compact_console:
@@ -4937,7 +4964,8 @@ def fit_final(
             adaptive_horizon_target_provider=adaptive_horizon_target_provider,
         )
         elapsed = time.perf_counter() - started
-        history.append({"epoch": int(epoch), "batch_loss": float(loss), "elapsed_sec": round(float(elapsed), 3)})
+        history.append({"epoch": int(epoch), "batch_loss": float(loss), "elapsed_sec": round(float(elapsed), 3),
+                        **({"joint_training": model._joint_last_epoch} if hasattr(model, "_joint_last_epoch") else {})})
         if not compact_console:
             print(f"  Epoch {epoch:>3}/{int(epochs)} | Batch Loss {loss:.6f} | {elapsed:.1f}s")
     return model.eval(), history

@@ -2279,6 +2279,12 @@ def load_daily_universal_ranker_data(
         daily_summary["input_price_source"] = dict(feature_price_source["identity"])
     if feature_trade_count_source is not None:
         daily_summary["input_trade_count_source"] = dict(feature_trade_count_source["identity"])
+    if execution_recipe.joint_training is not None:
+        from filters.breakout_quality.joint_supervision import attach_daily_auxiliary
+        daily_summary["joint_supervision"] = attach_daily_auxiliary(
+            group_table, tuple(samples.frames), composition=execution_recipe.joint_training,
+            sample_end=sample_end,
+        )
     # ``events`` is retained only for the shared bundle interface; one row now equals one
     # stock-day rather than a breakout event.
     return ContinuousRankerDataBundle(
