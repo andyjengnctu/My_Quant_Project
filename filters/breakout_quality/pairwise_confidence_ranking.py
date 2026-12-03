@@ -20,6 +20,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from core.breakout_quality_runtime import (
+    CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL,
+    CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_CROSS,
+    CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_WITHIN_POSITIVE,
+    SUPPORTED_CONTINUOUS_RANKER_PAIR_PARTITION_RELATIONS,
+)
+
 
 def _validated_dates(dates, count: int) -> np.ndarray:
     values = pd.to_datetime(pd.Series(dates), errors="raise").dt.normalize()
@@ -71,12 +78,17 @@ def expected_pairwise_win_fraction(embedding, dates) -> np.ndarray:
     return scores
 
 
-def probabilistic_pairwise_loss(torch, embedding, target, dates):
+def probabilistic_pairwise_loss(
+    torch, embedding, target, dates, *, pair_partition_membership=None,
+    pair_partition_relation=CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL,
+):
     """Mean proper Bernoulli loss over all same-date strict T40 pairs.
 
     No pair subsampling or target-gap weighting: changing event prevalence by
     arbitrary pair weights would change the meaning of the predicted pair
     probabilities. Tied / missing maturity targets are excluded, never class 0.
+    Optional endpoint membership filters only supervision; the original pair
+    mean applies to the same masked numerator and count denominator.
     """
     import torch.nn.functional as F
 
@@ -86,6 +98,19 @@ def probabilistic_pairwise_loss(torch, embedding, target, dates):
     if t.ndim != 1 or len(t) != int(embedding.shape[0]):
         raise ValueError("pairwise probability training target must be [N]")
     days = _validated_dates(dates, len(t))
+    relation = str(pair_partition_relation)
+    if relation not in SUPPORTED_CONTINUOUS_RANKER_PAIR_PARTITION_RELATIONS:
+        raise ValueError(f"unsupported probability pair partition relation: {relation!r}")
+    membership = None
+    if pair_partition_membership is not None:
+        values = pair_partition_membership
+        if hasattr(values, "detach"):
+            values = values.detach().cpu().numpy()
+        membership = np.asarray(values, dtype=bool)
+        if membership.ndim != 1 or len(membership) != len(t):
+            raise ValueError("probability pair membership must align with model rows")
+    elif relation != CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL:
+        raise ValueError("non-all probability pair relation requires membership")
     loss_sum = None
     comparable_count = 0
     for day in pd.unique(days):
@@ -97,6 +122,12 @@ def probabilistic_pairwise_loss(torch, embedding, target, dates):
         y = t.index_select(0, pos)
         i, j = torch.triu_indices(len(pos_np), len(pos_np), offset=1, device=embedding.device)
         comparable = torch.isfinite(y[i]) & torch.isfinite(y[j]) & (y[i] != y[j])
+        if membership is not None and relation != CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL:
+            member = torch.as_tensor(membership[pos_np], device=embedding.device, dtype=torch.bool)
+            if relation == CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_WITHIN_POSITIVE:
+                comparable &= member[i] & member[j]
+            elif relation == CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_CROSS:
+                comparable &= member[i] != member[j]
         if not bool(comparable.any().item()):
             continue
         i = i[comparable]

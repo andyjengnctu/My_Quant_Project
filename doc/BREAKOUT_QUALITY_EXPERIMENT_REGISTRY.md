@@ -4,6 +4,16 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-03 方案 B：CX 單一 Bernoulli loss 的 Breakout endpoint mask（使用者明確授權）
+
+配號前核對全部 Registry／Experiment Log、現行 owner 與 Git 全分支 317 個不同 owner 宣告快照；未見相同 probability objective＋Breakout endpoint membership 契約。永久 numeric MR 已占至 MR-0018，策略至 C223。新增 **MR-0019**（numeric canonical identity）、profile=`daily_universal_t40_breakout_probabilistic_pairs_v1`、FIT v1，沿用 `ARCH-inception_time_v1`；新增 **DL-CONT0019-ROLL／CONT0019_ROLL**，供 **SR-C224 Exact K/R0／SR-C225 Direct No-K/No-R0** 共用，各 Replay v1。歷史查重來源為 `outputs/research/breakout_quality/experiments/cx_breakout_bce_20261203/historical_contract_search.json`；不重用、重訓或復活 MR-0017／0018／C218～C221。
+
+唯一直接模型控制為 **MR-0008／canonical MR-13CX FIT v1**。保留原 300×10 stock＋0050 InceptionTime、daily-universal 合法同日 features／samples、完整 T40 raw truth／maturity、兩座標 `(u,v)`、`P(i>j)=sigmoid((u_i-u_j)+(u_i*v_j-v_i*u_j))`、單一 unweighted Bernoulli BCE、strict target ties／missing exclusion、Adam／seed／split／batch／原 equal-pair reduction、inner-validation 選模／early-stop／selected-epoch refit；唯一改變是原合法 strict pairs 的監督 mask，兩端均在固定 high_len 的原始突破聯集 B_t 才有非零權重。分子與有效 pair 分母共同 mask，零 pair batch 保留 forward／batch 順序而不更新 optimizer。B_t 由既有通用 canonical price-bank membership adapter 依資訊日前綴 High／Close 重建，不讀 P16 選參、全期 candidate cache、持倉現金、未完成／未來 bar、OOS label／score。Inference／score coverage 仍為全體合法同日股票與原跨全日對手 expected pair-win fraction `[0,1]`，不改成 B_t 子榜單、不引入 λ、額外 loss／門檻／混分或權重。
+
+策略只在 C222／C223 原契約將 Rank CX 換成新 MR-0019；既有 **MR-0007／MR-13CP FIT v4** Positive、`positive_score_column=positive_p_positive` 與嚴格 `>0.5` 保持。P16 同 Seed／日期參數、資訊日／延續、兩源 PIT、0050／缺值、K/R0 或 No-K/No-R0、現金持倉、掛單成交、費稅、出場與 tie-break 均保持。各自直接強控制為 C222 Exact／C223 Direct；C125／C126、C147／C148、C96 僅為背景補充。Summary 是唯一 roster，Compare／Model Compare 從同一名單派生；Training Model 保持 MR-0005，其他既有 FIT／score／Replay identity 不變。主要 contrasts 按 **right−left** 為 `C222-C224`、`C223-C225`，另登錄同 Selector 背景配對；Exact／Direct 按 E14 同等重要、獨立判讀全部正負與混合證據，不沿用歷史 Exact-only 停止條件，也不事後新增成功門檻。
+
+授權執行 frozen `2021-01-01～2026-03-02`／Seed42 六折 Rolling FIT、PIT inference、完整既有 Model Standard SOP，以及兩臂實際 Broker-Cash Replay；必要 PIT／contract／mask-all loss-gradient-score parity 自檢與正式 `python apps/run_bundle.py` PASS 後才開始市場流程。模型品質 Gate 與策略績效分層；兩臂 controlled single-seed conversion 已明確授權，依既有 source capability 可在完整合法但品質 FAIL／WARN 時繼續並保留標記，不能把工程／資料不完整當成品質負結果放行。原合法依賴完整 identity REUSE；沒有新增四 Seed、其他模型、Optimizer／門檻搜尋、策略退役或 Trading promotion。混合雙 Target Oracle 沿用 **CONTRACT_UNRESOLVED／NOT_RUN**，不得借其他 Oracle 值。2021 起為 frozen iterative OOS，2026 部分年，Q01／current-vintage／quote-adjacency 限制保持。初始狀態=`IMPLEMENTED / PIT_PREFLIGHT_PASS / MASK_ALL_PARITY_PASS / FORMAL_PENDING / SEED42_ROLLING_AUTHORIZED / MARKET_RESULTS_PENDING / FOUR_SEED_NOT_RUN / NO_TRADING`；實際研究結果依 E5 在唯一 Experiment Log 短增補。
+
 ### 2026-12-03 Breakout Min/P16：MR-0008 Rank × MR-0007 Positive（使用者明確授權）
 
 配號前完整掃描本 Registry、Experiment Log、現行設定及 Git 全分支兩個歷史策略 owner 的 236 份不同宣告快照／250 個歷史 arm 契約，未發現相同 CX＋CP 組合。歷史 C142／C143 是 CJ T40 Rank＋CW T40 Positive，C195／C196 是 CI R40 Rank＋CO NetPnL Rank 等權融合，C127／C128 是 CO NetPnL Rank＋CQ T40-pretrained NetPnL Positive；C131／C132 是 CO＋CP 的 Daily entry，均非本次 treatment。完整來源與檢查分母：`outputs/audit/breakout_quality/one_time/cx_cp_dual_20261203/historical_contract_search.json`。永久策略號已占至 C221；只新增下列兩個 SR 身分，不新增 MR、Target、DL Source 或模型 FIT。

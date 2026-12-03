@@ -342,6 +342,7 @@ DAILY_UNIVERSAL_TERMINAL_R40_POSITIVE_PROFILE = "daily_universal_terminal_r40_po
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PAIRWISE_PROFILE = "daily_universal_terminal_mae_gated_t40_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_POSITIVE_PROFILE = "daily_universal_terminal_mae_gated_t40_positive_binary"
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PROBABILISTIC_PROFILE = "daily_universal_terminal_mae_gated_t40_probabilistic_pairwise"
+DAILY_UNIVERSAL_T40_BREAKOUT_PROBABILISTIC_PAIRS_PROFILE = "daily_universal_t40_breakout_probabilistic_pairs_v1"
 DAILY_UNIVERSAL_FULL_HORIZON_MAE_GATED_MFE_T40_PAIRWISE_PROFILE = "daily_universal_full_horizon_mae_gated_mfe_t40_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_FORMAL_MINTRADE40_NETR_PAIRWISE_PROFILE = "daily_universal_formal_mintrade40_netr_per_seed_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PAIRWISE_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise"
@@ -843,6 +844,20 @@ _EXPERIMENT_PROFILES = {
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
+    ),
+    DAILY_UNIVERSAL_T40_BREAKOUT_PROBABILISTIC_PAIRS_PROFILE: BreakoutQualityExperimentProfile(
+        name=DAILY_UNIVERSAL_T40_BREAKOUT_PROBABILISTIC_PAIRS_PROFILE,
+        fit_contract_version=1,
+        optimizer_name="adam",
+        training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
+        training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_PROBABILITY,
+        continuous_target_id="daily_terminal_mae_gated_t40_v1",
+        loss_name="pairwise_bernoulli_probability",
+        epoch_selection_metric="mean_daily_spearman",
+        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
+        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
+        model_architecture="inception_time_v1",
+        pair_membership=ContinuousRankerPairMembershipPolicy("fixed_high_len_breakout_union"),
     ),
     DAILY_UNIVERSAL_TERMINAL_R40_POSITIVE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_TERMINAL_R40_POSITIVE_PROFILE,
@@ -1422,6 +1437,29 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
             "PIT score-eligible date universe. No T40 absolute-R regression, Positive "
             "head, probability gate, hand-tuned rank blend, Top-N or OOS fitting. "
             "One FIT serves Breakout/Daily Exact/Direct. CJ identity is unchanged."
+        ),
+        metric_scope="all_stock_days_terminal_mae_gated_t40_probabilistic_rank",
+        score_semantic_id="daily_terminal_mae_gated_t40_expected_pairwise_win_fraction",
+        pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR,
+        selection_pit_authorized=True,
+        current_time_validation_authorized=True,
+    ),
+    DAILY_UNIVERSAL_T40_BREAKOUT_PROBABILISTIC_PAIRS_PROFILE: ContinuousRankerResearchSpec(
+        profile_name=DAILY_UNIVERSAL_T40_BREAKOUT_PROBABILISTIC_PAIRS_PROFILE,
+        model_research_id="MR-0019",
+        experiment_name="MR-0019 T40 Breakout Endpoint Pairwise Confidence",
+        phase="0019",
+        trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
+        target_description="Same mature daily-universal T40 and strict same-date pair truth as MR-13CX",
+        objective_description=(
+            "Matched MR-13CX FIT v1 two-coordinate 300x10 InceptionTime, Adam, "
+            "unweighted Bernoulli pair loss, equal-pair denominator, batches, "
+            "validation selection and refit. Only supervision membership changes: "
+            "both strict-pair endpoints must belong to the PIT fixed-high_len "
+            "raw breakout union. Mask numerator and denominator together; preserve "
+            "forward order and skip zero-pair optimizer updates. Daily-universal "
+            "samples and expected-win inference against all legal daily opponents "
+            "remain unchanged. No extra loss, lambda, blend or Trading promotion."
         ),
         metric_scope="all_stock_days_terminal_mae_gated_t40_probabilistic_rank",
         score_semantic_id="daily_terminal_mae_gated_t40_expected_pairwise_win_fraction",

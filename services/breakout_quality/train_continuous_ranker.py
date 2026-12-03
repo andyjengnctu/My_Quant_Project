@@ -2451,6 +2451,11 @@ def _train_epoch(
                     loss, supervision_count = probabilistic_pairwise_loss(
                         torch, logits.float(), target,
                         group_dates_series.iloc[ids].to_numpy(),
+                        pair_partition_membership=(
+                            pair_partition_membership[ids]
+                            if pair_partition_membership is not None else None
+                        ),
+                        pair_partition_relation=pair_partition_relation,
                     )
                     if loss is None:
                         continue

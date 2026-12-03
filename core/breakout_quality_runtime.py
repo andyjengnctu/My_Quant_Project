@@ -2114,7 +2114,10 @@ def build_continuous_ranker_execution_recipe(
     objective_policy = _resolve_continuous_ranker_objective_policy(spec)
     if getattr(spec, "pair_membership", None) is not None:
         if (objective_policy.pair_membership is None
-                or training_policy.loss_handler != CONTINUOUS_RANKER_LOSS_HANDLER_SINGLE_PAIRWISE
+                or training_policy.loss_handler not in {
+                    CONTINUOUS_RANKER_LOSS_HANDLER_SINGLE_PAIRWISE,
+                    CONTINUOUS_RANKER_LOSS_HANDLER_PAIRWISE_PROBABILITY,
+                }
                 or spec.trainer_family != CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL):
             raise ValueError("endpoint membership requires daily-universal scalar pairwise training")
     context_policy = _resolve_continuous_ranker_context_policy(
