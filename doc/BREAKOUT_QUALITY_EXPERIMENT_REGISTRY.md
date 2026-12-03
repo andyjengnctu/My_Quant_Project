@@ -4,6 +4,16 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-04：pre-2021 Positive 可學習性基準原型（歷史期限定授權）
+
+使用者明確授權獨立隔離的一次性學習基準 `one_time_positive_learnability_pre2021_20261204`；不供正式模型／策略消費，不登錄新 MR／SR／DL／Target，不將有 FIT 的實驗冒稱唯讀 Audit。全 Git refs 七個治理／宣告 owner 的 1,827 份不同 blob 查無 Logistic Regression 同契約研究；現行 source 同樣查無。正式 Training Model、Summary roster、既有 FIT／PIT／Replay 與 Trading 保持原契約。
+
+訓練前凍結 `outputs/audit/breakout_quality/one_time/positive_learnability_pre2021_20261204/frozen_plan.json`，SHA256=`84bb2a1d522a38ad931113d42047145345b0cb9e4115bfb3f6189ed2fdf83471`。沿 MR-0007〔Breakout Min/P16 獲利機率模型〕的 24 個月 inner-validation 寬度，固定不重疊 Validation 為 2015–2016／2017–2018／2019–2020，Train expanding，資訊及完整自然成熟標籤均嚴格早於各階段 cutoff，最後研究可用邊界為 2021-01-01 exclusive。Seed42 原 canonical 歷史 Teacher／full-cycle broker NetPnL>0／300×10 個股＋0050 特徵；NULL、未成交、未成熟、研究終點強平不得當 class0。原始已發布真值與逐股 cache 只讀 REUSE，不新跑價格／費稅／交易引擎。
+
+每折控制為 Train 正例率常數機率；原型是全部 3,000 維序列攤平、Train-only StandardScaler、有截距、固定 L2／C=1／LBFGS 的 Logistic Regression，無特徵、模型、校準、門檻或正則化搜尋。主要 Brier／CE，次要 AUC／有 ties 正確分組的 AP 型 PR-AUC 與經濟排序描述；不改正式 SOP。GO 要三折同時改善兩項主要指標、至少兩折 AUC>0.5 且至少四個單年同時改善；兩項平均皆未改善且最多一折共同勝出為 NO_GO，其餘混合／缺件／未收斂為 INCONCLUSIVE。MR-0007 只在 2019–2020 原獨立 selected-epoch summary、同有序真值／cohort／Teacher／cutoff／權重證明齊備時配對；其他窗口 NOT_PAIRED，final-refit `validation_scores.csv` 不作獨立驗證。取得實測結果後依 E5 只在唯一 Experiment Log 增補一筆；即使 GO，亦不授權 2021+、策略、四 Seed、Optimizer、Oracle 或 Trading，依 E9 停止。
+
+**實測結案：`INCONCLUSIVE / INCOMPLETE_NUMERICAL_CONVERGENCE / E9_STOP / NO_GO_EVIDENCE / NO_TRADING`。** 三次 Logistic 歷史 FIT 已執行，前兩折收斂、末折達固定 2,000 iterations 上限；Brier／CE 共同勝出 0/3 折及 0/6 單年，未通過 GO，不改迭代上限或重跑。辨識力局部正面證據、完整負結果及與 MR-0007 的合法配對見唯一 Experiment Log 同日條目與一次性 `result.json`，SHA256=`b4f6429f39bbaf9870ddbed2a6fd0e503fbfea5620af12a3b6298a9aecf90bd8`。此結案不代表所有 Positive 表示均不可學習；所有後續工作均未啟動。
+
 ### 2026-12-03：C226／C227 精準退役（使用者明確授權；覆蓋下列歷史 active 狀態）
 
 **SR-C226 Exact／SR-C227 Direct = RETIRED_FROM_CURRENT_RESEARCH / REPLAY_V1_ID_RESERVED / SEED42_RESULTS_READ_ONLY / NO_TRADING。** 移除兩臂的 Summary roster、runtime arms、Compare Suite contrasts 與無 active strategy consumer 的 CONT0020_ROLL 策略來源接線；歷史 DL source ID 永久保留。MR-0020 模型 scientific identity／FIT v1、profile／architecture 與所有 checkpoint／PIT／admission／Model SOP／原結果／SHA 保留，不因失去策略 consumer 而退役；現行模型展示依 canonical Summary SSOT 派生。C222／C223、MR-0007 CP FIT v4、MR-0008 CX FIT v1、C181／C217、Original Trading 與其他現行策略不變；不恢復 C224／C225、MR-0017／0018 或其他退役身分。退役依據是原 Seed42 兩 selector 的完整正負結果及使用者決策，不改寫原始研究證據，不回收 ID，不執行新 FIT／score／Replay／Oracle／四 Seed。

@@ -6053,3 +6053,20 @@ Rank 固定 MR-0008／CX FIT v1，僅 Positive CP→新 joint；C226 vs C222 同
 **成熟／排除與正反證據。** 2022～2024 終點強平皆 0，不能用這項終點排除解釋 2022→2023 反轉；仍有未成交與自然完成的 cohort 選擇。2025 強平 635／成熟含終點 8597（7.3863%），其中 98.1102% 正值；自然勝率 0.398267，而含終點為 0.441317，平均 NetPnL 1589.265686→3092.398050 TWD。2026 部分年自然成熟 1568、強平 1573，占成熟含終點 50.0796%；自然勝率 0.199617、含終點 0.499522，不能當全年勝率。既有 MR-0008 Top10、同日／bucket 上 MR-0007 高低半組差，Exact／Direct 在 2022～2024 均負、2025 均正；保留這個局部正面訊號及其不穩定、不同策略現金路徑限制。
 
 **判決／停止。** `MIXED_NOT_IDENTIFIABLE / INCONCLUSIVE_CAUSE / COMPLETE_E9_STOP`。`TEACHER_OR_LABEL_CHANGE_SUPPORTED`、分數／機率品質不穩定的描述性 `GENERALIZATION_SHIFT_SUPPORTED`，及終點附近的 `CENSOR_SELECTION_DOMINANT_OR_MATERIAL` 各有直接對應觀測；不能隔離 teacher、年度 refit 與市場原因。獨立 Train prediction metrics、validation 逐筆預測／pass rate／AUC／ECE 未保存，保留缺口，不用 final-refit scores 補造。不增加特徵搜尋或後續 Audit；FIT／refit／rescore／市場 Replay／Optimizer／Oracle／新四 Seed／校準／閾值搜尋／Trading promotion 全部 RUN=0。完整 input manifest、事前計畫、逐 Fold／年度分母、CE、真值分布、參數簽章與限制：`outputs/audit/breakout_quality/one_time/time_label_teacher_20261204/result.json`，SHA256=`25d8e84ba36a989b4814c124ec31dcfb75bf42aacaa6191a27e30e2c2e61f322`。這是唯讀研究結論，沒有新增 MR／策略、改寫原始結果或授權下一個實驗。
+
+
+## 2026-12-04 pre-2021 Positive 可學習性：固定 Logistic 未勝基準，數值收斂未齊
+
+**事前契約與控制。** 使用者僅授權歷史期隔離基準原型 `one_time_positive_learnability_pre2021_20261204`，無正式模型／策略 consumer，不新增 MR／SR／Target。Seed42；固定三個不重疊 24 個月 Validation、expanding Train；完整自然成熟時間與資訊日嚴格早於各階段 cutoff，最晚可用邊界為 2021-01-01 exclusive。重用原 canonical Min/P16 full-cycle broker NetPnL>0、逐年合法 Teacher、300×10 個股＋0050 價量，全部 3,000 維攤平、Train-only StandardScaler、L2／C=1／截距／LBFGS／max_iter=2000；唯一比較為 Train 固定正例率對 Logistic，無特徵或參數搜尋。NULL、未成交、未成熟、強平不當 class0。
+
+| Validation | Train N／正例率 | Validation N／正例率 | 固定基準→Logistic Brier↓ | 固定基準→Logistic CE↓ | Logistic AUC／PR-AUC(AP) | 收斂 |
+|---|---:|---:|---:|---:|---:|---|
+| 2015–2016 | 7,871／0.321814 | 17,689／0.298038 | 0.209777→0.513892 | 0.610506→4.630995 | 0.561978／0.424026 | 1,293 iterations；是 |
+| 2017–2018 | 26,307／0.317748 | 24,961／0.420736 | 0.254324→0.391097 | 0.703858→1.431185 | 0.529363／0.441454 | 1,421 iterations；是 |
+| 2019–2020 | 52,494／0.376862 | 20,063／0.366645 | 0.232321→0.276593 | 0.657369→0.856534 | 0.580172／0.420623 | 2,000 上限；否，末折數值暫定 |
+
+**正反結果與公平配對。** Brier／CE 各 0/3 折改善、共同 0/3、CE-only 0/3；2015–2020 六個單年也共同 0/6，等折平均差 Logistic−基準為 Brier +0.161720、CE +1.648994。AUC>0.5 及 AP>同 cohort 基準率皆 3/3，但單年 AUC 有負面，不能代替機率品質。原 canonical 同日 NetPnL Pair 為 0.508496／0.516367／0.536845；固定前 10% 相對當日全體的等日權重 NetPnL lift 為 −202.30／+166.47／+1,060.27 TWD，並非前十檔、成交組合績效或正期望值分類。MR-0007〔Breakout Min/P16 獲利機率模型〕僅 2019–2020 原獨立 selected-epoch summary 可配對：相同 20,063 筆／7,356 正例，Brier 0.312174、CE 1.237076、Pair 0.490844；原 ordered full-train truth SHA 與 Teacher as-of SHA 完全相符，canonical split 與 3,000 維 train-only mean 獨立核對通過。原獨立 AUC／AP 未保存，維持缺值，不重新推論；前兩窗 NOT_PAIRED，未讀 final-refit validation_scores.csv。
+
+**決策與限制。** `INCONCLUSIVE / INCOMPLETE_NUMERICAL_CONVERGENCE / E9_STOP / NO_GO_EVIDENCE`。事前 GO 需三折主要指標皆勝、至少兩折 AUC>0.5 且至少四個單年主要皆勝；未達成。末折未收斂不得冒稱完整 NO_GO 證明，前兩個已收斂負結果仍有效；不改上限、C、特徵或閾值重試，也不推論所有 Positive 永久不可學。第一折僅約一年合法 Train，樣本含同訊號續掛／同日相依；自然成熟篩選與 current-vintage／Q01／quote-adjacency 限制保留。新 Logistic FIT=3，既有 DL FIT／checkpoint inference／2021+ FIT-SCORE-Replay／策略 Replay／Optimizer／Oracle 市場研究／新四 Seed／校準／閾值搜尋／Trading promotion 均為 0；任何下一步只有文字建議。
+
+**唯一完整成果。** `outputs/audit/breakout_quality/one_time/positive_learnability_pre2021_20261204/result.json`，SHA256=`b4f6429f39bbaf9870ddbed2a6fd0e503fbfea5620af12a3b6298a9aecf90bd8`；同目錄 frozen_plan、逐年／逐折、完整逐筆、cohort／exclusion ledger、paired_control_proof 與原始 cache／source SHA。資料來源與舊成果只讀 REUSE，沒有改寫既有研究結論。
