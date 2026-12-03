@@ -21,6 +21,10 @@ E13 現有 Oracle inventory 沒有「T40 真值排名＋P16 NetPnL 真值正負�
 
 執行範圍：必要 PIT／兩源資訊日與缺值／跨 fold／Selector／原契約與 Trading 隔離自檢、正式 `python apps/run_bundle.py` 完整 PASS，然後原 frozen `2021-01-01～2026-03-02`／Seed42 Rolling；新兩 arm RUN、原 34 arm 依完整 identity REUSE。主要 Exact 需同時比 C125 及 C147 RoMD 更高且 MDD 不增加；Direct 同樣完整報告 C126／C148／C96，混合證據僅支持部分假說。初始狀態=`IMPLEMENTED / INPUT_CONTRACT_VERIFIED / FORMAL_PENDING / SEED42_ROLLING_AUTHORIZED / MARKET_RESULTS_PENDING / FOUR_SEED_NOT_RUN / NO_TRADING`。即使結果佳也先交回原聊天，不自行四 Seed、調參、退役或 Trading promotion；未測四 Seed 不是 FAIL／0 of 4。2021 起為迭代研究 OOS，2026 部分年，Q01／current-vintage／quote-adjacency 限制保留。
 
+**Seed42 實測更新／目前狀態：`SEED42_ROLLING_COMPLETE / MIXED_EVIDENCE / PRIMARY_EXACT_NOT_SUPPORTED / NO_ADVANCEMENT / RESULT_AVAILABLE_PENDING_REVIEW / FOUR_SEED_NOT_RUN / NO_TRADING`。** C222 Exact RoMD／總報酬／MDD=`16.325006／177.237185%／10.856692%`；對 C125 ΔRoMD=`-0.664464`、ΔMDD=`+0.000000pp`，對 C147 分別為 `+7.385059／-3.007810pp`。C223 Direct 為 `15.152193／170.947543%／11.281933%`；對 C126 ΔRoMD／ΔMDD=`+0.954689／-0.019700pp`，對 C148=`+6.601672／-4.958726pp`。加入 CP 相對 CX rank-only 有改善；以 CX 取代 CO 的證據依 Selector 分歧，Exact 未勝 C125，不能宣稱主要假說成立或突破。
+
+原 34 arm 完整身分 REUSE 且所有原績效欄位相同；只有新 C222／C223 正式 Replay RUN，兩源原 FIT／scores 與 P16 保持。實際兩臂候選日共 `195,498` 列，最新合法資訊日、兩源值／available mask、fold／cutoff、嚴格 admission 與發布的 post-gate cohort 差異均為 0；正常／延續採原每日更新，沒有訊號日 fallback。Oracle 仍 `CONTRACT_UNRESOLVED / NOT_RUN`；新策略四 Seed 未執行，沒有自行退役、調參或 Trading promotion。完整數字、逐年、候選／容量分母、正負證據及限制由 Experiment Log 同日條目與 `outputs/audit/breakout_quality/one_time/cx_cp_dual_20261203/scientific_acceptance_and_results.json`（SHA256=`158d7a7a210a0d3fba2382221f618fdd33435b423350f030f2d9af7ac7274f8b`）持有。
+
 ### 2026-12-03 Dynamic T40 consumption anchor 核對：既有契約 REUSE
 
 使用者授權先檢查是否已有完全相同有效契約，再決定是否分配新策略。實測確認 **MR-0005／MR-13CJ FIT v2 × Breakout Min/P16 的 C107 Exact、C109 Direct（各 Replay v2）已是所要求的 Dynamic Re-scoring**：daily-eligible profile 經共用 runtime capability，在原策略每次候選評分時取 canonical 最新已完成報價日的 PIT score，正常與延續均適用；不沿用訊號日 frozen score，當日缺分數亦不回退舊值。原 origin params、候選／續掛與掛單 lifecycle、Selector、費稅及 Trading 均保持。
