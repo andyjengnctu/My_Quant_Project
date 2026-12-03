@@ -5937,6 +5937,37 @@ C107−C96 ΔRoMD=−1.426933、ΔMDD=+0.810523pp；C109−C96=−3.210651、+1.
 
 候選日重複觀察不是獨立 outcomes；每個 arm 使用自己的真實現金／持倉路徑，「候選相同」不能冒充共同資金狀態的執行反事實。原 C96／C147／C148／C125／C126 及補充 C107／C109／C123／C124 的逐年、容量與成交原值完整保留於結果證據。
 
-**決策與限制。** `SEED42_ROLLING_COMPLETE / MIXED_EVIDENCE / PRIMARY_EXACT_NOT_SUPPORTED / NO_ADVANCEMENT / RESULT_AVAILABLE_PENDING_REVIEW / FOUR_SEED_NOT_RUN / NO_TRADING`。只支持『CP 加入 CX rank-only 有改善』，『CX 取代 CO』依 Selector 為混合證據；沒有宣稱主要 Exact 通過。新混合 Target 沒有核准的 T40 真值排名＋P16 NetPnL 真值正負 binding／映射，Oracle=`CONTRACT_UNRESOLVED / NOT_RUN`，不借用 C125／C126 或 C147／C148 的數字。原 34 arm 與兩源 FIT／score identity 保持；不追加四 Seed、調參、其他研究、自動退役或 Trading promotion。新策略四 Seed 為未執行，不是 FAIL／0 of 4；原模型已有的四 Seed 欄位只是既有證據重用。2021 起為迭代研究 OOS，非 untouched holdout；單 Seed 非穩健性／顯著性證明，Q01／current-vintage／quote-adjacency 限制保留。
+**首次 Seed42 交付時的決策與限制（歷史）。** `SEED42_ROLLING_COMPLETE / MIXED_EVIDENCE / PRIMARY_EXACT_NOT_SUPPORTED / NO_ADVANCEMENT / RESULT_AVAILABLE_PENDING_REVIEW / FOUR_SEED_NOT_RUN / NO_TRADING`。只支持『CP 加入 CX rank-only 有改善』，『CX 取代 CO』依 Selector 為混合證據；沒有宣稱主要 Exact 通過。新混合 Target 沒有核准的 T40 真值排名＋P16 NetPnL 真值正負 binding／映射，Oracle=`CONTRACT_UNRESOLVED / NOT_RUN`，不借用 C125／C126 或 C147／C148 的數字。原 34 arm 與兩源 FIT／score identity 保持；不追加四 Seed、調參、其他研究、自動退役或 Trading promotion。新策略四 Seed 為未執行，不是 FAIL／0 of 4；原模型已有的四 Seed 欄位只是既有證據重用。2021 起為迭代研究 OOS，非 untouched holdout；單 Seed 非穩健性／顯著性證明，Q01／current-vintage／quote-adjacency 限制保留。
 
 **來源。** `outputs/audit/breakout_quality/one_time/cx_cp_dual_20261203/scientific_acceptance_and_results.json`，SHA256=`158d7a7a210a0d3fba2382221f618fdd33435b423350f030f2d9af7ac7274f8b`；正式 comparison SHA256=`ce1bd00c26b9a682569e8c1a3e052111ed21fcfe91b300afaebacd248feceb64`。完整兩源資訊日與 actual-admission 逐列證據、原控制績效及所有 right−left contrasts 均在同一結果目錄；以上數字直接讀取 canonical 正式工件。
+
+**後續既有四 Seed 證據／現行完成狀態。** C222／C223 已有 canonical owner 驗證的 `end_to_end_v1` 四 Seed 完整結果，mean RoMD=`10.789988／8.838211`，seeds=`693545351、2014432738、104504529、762252050`。這是原已發布結果的 REUSE，本輪沒有新增四 Seed；首次 Seed42 的原始結果與當時 Exact 判讀保持，不據此自動 promotion。現行 evidence status=`SEED42_AND_FOUR_SEED_COMPLETE / RESULT_AVAILABLE_PENDING_REVIEW / NO_TRADING`。來源 `outputs/research/breakout_quality/experiments/cx_breakout_bce_20261203/existing_c222_c223_four_seed_verified.json`（SHA256=`ecb6fce92f46143a205a816a29e13822d3e22ea4cbd90caf3e362cffd931d629`）；與新 MR-0019／C224／C225 的 Seed42 證據嚴格分開。
+
+## 2026-12-03 MR-0019：CX 單一 BCE＋B_t endpoint mask，Seed42 Exact／Direct 配對結果
+
+**控制與唯一變數。** MR-0019／FIT v1 對 MR-0008（MR-13CX FIT v1），同 300×10 stock＋0050 InceptionTime、完整 T40／maturity、daily-universal features／samples、兩座標反對稱 Bernoulli BCE、Adam／seed／batch／equal-pair reduction、原 inner-validation 選模與 refit；只將合法 strict pairs 的監督 mask 改為資訊日前綴固定 high_len 原始突破聯集 B_t 的兩端皆為成員，分子／有效 pair 分母共同 mask，零 pair batch 保留 forward 且不更新 optimizer。Inference 仍對全體合法同日股票取 expected pair-win fraction，無 λ／額外 loss／threshold／B_t 子榜單。C224 Exact／C225 Direct 只在 C222／C223 換 Rank FIT，MR-0007／MR-13CP FIT v4、`positive_p_positive` 嚴格 >0.5、同 Seed／日期 P16、資訊日／延續／缺值／0050、Selector／現金／持倉／掛單成交／費稅／退出均保持。C125／C126、C147／C148、C96 為背景參照，不能代替強控制。期間 frozen 2021-01-01～2026-03-02，Seed42。
+
+**模型。** 六折 selected epochs=`[3, 1, 1, 2, 2, 1]`，630,589/630,589 coverage，Global／Breakout 成熟列 608,204／17,346；Model Gate=PASS。原 CX 的 15 項共同 FIT 欄位逐折相同；48 組 original-CX default／mask-all loss、gradient、score parity bitwise exact。26 個實際 epochs 的 pair／零 batch／optimizer 分母均一致；分日／fold／epoch 明細由正式來源與結果 evidence 持有。下列歷史 MR-0017 僅讀凍結工件，current eligibility 仍 RETIRED。
+
+| 模型 | Global／Breakout Daily ρ | Global／Breakout Pair | Global Top-10 lift | Breakout Top-10 raw／lift | Breakout pooled Top−Bottom |
+|---|---:|---:|---:|---:|---:|
+| MR-0008 | 0.210404／0.224171 | 57.807307%／58.486900% | 0.092957 | -0.027706／-0.000747 | 0.131437 |
+| MR-0017 | 0.247145／0.245437 | 58.993519%／59.983111% | -0.006119 | -0.026553／0.000406 | -0.039259 |
+| MR-0019 | 0.247594／0.246151 | 59.128689%／59.915501% | -0.034467 | -0.023054／0.003904 | -0.078657 |
+
+Global／Breakout Daily ρ 與 Pair 相對 CX 改善，但 Global 每日 Top-10 退步、Breakout pooled 高低十分位方向轉負；Breakout 每日 Top-10 則改善，不能互代或偏報。新模型有成熟樣本年度的正 Daily ρ 為 5/5、正 Global spread 4/5；canonical mean-score drift flag=false。2026 模型無成熟 T40，年度／分折指標保持 null；不補造年度 ρ，也不把其當 Gate FAIL。
+
+**策略（同 Seed 實際 Broker-Cash；EV(A) 為原初始風險口徑）。**
+
+| 策略 | RoMD | 總報酬 | MDD | EV(A) | 成交數 | 平均曝險 |
+|---|---:|---:|---:|---:|---:|---:|
+| C222 | 16.325006 | 177.237185% | 10.856692% | 0.851968 R | 277 | 68.780586% |
+| C224 | 13.834063 | 150.193542% | 10.856692% | 1.062277 R | 276 | 69.085253% |
+| C223 | 15.152193 | 170.947543% | 11.281933% | 0.926958 R | 275 | 65.172941% |
+| C225 | 10.888075 | 118.209564% | 10.856692% | 0.574812 R | 277 | 66.196002% |
+
+**各自強控制，right−left。** C224−C222：ΔRoMD=`-2.490942`、Δreturn=`-27.043643pp`、ΔMDD=`0.000000pp`、ΔEV(A)=`0.210310R`、Δexposure=`0.304667pp`。C225−C223：對應為 `-4.264118／-52.737979pp／-0.425241pp／-0.352146R／1.023061pp`。Exact／Direct 依 E14 同等重要、獨立判讀，模型 Gate PASS 不代替策略經濟證據；不事後追加門檻、不以其中一臂替另一臂定成敗。
+
+**合法性、狀態與限制。** 兩源實際資訊日、值／missing mask、fold、cutoff、嚴格 admission 與發布 post-gate cohort 全部一致；原 36 臂完整科學績效 REUSE 且相同，只有新兩臂 RUN。舊正確 PIT／Replay／P16 與歷史 MR-0017／0018 保持，無 Optimizer／Oracle 市場重算。候選日、供給／缺口、真正競爭日、Payoff／勝率／成交率及逐年數字完整保留於同一 canonical result／CSV；每臂沿自身真實 cash／holdings 路徑，重複候選日不是獨立 outcomes，不宣稱共同候選即共同前置狀態。`SEED42_ROLLING_COMPLETE / RESULT_AVAILABLE_PENDING_REVIEW / FOUR_SEED_NOT_RUN / NO_TRADING`；沒有新四 Seed、額外模型／loss／門檻調整、退役或 promotion。混合 Target Oracle 仍 `CONTRACT_UNRESOLVED / NOT_RUN`；既有 C222／C223 四 Seed 僅為參照。2021 起為 frozen iterative OOS，非 untouched holdout／顯著性；2026 策略是部分年，Q01／current-vintage／quote-adjacency 限制保留。
+
+**唯一結果來源與完整 evidence。** `outputs/research/breakout_quality/experiments/cx_breakout_bce_20261203/scientific_acceptance_and_results.json`（SHA256=`f886319f7b766c3783695b0966ec1172c0d52002856d4899eac2c736551a59ae`），其中指向六折 manifest／checkpoint／PIT、Model SOP、immutable Strategy Compare 及原控制來源；同目錄 `official_metrics.csv`、`official_yearly.csv`、`model_year_fold_metrics.csv`、`per_fold_phase_pairs.csv`、`pair_counts_by_day_fold_epoch.csv`、`pair_counts_by_epoch.csv` 與兩臂 PIT 消費證據保留全部正負數字。以上均直接讀取正式 owner，工程驗收／打包／同步流水帳不列入本研究日誌。
