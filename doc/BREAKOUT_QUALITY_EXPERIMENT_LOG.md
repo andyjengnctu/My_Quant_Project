@@ -6035,3 +6035,21 @@ Rank 固定 MR-0008／CX FIT v1，僅 Positive CP→新 joint；C226 vs C222 同
 **既有策略路徑。** C147→C222 RoMD 8.939947→16.325006、return 123.948804%→177.237185%、MDD 13.864502%→10.856692%、曝險 91.497274%→68.780586%；C148→C223 對應 8.550521→15.152193、138.866956%→170.947543%、16.240659%→11.281933%、84.631672%→65.172941%。共同 exact candidate observations 90,877／89,277；共同實際入場僅 55／62。兩組改善伴隨供給與持倉路徑變化，不能拆成同現金狀態的選股因果或把 teacher TWD 均值當實際策略 EV(A)。
 
 **決策／停止。** **TIME_LABEL_TEACHER_SHIFT_FIRST**：局部經濟效果與年度／前端反轉並存；不滿足 GO 校準所需穩定增量，也不足宣稱永久無增量。先釐清 teacher／label／成熟選擇及 distribution shifting 的研究優先性，非授權任何新模型、校準或 semantic 修正。原 teacher、class sign、PIT、cache 完整 identity、原 truth float32 parity 未發現錯接；fold refit、teacher 年度與市場共同變化，本研究不能識別單一原因。歷史 CQ／CR、DK／DJ、MR-0020、MR-0017～19、舊 CP／CT isotonic、日內／Positive-only／資料擴充已逐項查核，未開第二份研究隊列。完整逐年、分組、raw TWD／合法對應 R、供給、交易、排除帳、來源及凍結計畫見 `outputs/audit/breakout_quality/one_time/cp_cx_incremental_20261203/result.json`，SHA256=`c3d10887c519990246788ece8aaba5a3e4cb4537e6ee944179e6d46223fd739d`。2021+ 為 iterative OOS，2026 部分年／censor 選擇、Seed42、Q01／current-vintage／quote-adjacency 邊界保留；建議到此停止，未啟動後續研究。
+
+
+## 2026-12-04 MR-0007 時間／Teacher／Label 自然成熟：描述性混合，原因不可識別
+
+**限定研究與固定來源。** 使用者授權唯讀診斷 2022→2023、2024→2025 Fold 邊界；沿用 MR-0007 FIT v4 六折、MR-0008 原分數、Seed42、2021-01-01～2026-03-02 迭代研究 OOS。直接 REUSE 12 月 3 日控制研究的自然成熟 AUC／Top10／候選證據，不重算已解決的候選 Audit。原獨立 selected-epoch validation summary 與六折 manifest 相符；`validation_scores.csv` 是 final-refit 歷史預測，不作獨立 holdout。原標籤快照按合法 phase cutoff 的 Train／validation／refit N 及 validation class counts 全部與原紀錄相符；這些是 label-only 摘要，沒有重新推論模型。
+
+| OOS 年／Fold | 自然成熟 N | 真 Positive rate | 平均 p | p>0.5 | Brier | 原 P16 平均 NetPnL TWD／NetR |
+|---|---:|---:|---:|---:|---:|---:|
+| 2022 | 7679 | 0.251986 | 0.802556 | 0.884490 | 0.538548 | −357.383275／−0.106638 |
+| 2023 | 23186 | 0.429397 | 0.116600 | 0.041404 | 0.357208 | 4050.366524／0.815015 |
+| 2024 | 18305 | 0.396012 | 0.230740 | 0.168806 | 0.337415 | 1391.603967／0.286332 |
+| 2025 | 7962 | 0.398267 | 0.437403 | 0.324416 | 0.240972 | 1589.265686／0.328294 |
+
+**Teacher／validation。** 2022→2023 原合法 PIT P16 的 high_len 140→115、atr_len 23→24、atr_buy_tol 4.2→4.3、initial ATR 4.4→4.3；2024→2025 為 high_len 90→170、atr_len 16→3、initial ATR 4.5→4.1、trailing ATR 4.3→3.8。經濟 Target／class sign 不變；年度參數變更與市場、refit 同時發生，不是單一 Teacher 因果證據。對應四折原獨立 validation 的 BaseRate／mean p 分別 0.356074／0.345530、0.298073／0.314471、0.366104／0.231093、0.417331／0.359951，Brier 0.279127／0.304542／0.299143／0.271598；失配並非僅在 OOS 才出現。全體 PIT（不以成熟篩選）的 mean p／pass rate 2022→2023 為 0.715623／0.794758→0.107727／0.031905；2024→2025 為 0.288176／0.231715→0.326485／0.161382，與自然成熟 cohort 不可互換。
+
+**成熟／排除與正反證據。** 2022～2024 終點強平皆 0，不能用這項終點排除解釋 2022→2023 反轉；仍有未成交與自然完成的 cohort 選擇。2025 強平 635／成熟含終點 8597（7.3863%），其中 98.1102% 正值；自然勝率 0.398267，而含終點為 0.441317，平均 NetPnL 1589.265686→3092.398050 TWD。2026 部分年自然成熟 1568、強平 1573，占成熟含終點 50.0796%；自然勝率 0.199617、含終點 0.499522，不能當全年勝率。既有 MR-0008 Top10、同日／bucket 上 MR-0007 高低半組差，Exact／Direct 在 2022～2024 均負、2025 均正；保留這個局部正面訊號及其不穩定、不同策略現金路徑限制。
+
+**判決／停止。** `MIXED_NOT_IDENTIFIABLE / INCONCLUSIVE_CAUSE / COMPLETE_E9_STOP`。`TEACHER_OR_LABEL_CHANGE_SUPPORTED`、分數／機率品質不穩定的描述性 `GENERALIZATION_SHIFT_SUPPORTED`，及終點附近的 `CENSOR_SELECTION_DOMINANT_OR_MATERIAL` 各有直接對應觀測；不能隔離 teacher、年度 refit 與市場原因。獨立 Train prediction metrics、validation 逐筆預測／pass rate／AUC／ECE 未保存，保留缺口，不用 final-refit scores 補造。不增加特徵搜尋或後續 Audit；FIT／refit／rescore／市場 Replay／Optimizer／Oracle／新四 Seed／校準／閾值搜尋／Trading promotion 全部 RUN=0。完整 input manifest、事前計畫、逐 Fold／年度分母、CE、真值分布、參數簽章與限制：`outputs/audit/breakout_quality/one_time/time_label_teacher_20261204/result.json`，SHA256=`25d8e84ba36a989b4814c124ec31dcfb75bf42aacaa6191a27e30e2c2e61f322`。這是唯讀研究結論，沒有新增 MR／策略、改寫原始結果或授權下一個實驗。
