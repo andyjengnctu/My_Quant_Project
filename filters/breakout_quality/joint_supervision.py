@@ -6,16 +6,14 @@ import numpy as np
 import pandas as pd
 
 
-def attach_daily_auxiliary(group_table, frames, *, composition, sample_end):
+def attach_daily_auxiliary(group_table, frames, *, composition, sample_end,
+                           target_builder, target_contract_builder):
     # Reuse the canonical target and maturity owners; no P16 state enters this task.
     from core.breakout_quality_runtime import (
         get_continuous_ranker_target_policy, CONTINUOUS_RANKER_TARGET_MATERIALIZATION_DAILY_COMPONENT,
     )
     from filters.breakout_quality.contract import DEFAULT_LABEL_POLICY
     from filters.breakout_quality.continuous_target import StrategyAlignedContinuousTargetSpec
-    from filters.breakout_quality.daily_ranker_data import (
-        compute_daily_opportunity_target_batch, _build_daily_target_contract,
-    )
     policy = get_continuous_ranker_target_policy(composition.auxiliary_target_id)
     if policy.materialization_mode != CONTINUOUS_RANKER_TARGET_MATERIALIZATION_DAILY_COMPONENT:
         raise ValueError("auxiliary task requires a strategy-agnostic daily component")
@@ -31,7 +29,7 @@ def attach_daily_auxiliary(group_table, frames, *, composition, sample_end):
         selected = np.flatnonzero(complete)
         if not len(selected):
             continue
-        batch = compute_daily_opportunity_target_batch(
+        batch = target_builder(
             frame, positions[selected], spec=spec, target_id=str(policy.component_target_id),
         )
         ends = pd.DatetimeIndex(frame.index).to_numpy()[positions[selected] + horizon]
@@ -42,7 +40,7 @@ def attach_daily_auxiliary(group_table, frames, *, composition, sample_end):
     group_table["joint_auxiliary_maturity"] = maturity
     return {
         "composition": composition.as_dict(),
-        "target_contract": _build_daily_target_contract(
+        "target_contract": target_contract_builder(
             policy.contract_kind, spec=spec, risk_param_policy=None,
         ),
         "universe": "all_primary_feature_eligible_daily_stock_days_independent_of_primary_label",

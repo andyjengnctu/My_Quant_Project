@@ -2284,6 +2284,8 @@ def load_daily_universal_ranker_data(
         daily_summary["joint_supervision"] = attach_daily_auxiliary(
             group_table, tuple(samples.frames), composition=execution_recipe.joint_training,
             sample_end=sample_end,
+            target_builder=compute_daily_opportunity_target_batch,
+            target_contract_builder=_build_daily_target_contract,
         )
     # ``events`` is retained only for the shared bundle interface; one row now equals one
     # stock-day rather than a breakout event.
