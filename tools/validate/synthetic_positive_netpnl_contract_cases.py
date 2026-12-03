@@ -129,7 +129,10 @@ class PositiveNetPnlContractCases(TestCase):
                     settings.dl_sources[classification_id].experiment_profile)
                 rank_recipe = get_continuous_ranker_execution_recipe(rank_profile.name)
                 classification_recipe = get_continuous_ranker_execution_recipe(positive_profile.name)
-                self.assertEqual(rank_profile.continuous_target_id, positive_profile.continuous_target_id)
+                # Independent Rank and Positive sources may supervise different
+                # outcomes; each must agree with its own canonical recipe.
+                self.assertEqual(rank_profile.continuous_target_id, rank_recipe.continuous_target_id)
+                self.assertEqual(positive_profile.continuous_target_id, classification_recipe.continuous_target_id)
                 self.assertEqual(rank_recipe.training_policy.target_builder, 'scalar_pairwise')
                 self.assertTrue(rank_recipe.training_policy.uses_pairwise_loss)
                 self.assertEqual(classification_recipe.training_policy.target_builder, 'netpnl_positive_binary')

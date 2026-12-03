@@ -1165,6 +1165,7 @@ def _validate_strategy_comparison_arm_runtime(settings: StrategyComparisonSettin
             rank_profile = get_breakout_quality_experiment_profile(primary.experiment_profile)
             positive_profile = get_breakout_quality_experiment_profile(classifier.experiment_profile)
             from core.breakout_quality_runtime import get_continuous_ranker_training_policy
+            ranking = get_continuous_ranker_training_policy(rank_profile.training_objective)
             classification = get_continuous_ranker_training_policy(positive_profile.training_objective)
             from core.positive_score_admission import uses_model_positive_decision
             if uses_model_positive_decision(options):
@@ -1178,13 +1179,16 @@ def _validate_strategy_comparison_arm_runtime(settings: StrategyComparisonSettin
                     or classifier.score_source != primary.score_source
                     or primary.filter_id != classifier.filter_id
                     or primary.model_architecture != classifier.model_architecture
-                    or rank_profile.continuous_target_id != positive_profile.continuous_target_id
+                    or ranking.target_builder != "scalar_pairwise"
+                    or not ranking.uses_pairwise_loss
+                    or classification.target_builder != "netpnl_positive_binary"
+                    or classification.loss_handler != "categorical_cross_entropy"
                     or rank_profile.score_calibration is not None
                     or positive_profile.score_calibration is not None
                     or classification.categorical_class_count != 2
                     or classification.categorical_primary_class != 1
                     or not column_valid):
-                raise ValueError(f"arm {key} requires matching PIT NetPnL rank and independent binary Positive DL")
+                raise ValueError(f"arm {key} requires compatible PIT rank and independent binary Positive DL")
         if ranking_policy_has_validation(arm.dl_runtime_mode, 'exact_score'):
             if options.get("preserve_k_r0") is not True:
                 raise ValueError(f"arm {key} Score constrained必須preserve_k_r0=True")

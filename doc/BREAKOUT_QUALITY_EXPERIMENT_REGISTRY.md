@@ -4,6 +4,23 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-03 Breakout Min/P16：MR-0008 Rank × MR-0007 Positive（使用者明確授權）
+
+配號前完整掃描本 Registry、Experiment Log、現行設定及 Git 全分支兩個歷史策略 owner 的 236 份不同宣告快照／250 個歷史 arm 契約，未發現相同 CX＋CP 組合。歷史 C142／C143 是 CJ T40 Rank＋CW T40 Positive，C195／C196 是 CI R40 Rank＋CO NetPnL Rank 等權融合，C127／C128 是 CO NetPnL Rank＋CQ T40-pretrained NetPnL Positive；C131／C132 是 CO＋CP 的 Daily entry，均非本次 treatment。完整來源與檢查分母：`outputs/audit/breakout_quality/one_time/cx_cp_dual_20261203/historical_contract_search.json`。永久策略號已占至 C221；只新增下列兩個 SR 身分，不新增 MR、Target、DL Source 或模型 FIT。
+
+| 科學身分 | Rank／Positive | Selector | 初始執行契約 |
+|---|---|---|---|
+| SR-C222 | MR-0008／MR-13CX FIT v1／CONT13CX_ROLL ＋ MR-0007／MR-13CP FIT v4／CONT13CP_ROLL | Exact K/R0 | Replay v1；C125 的唯一變數 CO→CX；C147 的唯一變數加入既有 CP Positive |
+| SR-C223 | 同 C222 的兩個獨立 PIT 來源 | Direct No-K/No-R0 | Replay v1；C126 的唯一變數 CO→CX；C148 的唯一變數加入既有 CP Positive |
+
+Positive 固定 `positive_score_column=positive_p_positive`、嚴格 `P(NetPnL>0)>0.5`；不是 CX 的絕對 T40／NetPnL 正值機率，也不混分。CX 沿用原全體合法同日股票的預期 pair-win 分數，不改對手母體。保留原 P16 每 Seed／日期生效參數、正常／延續與 origin lifecycle、最新合法資訊日、缺分數／0050、掛單成交、費稅、現金／持倉、退出及 tie-break；兩源各依原 FIT 的同 Seed／fold／資訊日及各自合法 cutoff 驗證，不強行把不同 Target 的訓練截止日改為相同。禁止補值、fallback、第三 DL、重訓、inference/rescore、Optimizer、calibration 或門檻搜尋。
+
+只重組既有 generic rank＋Positive capability；Summary 為 roster 唯一 owner，Compare／Forward／Rolling／Robustness 從同一名單派生。新 contrasts 按 **right−left** 登錄 `C147-C222`、`C125-C222`、`C96-C222`、`C148-C223`、`C126-C223`、`C96-C223`、`C222-C223`。C107／C109、C123／C124 為補充，同家族無 DL 控制為 C96；其他 34 個現役 arm、Training Model MR-0005、C181／C217、C210、Trading 與 MR-0017／0018／C218～C221 退役歷史保持。
+
+E13 現有 Oracle inventory 沒有「T40 真值排名＋P16 NetPnL 真值正負」雙 Target binding／映射；不能共用 C125／C126 的 NetPnL 排名 Oracle，也不能借用 C147／C148 無 Positive 的 T40 Oracle。因此本組 **Oracle=`CONTRACT_UNRESOLVED / NOT_RUN`**，沿用既有無 Oracle 的 Summary binding，數值保持空白；不新增 Oracle／報表規則或市場計算，不影響已唯一確定的實際雙 DL Replay 契約。
+
+執行範圍：必要 PIT／兩源資訊日與缺值／跨 fold／Selector／原契約與 Trading 隔離自檢、正式 `python apps/run_bundle.py` 完整 PASS，然後原 frozen `2021-01-01～2026-03-02`／Seed42 Rolling；新兩 arm RUN、原 34 arm 依完整 identity REUSE。主要 Exact 需同時比 C125 及 C147 RoMD 更高且 MDD 不增加；Direct 同樣完整報告 C126／C148／C96，混合證據僅支持部分假說。初始狀態=`IMPLEMENTED / INPUT_CONTRACT_VERIFIED / FORMAL_PENDING / SEED42_ROLLING_AUTHORIZED / MARKET_RESULTS_PENDING / FOUR_SEED_NOT_RUN / NO_TRADING`。即使結果佳也先交回原聊天，不自行四 Seed、調參、退役或 Trading promotion；未測四 Seed 不是 FAIL／0 of 4。2021 起為迭代研究 OOS，2026 部分年，Q01／current-vintage／quote-adjacency 限制保留。
+
 ### 2026-12-03 Dynamic T40 consumption anchor 核對：既有契約 REUSE
 
 使用者授權先檢查是否已有完全相同有效契約，再決定是否分配新策略。實測確認 **MR-0005／MR-13CJ FIT v2 × Breakout Min/P16 的 C107 Exact、C109 Direct（各 Replay v2）已是所要求的 Dynamic Re-scoring**：daily-eligible profile 經共用 runtime capability，在原策略每次候選評分時取 canonical 最新已完成報價日的 PIT score，正常與延續均適用；不沿用訊號日 frozen score，當日缺分數亦不回退舊值。原 origin params、候選／續掛與掛單 lifecycle、Selector、費稅及 Trading 均保持。
