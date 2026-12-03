@@ -5971,3 +5971,47 @@ Global／Breakout Daily ρ 與 Pair 相對 CX 改善，但 Global 每日 Top-10 
 **合法性、狀態與限制。** 兩源實際資訊日、值／missing mask、fold、cutoff、嚴格 admission 與發布 post-gate cohort 全部一致；原 36 臂完整科學績效 REUSE 且相同，只有新兩臂 RUN。舊正確 PIT／Replay／P16 與歷史 MR-0017／0018 保持，無 Optimizer／Oracle 市場重算。候選日、供給／缺口、真正競爭日、Payoff／勝率／成交率及逐年數字完整保留於同一 canonical result／CSV；每臂沿自身真實 cash／holdings 路徑，重複候選日不是獨立 outcomes，不宣稱共同候選即共同前置狀態。`SEED42_ROLLING_COMPLETE / RESULT_AVAILABLE_PENDING_REVIEW / FOUR_SEED_NOT_RUN / NO_TRADING`；沒有新四 Seed、額外模型／loss／門檻調整、退役或 promotion。混合 Target Oracle 仍 `CONTRACT_UNRESOLVED / NOT_RUN`；既有 C222／C223 四 Seed 僅為參照。2021 起為 frozen iterative OOS，非 untouched holdout／顯著性；2026 策略是部分年，Q01／current-vintage／quote-adjacency 限制保留。
 
 **唯一結果來源與完整 evidence。** `outputs/research/breakout_quality/experiments/cx_breakout_bce_20261203/scientific_acceptance_and_results.json`（SHA256=`f886319f7b766c3783695b0966ec1172c0d52002856d4899eac2c736551a59ae`），其中指向六折 manifest／checkpoint／PIT、Model SOP、immutable Strategy Compare 及原控制來源；同目錄 `official_metrics.csv`、`official_yearly.csv`、`model_year_fold_metrics.csv`、`per_fold_phase_pairs.csv`、`pair_counts_by_day_fold_epoch.csv`、`pair_counts_by_epoch.csv` 與兩臂 PIT 消費證據保留全部正負數字。以上均直接讀取正式 owner，工程驗收／打包／同步流水帳不列入本研究日誌。
+
+## 2026-12-03 MR-0020：Positive＋Daily T40 同步交替多任務，C226／C227 Seed42 配對結果
+
+使用者明確授權只退役 C224／C225 的現行策略接線；永久 IDs、Replay v1／結果與 MR-0019 identity／FIT v1 工件保留，沒有將 MR-0019 退役。新 MR-0020／FIT v1、CONT0020_ROLL、C226 Exact／C227 Direct 各 Replay v1；歷史查重未見同一 joint scientific identity。共享原 300×10 stock＋0050 InceptionTime，primary 沿 MR-0007／CP FIT v4 的成熟 P16 full-cycle NetPnL>0 CE，六折 ordered FIT sample SHA／same-seed teacher 完全相同；auxiliary scalar Head 對額外 Daily stock-days 學原 canonical continuous T40 raw R、完整 maturity、SmoothL1 beta=1R。事前唯一固定每批 primary→等 batch-size auxiliary 的 1:1 Adam 更新，無人工 λ 或不同單位 loss 加總；抽樣／Head／shared Adam／BatchNorm 是明列 treatment，非 loss 單變因或 CQ/CR 的預訓練。只按原 primary validation CE/Brier 選 epoch，選定 `[2,2,1,3,2,2]`；輔助不作交易輸出。
+
+frozen 2021-01-01～2026-03-02、Seed42 六折，primary/auxiliary 皆依法在各 phase cutoff 前成熟。新模型 630,589 唯一 PIT scores／100% coverage；主、輔各 2,782,834 row supervision、總 optimizer 55,706 次，兩 task trunk／Head 皆實測 nonzero gradient，inactive Head 為零。Global 成熟 NetPnL cohort 72,249、Breakout 10,985；與 CP 相同真值／cohort，分類補充使用既有 metric owner，正式 SOP schema 不變。
+
+| 模型／成熟 cohort | N | PR-AUC | AUC | Brier | ECE10 | P>.5 |
+|---|---|---|---|---|---|---|
+| CP/global | 72249 | 0.376110 | 0.485368 | 0.355249 | 0.301603 | 13936 |
+| CP/breakout | 10985 | 0.424013 | 0.499235 | 0.361814 | 0.309342 | 1945 |
+| joint/global | 72249 | 0.372125 | 0.481010 | 0.369999 | 0.341134 | 6923 |
+| joint/breakout | 10985 | 0.419599 | 0.487786 | 0.385407 | 0.358881 | 917 |
+
+Global raw NetPnL daily ρ：CP 0.003422→joint 0.032037；pair concordance 0.511236→0.516749，但 pooled ρ −0.012223→−0.022567。Breakout daily ρ 0.053077→0.031575、top−bottom NetPnL −921.686279→−1846.583374；competitive TopK raw lift 761.958656→1418.160774 有局部改善。兩公平分類 cohort 的 PR-AUC/AUC/Brier/ECE 均惡化，固定 >0.5 供給約減半；primary Model Gate 仍 FAIL（pooled ρ），不是整體 Positive 品質改善。原正式 controlled single-seed capability 合法容許兩臂完成市場測試，標受控 WARN，未修改 Gate。
+
+Rank 固定 MR-0008／CX FIT v1，僅 Positive CP→新 joint；C226 vs C222 同 Exact K/R0，C227 vs C223 同 Direct No-K/No-R0。日期／P16／費稅／出場／每日資訊日／正常延續／嚴格 P>.5 admission 與缺值處理沿原契約。兩臂獨立且同等重要：
+
+| 策略 | RoMD | 總報酬% | MDD% | EV(A) | Payoff | Win% | Trades | Fill% | Exposure% |
+|---|---|---|---|---|---|---|---|---|---|
+| C222 | 16.325006 | 177.237185 | 10.856692 | 0.851968 | 4.187588 | 44.404332 | 277 | 98.226950 | 68.780586 |
+| C226 | 8.771561 | 84.236782 | 9.603297 | 1.341224 | 5.340310 | 36.746988 | 166 | 100.000000 | 40.985993 |
+| C223 | 15.152193 | 170.947543 | 11.281933 | 0.926958 | 4.300242 | 44.727273 | 275 | 97.517730 | 65.172941 |
+| C227 | 9.774881 | 77.376369 | 7.915737 | 1.096825 | 5.303772 | 38.181818 | 165 | 100.000000 | 39.276066 |
+
+| right−left | ΔRoMD | ΔReturn pp | ΔMDD pp | ΔEV(A) | ΔTrades |
+|---|---|---|---|---|---|
+| C222-C226 | -7.553445 | -93.000403 | -1.253395 | 0.489256 | -111 |
+| C223-C227 | -5.377312 | -93.571174 | -3.366196 | 0.169867 | -110 |
+
+逐年 return%（2026 僅至 03-02）：
+
+| 年 | C222 | C226 | C223 | C227 |
+|---|---|---|---|---|
+| 2021 | 12.488565 | 6.440740 | 12.088080 | 6.440740 |
+| 2022 | -2.482579 | -3.622381 | -0.469028 | 0.958602 |
+| 2023 | 61.872332 | 43.372499 | 53.230273 | 30.050791 |
+| 2024 | 12.499237 | -1.134460 | 14.061760 | -0.389667 |
+| 2025 | 28.168942 | 20.608060 | 29.434516 | 19.259234 |
+| 2026 | 8.281908 | 5.052196 | 7.357599 | 6.840311 |
+
+實際候選 pass/reject/missing：C226=89575/4898/81848/2829（依序為 pre-gate/pass/reject/missing）；C227=87073/4831/79445/2797（依序為 pre-gate/pass/reject/missing）；動態資訊日／分數／缺值遮罩／嚴格 admission／published cohort mismatch 全為 0。正式 Broker-Cash 兩 scenario RUN、其餘 36 REUSE，原控制數值不變。供給／true competition、normal/extended、逐年、所有已實驗背景 contrasts 與相同候選 score/admission 對照見原正式報表及完整結果；各 arm 現金／持倉路徑不同，不能作單一選股因果。
+
+結果決策=`SEED42_ROLLING_COMPLETE / RESULT_AVAILABLE_PENDING_REVIEW / MODEL_GATE_FAIL / CONTROLLED_WARN / NO_TRADING`；不以 Exact 決定 Direct Gate 或反向，也未以 C96 取代強控制。既有 C222/C223 四 Seed 僅 legal REUSE（平均 RoMD 10.789988／8.838211），新模型／策略跨 Seed NOT_RUN（不是 FAIL）。雙 Target Oracle CONTRACT_UNRESOLVED／NOT_RUN；未借用 C125/C147。2021+ iterative OOS、2026 部分年、Q01／current-vintage／quote-adjacency 邊界不變。沒有新增其它模型、變體／λ／threshold／epoch OOS 搜尋、其它退役或 Trading promotion。主結果：`outputs/research/breakout_quality/experiments/positive_joint_t40_20261203/scientific_acceptance_and_results.json`，SHA256=`9183d96aa3b8b72b92ca3104e568f57ea2820a5cb7ed8e070b7a6c91bc167294`。
