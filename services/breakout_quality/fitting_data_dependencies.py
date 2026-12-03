@@ -145,10 +145,19 @@ class FitDataDependencies:
             'teacher_lineage': {**lineage, 'fold_teacher_as_of_sha256': digest},
         }
 
+    def _primary_cutoff_evidence(self, fit_cutoff):
+        if "joint_supervision" not in self.summary:
+            return {}
+        if fit_cutoff is None:
+            raise ValueError("joint supervision requires an explicit primary teacher cutoff")
+        from pandas import Timestamp
+        return {"primary_target_information_cutoff": str(Timestamp(fit_cutoff).date())}
+
     def forward_source(self, *, fit_cutoff: Any | None = None) -> dict[str, Any]:
         """Exact V1 Forward source schema; never introduce a second fitting identity."""
         summary, target = self.summary, self.target
         return {
+            **self._primary_cutoff_evidence(fit_cutoff),
             **({"joint_supervision": summary["joint_supervision"]} if "joint_supervision" in summary else {}),
             "dataset": summary.get("dataset"),
             "dataset_policy": summary.get("policy"),
@@ -176,6 +185,7 @@ class FitDataDependencies:
         """Exact V2 PIT Fold source schema; preserve historical FitKey bytes."""
         summary, target = self.summary, self.target
         result = {
+            **self._primary_cutoff_evidence(fit_cutoff),
             **({"joint_supervision": summary["joint_supervision"]} if "joint_supervision" in summary else {}),
             "dataset_policy": summary.get("policy"),
             "dataset_storage_schema_version": summary.get("dataset_storage_schema_version"),
@@ -386,7 +396,7 @@ def forward_publication_fit_dependency_issues(
     if is_mintrade40 and (fit_cutoff is None or not isinstance(published_forward_fit_source, Mapping)):
         return ('MinTrade40 original Forward FIT source witness missing',)
     source = FitDataDependencies(source_dataset, source_target).rolling_source(
-        fit_cutoff=fit_cutoff,
+        fit_cutoff=expected_fold_source.get("primary_target_information_cutoff", fit_cutoff),
         daily_training_universe_start_date=(
             source_dataset.get("training_universe_start_date")
             if "training_universe_start_date" in expected_fold_source else None

@@ -92,3 +92,17 @@ def auxiliary_pool_evidence(group_table, ids, *, cutoff):
         "information_end": str(pd.Timestamp(rows.date.max()).date()),
         "maturity_end": str(pd.Timestamp(rows.joint_auxiliary_maturity.max()).date()),
     }
+
+
+def model_information_cutoff(group_table, *, primary_cutoff, exclusive_cutoff, composition):
+    """A multi-task model must disclose the latest information used by either task.
+
+    Primary teacher lineage keeps its own original maturity cutoff. This combined
+    model timestamp is metadata, never a new supervision or epoch-selection boundary.
+    """
+    primary = pd.Timestamp(primary_cutoff).normalize()
+    if composition is None:
+        return primary
+    ids = legal_auxiliary_pool(group_table, cutoff=exclusive_cutoff)
+    auxiliary = pd.Timestamp(group_table.iloc[ids].joint_auxiliary_maturity.max()).normalize()
+    return max(primary, auxiliary)

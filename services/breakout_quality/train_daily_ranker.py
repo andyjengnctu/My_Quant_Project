@@ -1870,7 +1870,12 @@ def run(args) -> int:
         split_path, index=False, encoding="utf-8-sig"
     )
 
-    information_cutoff = str(pd.Timestamp(bundle.group_table.iloc[split.selection_ids]["label_eval_end_date"].max()).date())
+    from filters.breakout_quality.joint_supervision import model_information_cutoff
+    information_cutoff = str(model_information_cutoff(
+        bundle.group_table,
+        primary_cutoff=bundle.group_table.iloc[split.selection_ids]["label_eval_end_date"].max(),
+        exclusive_cutoff=split.report["oos_start_date"], composition=getattr(bundle.profile, "joint_training", None),
+    ).date())
     split_metrics = {
         "inner_train": _empty_split_metrics(len(split.inner_train_ids), "full-refit後不重跑整段inner train以避免重複daily window materialization"),
         "validation": validation_metrics,

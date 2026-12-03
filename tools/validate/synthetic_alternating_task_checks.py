@@ -9,7 +9,7 @@ def append_alternating_task_checks(check, check_true):
     import torch
     from core.alternating_task_contract import AlternatingTaskComposition
     from core.breakout_quality_runtime import TRAINING_OBJECTIVE_DAILY_NETPNL_POSITIVE_BINARY
-    from filters.breakout_quality.joint_supervision import legal_auxiliary_pool
+    from filters.breakout_quality.joint_supervision import legal_auxiliary_pool, model_information_cutoff
     from filters.breakout_quality.torch_runtime import resolve_torch_execution_plan
     from services.breakout_quality.alternating_tasks import AlternatingTaskState
     from services.breakout_quality.train_continuous_ranker import _train_epoch
@@ -54,6 +54,12 @@ def append_alternating_task_checks(check, check_true):
     context = np.empty((7, 0), np.float32)
     labels = np.array([0, 1, 1, 0, np.nan, np.nan, np.nan], np.float32)
     composition = AlternatingTaskComposition("daily_terminal_mae_gated_t40_v1")
+    check("joint_cutoff_includes_newer_auxiliary_maturity",
+          model_information_cutoff(table, primary_cutoff="2019-02-01", exclusive_cutoff="2020-01-01", composition=composition),
+          pd.Timestamp("2019-03-01"))
+    check("single_task_cutoff_keeps_original_teacher_semantics",
+          model_information_cutoff(table, primary_cutoff="2019-02-01", exclusive_cutoff="2020-01-01", composition=None),
+          pd.Timestamp("2019-02-01"))
     records = []
     for source in (table, poisoned):
         model.load_state_dict(initial)

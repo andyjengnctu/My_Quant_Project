@@ -509,7 +509,12 @@ def _fold_contract_payload(args, bundle, fold, ids: dict[str, Any]) -> dict[str,
     train_ids = ids["train_ids"]
     validation_ids = ids["validation_ids"]
     score_ids = ids["score_ids"]
-    cutoff = label_end_dates.iloc[final_ids].max()
+    primary_cutoff = label_end_dates.iloc[final_ids].max()
+    from filters.breakout_quality.joint_supervision import model_information_cutoff
+    cutoff = model_information_cutoff(
+        bundle.group_table, primary_cutoff=primary_cutoff,
+        exclusive_cutoff=fold["score_start"], composition=getattr(bundle.profile, "joint_training", None),
+    )
     outer_selection_start = _iso_timestamp(
         bundle.outer_policy.get("selection_start_date"), field_name="selection_start_date"
     )
@@ -578,7 +583,7 @@ def _fold_contract_payload(args, bundle, fold, ids: dict[str, Any]) -> dict[str,
             "allow_tf32": bool(args.allow_tf32),
         },
         "source_contract": FitDataDependencies.from_bundle(bundle).rolling_source(
-            fit_cutoff=cutoff,
+            fit_cutoff=primary_cutoff,
             daily_training_universe_start_date=(
                 str(training_universe_start.date())
                 if str(bundle.profile.training_sample_scope)
