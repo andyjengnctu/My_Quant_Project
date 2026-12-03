@@ -4,6 +4,13 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-03：C226／C227 精準退役（使用者明確授權；覆蓋下列歷史 active 狀態）
+
+**SR-C226 Exact／SR-C227 Direct = RETIRED_FROM_CURRENT_RESEARCH / REPLAY_V1_ID_RESERVED / SEED42_RESULTS_READ_ONLY / NO_TRADING。** 移除兩臂的 Summary roster、runtime arms、Compare Suite contrasts 與無 active strategy consumer 的 CONT0020_ROLL 策略來源接線；歷史 DL source ID 永久保留。MR-0020 模型 scientific identity／FIT v1、profile／architecture 與所有 checkpoint／PIT／admission／Model SOP／原結果／SHA 保留，不因失去策略 consumer 而退役；現行模型展示依 canonical Summary SSOT 派生。C222／C223、MR-0007 CP FIT v4、MR-0008 CX FIT v1、C181／C217、Original Trading 與其他現行策略不變；不恢復 C224／C225、MR-0017／0018 或其他退役身分。退役依據是原 Seed42 兩 selector 的完整正負結果及使用者決策，不改寫原始研究證據，不回收 ID，不執行新 FIT／score／Replay／Oracle／四 Seed。
+
+
+本輪另完成使用者限定的無編號一次性唯讀「CP conditioned on CX 獨立增量／時間穩定性」研究：固定 MR-0007／CP FIT v4、MR-0008／CX FIT v1、Seed42，僅消費原 P16 真值與 C147／C148／C222／C223 工件。事前分支檢驗後決策為 **TIME_LABEL_TEACHER_SHIFT_FIRST / COMPLETE_STOP_NO_FOLLOWUP_STARTED**；局部條件經濟訊號與前端負結果並存，不支持直接啟動校準，也非證明 Positive 永久無用。自然成熟口徑排除 2,208 筆研究終點強制平倉，與原 SOP 分母分開。定量結果與限制見唯一 Experiment Log 同日條目；完整證據 `outputs/audit/breakout_quality/one_time/cp_cx_incremental_20261203/result.json`，SHA256=`c3d10887c519990246788ece8aaba5a3e4cb4537e6ee944179e6d46223fd739d`。未分配新 MR／SR／Target／模型或策略版本；未啟動任何後續研究、校準或 Trading promotion。
+
 ### 2026-12-03：C224／C225 精準退役；Positive 同步雙任務（使用者明確授權）
 
 全分支四個 canonical owner 的 319 份不同宣告快照、Registry／Log 與 current owners 查重，未見相同 P16 Positive＋Daily T40 同步交替 FIT；最高 numeric MR=19、C=225。來源：`outputs/research/breakout_quality/experiments/positive_joint_t40_20261203/historical_contract_search.json`。先永久登錄 **MR-0020**，profile=`daily_universal_netpnl_positive_joint_t40_v1`、FIT v1、`ARCH-inception_time_multi_task_v1`；DL=`DL-CONT0020-ROLL`／`CONT0020_ROLL`。新增 **SR-C226 Exact K/R0／SR-C227 Direct No-K/No-R0**，各 Replay v1。只退役 C224／C225 的現行 roster／runtime arms／contrasts／consumer bindings；MR-0019 的 scientific identity、FIT v1、合法 checkpoint／PIT 與原結果保持，模型研究顯示依 Summary SSOT 消費關係派生，不把失去策略 consumer 當成模型退役。原兩臂／永久 ID／Replay v1／結果／SHA 保留只讀；MR-0017／0018、C218～C221 維持退役。

@@ -6015,3 +6015,23 @@ Rank 固定 MR-0008／CX FIT v1，僅 Positive CP→新 joint；C226 vs C222 同
 實際候選 pass/reject/missing：C226=89575/4898/81848/2829（依序為 pre-gate/pass/reject/missing）；C227=87073/4831/79445/2797（依序為 pre-gate/pass/reject/missing）；動態資訊日／分數／缺值遮罩／嚴格 admission／published cohort mismatch 全為 0。正式 Broker-Cash 兩 scenario RUN、其餘 36 REUSE，原控制數值不變。供給／true competition、normal/extended、逐年、所有已實驗背景 contrasts 與相同候選 score/admission 對照見原正式報表及完整結果；各 arm 現金／持倉路徑不同，不能作單一選股因果。
 
 結果決策=`SEED42_ROLLING_COMPLETE / RESULT_AVAILABLE_PENDING_REVIEW / MODEL_GATE_FAIL / CONTROLLED_WARN / NO_TRADING`；不以 Exact 決定 Direct Gate 或反向，也未以 C96 取代強控制。既有 C222/C223 四 Seed 僅 legal REUSE（平均 RoMD 10.789988／8.838211），新模型／策略跨 Seed NOT_RUN（不是 FAIL）。雙 Target Oracle CONTRACT_UNRESOLVED／NOT_RUN；未借用 C125/C147。2021+ iterative OOS、2026 部分年、Q01／current-vintage／quote-adjacency 邊界不變。沒有新增其它模型、變體／λ／threshold／epoch OOS 搜尋、其它退役或 Trading promotion。主結果：`outputs/research/breakout_quality/experiments/positive_joint_t40_20261203/scientific_acceptance_and_results.json`，SHA256=`9183d96aa3b8b72b92ca3104e568f57ea2820a5cb7ed8e070b7a6c91bc167294`。
+
+
+## 2026-12-03 CP conditioned on CX：一次性唯讀增量／時間穩定性與 C226／C227 退役
+
+使用者只授權 C226／C227 精準退役及本研究。兩臂退出 active roster／runtime／contrasts／consumer；永久 ID、Replay v1、原始正負結果與所有工件保留。MR-0020 identity／FIT v1／模型註冊保留，無 active strategy consumer 的展示由 Summary 派生；其他現行策略及 Trading 不變。
+
+**固定契約。** MR-0007／MR-13CP FIT v4 `positive_p_positive`、MR-0008／MR-13CX FIT v1 原 full-universe expected pair-win score，Seed42 六折，2021-01-01～2026-03-02；只讀原正式 P16 full-cycle broker NetPnL 及 C147／C148／C222／C223 候選／admission／execution。分組與四個決策出口先凍結，無訓練／refit／rescore／market Replay／Optimizer／Oracle／新四 Seed。相同 ticker × information date × origin × candidate type × actionable date 配對；同日比較同時固定資訊日及可執行日。分組用事前 CX 四分位／Top1／Top10 與原嚴格 p>0.5，不作閾值或擬合。
+
+**分母／真值。** 原 630,589 PIT keys；原 SOP 72,249 個成熟含 terminal outcomes，依 canonical cache 強制平倉旗標排除 2,208（2025=635，2026=1,573），自然成熟 Global／B_t=70,041／10,471。2026 自然成熟僅 1,568，positive rate 19.9617%、mean p 2.3177%；不能將短期已結束交易的 censor 選擇誤作全體標籤分布。C147／C148 pre-gate 96,485／94,774 觀測，distinct origin episodes 10,188／10,119，自然成熟且兩源可得 60,958／59,469；延續觀測與共同個股／日期不是獨立樣本。
+
+| 固定 CX 候選上的 CP | N | Base rate | Mean p | AUC | PR-AUC | Brier | ECE10 | pass／reject 平均 raw NetPnL（TWD） |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| C147 Exact 原候選 | 60958 | 0.378753 | 0.234822 | 0.502279 | 0.367735 | 0.339962 | 0.287816 | 1724.857945／1748.684906 |
+| C148 Direct 原候選 | 59469 | 0.376061 | 0.235489 | 0.502031 | 0.366851 | 0.339051 | 0.288961 | 1250.480602／1807.998317 |
+
+**前端／時間。** 原 CX Top10 的 CP pooled AUC Exact／Direct=0.453823／0.452064；pass／reject raw NetPnL 均值 Exact=2,378.935194／1,956.308429 TWD，Direct=1,315.393549／2,428.846252 TWD。固定同資訊／可執行日及 CX bucket 的 CP 高低半組，在 Top10 的等日期 NetPnL 差（2021～2025）Exact=+1664.980426／−2386.289346／−1812.983208／−565.163641／+1798.775362 TWD；Direct=+187.274410／−726.253747／−570.145348／−939.634228／+1063.886406 TWD。局部增量不能外推為穩定獨立前端能力；粗分桶仍留 residual CX 差異。2026 gate 無 pass，部分前端比較 no power；不補值。原 inner-validation 六折 Brier=0.312174／0.279127／0.304542／0.299143／0.271598／0.321668；現存 validation_scores 是 final-refit 歷史預測，不能冒充獨立 holdout 校準資料。
+
+**既有策略路徑。** C147→C222 RoMD 8.939947→16.325006、return 123.948804%→177.237185%、MDD 13.864502%→10.856692%、曝險 91.497274%→68.780586%；C148→C223 對應 8.550521→15.152193、138.866956%→170.947543%、16.240659%→11.281933%、84.631672%→65.172941%。共同 exact candidate observations 90,877／89,277；共同實際入場僅 55／62。兩組改善伴隨供給與持倉路徑變化，不能拆成同現金狀態的選股因果或把 teacher TWD 均值當實際策略 EV(A)。
+
+**決策／停止。** **TIME_LABEL_TEACHER_SHIFT_FIRST**：局部經濟效果與年度／前端反轉並存；不滿足 GO 校準所需穩定增量，也不足宣稱永久無增量。先釐清 teacher／label／成熟選擇及 distribution shifting 的研究優先性，非授權任何新模型、校準或 semantic 修正。原 teacher、class sign、PIT、cache 完整 identity、原 truth float32 parity 未發現錯接；fold refit、teacher 年度與市場共同變化，本研究不能識別單一原因。歷史 CQ／CR、DK／DJ、MR-0020、MR-0017～19、舊 CP／CT isotonic、日內／Positive-only／資料擴充已逐項查核，未開第二份研究隊列。完整逐年、分組、raw TWD／合法對應 R、供給、交易、排除帳、來源及凍結計畫見 `outputs/audit/breakout_quality/one_time/cp_cx_incremental_20261203/result.json`，SHA256=`c3d10887c519990246788ece8aaba5a3e4cb4537e6ee944179e6d46223fd739d`。2021+ 為 iterative OOS，2026 部分年／censor 選擇、Seed42、Q01／current-vintage／quote-adjacency 邊界保留；建議到此停止，未啟動後續研究。

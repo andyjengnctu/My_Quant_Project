@@ -109,7 +109,7 @@ STRATEGY_COMPARE_SUITES = {
         # A compact connected contrast graph supports each selected model
         # versus C96 plus the matched CK/CJ label contrast. Historical AO/CH
         # contrasts remain registered and filter out with their inactive arms.
-        "contrast_ids": ('C189-C96', 'C190-C96', 'C189-C190', 'C189-C106', 'C190-C118', 'C186-C183', 'C97-C96', 'C98-C97', 'C98-C96', 'C103-C96', 'C106-C96', 'C107-C96', 'C109-C96', 'C111-C96', 'C112-C96', 'C118-C96', 'C123-C96', 'C124-C96', 'C125-C96', 'C126-C96', 'C109-C107', 'C111-C112', 'C106-C118', 'C123-C124', 'C125-C126', 'C123-C125', 'C124-C126', 'C147-C107', 'C148-C109', 'C147-C148', 'C153-C97', 'C154-C97', 'C153-C107', 'C154-C109', 'C154-C153', 'C155-C97', 'C156-C97', 'C155-C156', 'C155-C153', 'C156-C154', 'C157-C97', 'C158-C97', 'C157-C158', 'C157-C153', 'C158-C154', 'C181-C217', 'C179-C217', 'C147-C222', 'C125-C222', 'C96-C222', 'C148-C223', 'C126-C223', 'C96-C223', 'C222-C223', 'C222-C226', 'C223-C227', 'C125-C226', 'C147-C226', 'C96-C226', 'C126-C227', 'C148-C227', 'C96-C227', 'C226-C227'),
+        "contrast_ids": ('C189-C96', 'C190-C96', 'C189-C190', 'C189-C106', 'C190-C118', 'C186-C183', 'C97-C96', 'C98-C97', 'C98-C96', 'C103-C96', 'C106-C96', 'C107-C96', 'C109-C96', 'C111-C96', 'C112-C96', 'C118-C96', 'C123-C96', 'C124-C96', 'C125-C96', 'C126-C96', 'C109-C107', 'C111-C112', 'C106-C118', 'C123-C124', 'C125-C126', 'C123-C125', 'C124-C126', 'C147-C107', 'C148-C109', 'C147-C148', 'C153-C97', 'C154-C97', 'C153-C107', 'C154-C109', 'C154-C153', 'C155-C97', 'C156-C97', 'C155-C156', 'C155-C153', 'C156-C154', 'C157-C97', 'C158-C97', 'C157-C158', 'C157-C153', 'C158-C154', 'C181-C217', 'C179-C217', 'C147-C222', 'C125-C222', 'C96-C222', 'C148-C223', 'C126-C223', 'C96-C223', 'C222-C223'),
         "display_name_bases": {'C96': 'Min Base-Finalist-Best / Broker-Cash', 'C97': 'Full Base-Finalist-Best / Broker-Cash', 'C98': 'Full Corrected Same-Signal Agree 4x300 / Broker-Cash', 'C103': 'Min MR-13CG Exact K/R0 / Broker-Cash', 'C106': 'Min MR-13CI Exact K/R0 / Broker-Cash', 'C189': 'Min MR-13CI Rank + MR-13DL R40 Positive Exact K/R0 / Broker-Cash', 'C190': 'Min MR-13CI Rank + MR-13DL R40 Positive Direct No-K No-R0 / Broker-Cash', 'C107': 'Min MR-13CJ Exact K/R0 / Broker-Cash', 'C109': 'Min MR-13CJ T40 Direct No-K No-R0 / Broker-Cash', 'C111': 'Min MR-13K Pure-MFE Control Exact K/R0 / Broker-Cash', 'C112': 'Min MR-13K Pure-MFE Direct No-K No-R0 / Broker-Cash', 'C118': 'Min MR-13CI R40 Direct No-K No-R0 / Broker-Cash', 'C123': 'Min MR-13CO Formal MinTrade Full-cycle NetPnL Exact K/R0 / Broker-Cash', 'C124': 'Min MR-13CO Formal MinTrade Full-cycle NetPnL Direct No-K No-R0 / Broker-Cash', 'C125': 'Min MR-13CO Rank + MR-13CP Positive Exact K/R0 / Broker-Cash', 'C126': 'Min MR-13CO Rank + MR-13CP Positive Direct No-K No-R0 / Broker-Cash', 'C147': 'Min MR-13CX T40 Pairwise-Confidence Exact K/R0 / Broker-Cash', 'C148': 'Min MR-13CX T40 Pairwise-Confidence Direct No-K No-R0 / Broker-Cash', 'C153': 'Full MR-13CJ T40 Exact K/R0 / Broker-Cash', 'C154': 'Full MR-13CJ T40 Direct No-K No-R0 / Broker-Cash', 'C155': 'Full MR-13CZ Rank + MR-13DA Positive Exact K/R0 / Broker-Cash', 'C156': 'Full MR-13CZ Rank + MR-13DA Positive Direct No-K No-R0 / Broker-Cash', 'C157': 'Full MR-13CZ NetPnL Rank Exact K/R0 / Broker-Cash', 'C158': 'Full MR-13CZ NetPnL Rank Direct No-K No-R0 / Broker-Cash', 'C179': 'Daily (Min/P21) No DL / Default Selector / Broker-Cash'},
     },
     # Historical Round-10 suite retained unchanged for artifact interpretation/replay.
@@ -553,18 +553,6 @@ STRATEGY_DL_SOURCES = {
             "options": {"resume": True, "allow_stale_source": False},
         },
     },
-    "CONT0020_ROLL": {
-        "filter_id": "breakout_quality_v1",
-        "model_architecture": "inception_time_multi_task_v1",
-        "experiment_profile": "daily_universal_netpnl_positive_joint_t40_v1",
-        "threshold": None, "score_source": "selection_point_in_time",
-        "single_seed_strategy_conversion_authorized": True,
-        "description": "MR-0020 concurrent Positive and independent Daily T40 auxiliary; primary probability only, controlled Seed42 research.",
-        "forward_scores_builder": {
-            "enabled": True, "builder_type": "selection_pit_from_existing_folds",
-            "options": {"resume": True, "allow_stale_source": False},
-        },
-    },
     "CONT13CO_ROLL": {
         "filter_id": "breakout_quality_v1",
         "model_architecture": "inception_time_v1",
@@ -945,39 +933,6 @@ STRATEGY_COMPARE_ARMS = {
         },
         "robustness_role": "off",
     },
-    "C226": {
-        "replay_contract_version": 1,
-        "name": "Min MR-13CX Rank + MR-0020 Positive Exact K/R0 / Broker-Cash",
-        "description": "Same C222 execution and CX rank; Positive source uses concurrent Daily T40 auxiliary learning.",
-        "param_source": "min_best_broker_cash_rolling_experiment",
-        "param_policy": "base-finalist-best", "rule_policy": "all_off",
-        "dl_enabled": True, "dl_id": "CONT13CX_ROLL",
-        "dl_runtime_mode": "resource-aware-continuous-score-constrained-optimal",
-        "dl_runtime_options": {
-            "preserve_k_r0": True, "constrained_solver": "exact_branch_and_bound_v1", "selection_only": True,
-            "positive_score_column": "positive_p_positive",
-            "positive_dl_id": "CONT0020_ROLL",
-            "positive_probability_threshold": 0.5,
-        },
-        "robustness_role": "off",
-    },
-    "C227": {
-        "replay_contract_version": 1,
-        "name": "Min MR-13CX Rank + MR-0020 Positive Direct No-K No-R0 / Broker-Cash",
-        "description": "Same C223 execution and CX rank; Positive source uses concurrent Daily T40 auxiliary learning.",
-        "param_source": "min_best_broker_cash_rolling_experiment",
-        "param_policy": "base-finalist-best", "rule_policy": "all_off",
-        "dl_enabled": True, "dl_id": "CONT13CX_ROLL",
-        "dl_runtime_mode": "resource-aware-continuous-score-no-k-no-r0",
-        "dl_runtime_options": {
-            "preserve_k": False, "preserve_r0": False,
-            "selection_order": "model_score_desc_then_canonical_tie_v1", "selection_only": True,
-            "positive_score_column": "positive_p_positive",
-            "positive_dl_id": "CONT0020_ROLL",
-            "positive_probability_threshold": 0.5,
-        },
-        "robustness_role": "off",
-    },
     "C147": {
         "replay_contract_version": 2,
         "name": "Min MR-13CX T40 Pairwise-Confidence Exact K/R0 / Broker-Cash",
@@ -1296,15 +1251,6 @@ for _mode in ("oos", "rolling"):
 STRATEGY_COMPARE_CONTRASTS = {
     "C181-C217": {"left": "C181", "right": "C217", "description": "Same Daily P21 Direct: MR-0008 versus MR-0005 rank source (right minus left)"},
     "C179-C217": {"left": "C179", "right": "C217", "description": "Daily P21 MR-0008 Direct versus matched no-DL control (right minus left)"},
-    "C222-C226": {"left": "C222", "right": "C226", "description": "Same CX/P16 Exact: CP Positive replaced by concurrent Positive plus T40 auxiliary (right minus left)"},
-    "C223-C227": {"left": "C223", "right": "C227", "description": "Same CX/P16 Direct: CP Positive replaced by concurrent Positive plus T40 auxiliary (right minus left)"},
-    "C125-C226": {"left": "C125", "right": "C226", "description": "CX plus concurrent Positive Exact versus CO plus CP background; two model sources differ (right minus left)"},
-    "C147-C226": {"left": "C147", "right": "C226", "description": "Same CX/P16 Exact: add concurrent Positive admission (right minus left)"},
-    "C96-C226": {"left": "C96", "right": "C226", "description": "Concurrent Positive plus CX Exact versus P16 no-DL background (right minus left)"},
-    "C126-C227": {"left": "C126", "right": "C227", "description": "CX plus concurrent Positive Direct versus CO plus CP background; two model sources differ (right minus left)"},
-    "C148-C227": {"left": "C148", "right": "C227", "description": "Same CX/P16 Direct: add concurrent Positive admission (right minus left)"},
-    "C96-C227": {"left": "C96", "right": "C227", "description": "Concurrent Positive plus CX Direct versus P16 no-DL background (right minus left)"},
-    "C226-C227": {"left": "C226", "right": "C227", "description": "Same CX and concurrent Positive/P16: Direct versus Exact selector (right minus left)"},
     "C147-C222": {"left": "C147", "right": "C222", "description": "Same CX/P16 Exact: add CP NetPnL Positive (right minus left)"},
     "C125-C222": {"left": "C125", "right": "C222", "description": "Same CP/P16 Exact: replace CO NetPnL rank with CX T40 rank (right minus left)"},
     "C96-C222": {"left": "C96", "right": "C222", "description": "CX rank plus CP Positive Exact versus P16 no-DL (right minus left)"},

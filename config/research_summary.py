@@ -439,10 +439,4 @@ RESEARCH_SUMMARY_ROWS = (
     {'bindings': ({'arm_id': 'C223',
                    'rank_model': ('MR-13CX', 'daily_universal_terminal_mae_gated_t40_probabilistic_pairwise'),
                    'positive_model': ('MR-13CP', 'daily_universal_formal_mintrade_fullcycle_netpnl_positive_binary')},)},
-    {'bindings': ({'arm_id': 'C226',
-                   'rank_model': ('MR-13CX', 'daily_universal_terminal_mae_gated_t40_probabilistic_pairwise'),
-                   'positive_model': ('MR-0020', 'daily_universal_netpnl_positive_joint_t40_v1')},)},
-    {'bindings': ({'arm_id': 'C227',
-                   'rank_model': ('MR-13CX', 'daily_universal_terminal_mae_gated_t40_probabilistic_pairwise'),
-                   'positive_model': ('MR-0020', 'daily_universal_netpnl_positive_joint_t40_v1')},)},
 )
