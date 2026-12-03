@@ -1729,8 +1729,22 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
             _candidate_profile = get_breakout_quality_experiment_profile(_profile_name)
             _candidate_recipe = get_continuous_ranker_execution_recipe(_profile_name)
             _epoch_calls.clear()
+            _stage_model = SimpleNamespace()
+            _paired_state = None
+            if _candidate_recipe.joint_training is not None:
+                check_true(
+                    "paired_epoch_dispatch_rejects_unprepared_stage",
+                    raises_expected(ValueError, lambda: ranker_stage_owner._train_ranker_fitting_epoch(
+                        None, object(), object(), _bank, _context, _ids, _ids, _dates,
+                        profile=_candidate_profile, execution_recipe=_candidate_recipe,
+                        args=_stage_args, plan=None, grad_scaler=None, epoch=3,
+                        raw_r_loss_name=None, raw_r_delta=None, adaptive_horizon_target_provider=None,
+                    )),
+                )
+                _paired_state = SimpleNamespace(begin_epoch=lambda epoch: None, finish_epoch=lambda: {"sentinel": True})
+                _stage_model._alternating_task_state = _paired_state
             _loss = ranker_stage_owner._train_ranker_fitting_epoch(
-                None, object(), object(), _bank, _context, _ids, _ids, _dates,
+                None, _stage_model, object(), _bank, _context, _ids, _ids, _dates,
                 profile=_candidate_profile, execution_recipe=_candidate_recipe,
                 args=_stage_args, plan=None, grad_scaler=None, epoch=3,
                 raw_r_loss_name="sentinel_loss", raw_r_delta=0.75,
@@ -1767,6 +1781,7 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
                 "numerical_execution_policy": _candidate_profile.numerical_execution_policy,
                 "bf16_backward_retry_scales": _candidate_profile.bf16_backward_retry_scales,
                 "adaptive_horizon_target_provider": _epoch_provider,
+                **({"alternating_task_state": _paired_state} if _paired_state is not None else {}),
             }
             if (
                 _loss != 0.125
