@@ -4,6 +4,14 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-03 Dynamic T40 consumption anchor 核對：既有契約 REUSE
+
+使用者授權先檢查是否已有完全相同有效契約，再決定是否分配新策略。實測確認 **MR-0005／MR-13CJ FIT v2 × Breakout Min/P16 的 C107 Exact、C109 Direct（各 Replay v2）已是所要求的 Dynamic Re-scoring**：daily-eligible profile 經共用 runtime capability，在原策略每次候選評分時取 canonical 最新已完成報價日的 PIT score，正常與延續均適用；不沿用訊號日 frozen score，當日缺分數亦不回退舊值。原 origin params、候選／續掛與掛單 lifecycle、Selector、費稅及 Trading 均保持。
+
+原 Audit 欄位 `score_event_date` 來自實際 `breakout_quality_score_date`，**不能由此欄名推定為 origin signal date**。本輪將 `signal_origin_date` 與 `score_information_date` 分列核對：C107 95,921／C109 82,871 候選列，資訊日、分數與 available mask 全部匹配既有合法 PIT；其中延續列 85,781／72,856 全部已晚於原訊號日。canonical planner 以完整實際身分判定兩策略及其餘現行策略可 REUSE。故 `EXACT_EXISTING_CONTRACT_REUSE / NO_NEW_STRATEGY_ID / NO_NEW_FIT / NO_NEW_MARKET_REPLAY / FOUR_SEED_NOT_RUN / NO_TRADING`；不分配兩個重複策略號、不建立 Replay v1，也不復活退役模型／策略。
+
+這是相同 treatment 的辨識結果，不能把重用績效的零差異稱為新實驗改善／失敗，亦未執行 frozen-signal 策略反事實。原始訊號日分數只作固定路徑描述，與不同現金／持倉路徑分開。完整分母、PIT 證據與既有績效見 Experiment Log 同日條目及 `outputs/audit/breakout_quality/one_time/dynamic_t40_20261203/`。Q01／current-vintage／quote-adjacency、迭代 OOS、單 Seed 及 2026 部分年限制保留。
+
 ### 2026-11-29 公開模型編號與名稱 B2（使用者核准）
 
 本項核准公開顯示及輸入相容層：既有 15 個現行比較模型，加上 Trading／workflow anchor `MR-13E`，首次分配以下 16 個永久公開編號與名稱。這是同一模型的公開別名，不建立新研究、Target、architecture、DL Source、策略 C 或市場證據。原 canonical MR、profile、工件路徑／manifest／lineage、FIT／Replay 版本及 scientific payload 均保留；公開別名在輸入邊界解析回既有 owner，不能直接作為科學工件的替代 identity。執行時的唯一對照 owner 是 `core/model_public_identity.py`，報表與入口共用該 owner，不另建分散對照表。

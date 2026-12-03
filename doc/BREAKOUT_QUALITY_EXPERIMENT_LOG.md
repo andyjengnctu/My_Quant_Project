@@ -5863,3 +5863,44 @@ C107／C218 共同候選為 93,465 列，其中成熟 84,845；兩路徑同為�
 主要 GO 前提未成立：MR-0017 的改善已到達 B_t 與實際 P16 競爭日。混合證據中，B_t high-end 確實劣化，但 P16 固定路徑與共同候選 high-end 並未一致劣化，B_t local 也不是完整 P16 候選榜單，未能明確建立使用者例外所要求的連結，故不援引 mixed-evidence GO。科學結論=`INCONCLUSIVE / NO_NEW_FIT / FOUR_SEED_NOT_RUN / NO_TRADING`，不是證偽 local geometry；不盲目訓練、不開新 MR／策略，亦不將未執行的新模型 Gate、六折或四 Seed 寫成 FAIL／0 of 4。退役交付後回原聊天判斷 Target／預測方式，不自行開其他研究。
 
 **來源與限制。** 完整實測、事前 plan、逐日分母、正負觀察、geometry IDCG／weights 及來源 SHA：`outputs/audit/breakout_quality/one_time/breakout_local_decision_20261202/scientific_decision_and_results.json`，SHA256=`b7230504bac482da8ca84533bb5ea56df10f6a35609df0e0fea9c42433ce603e`。只使用迭代研究 OOS 形成假說，沒有把診斷輸入 fitting／selection／normalization／threshold／weights；不是 untouched holdout、顯著性或四 Seed 證據。2026 部分年、Q01／current-vintage／quote-adjacency 限制沿用。原 MR-0017、MR-0018 與其他模型／策略市場工件及原始結果保持。
+
+
+## 2026-12-03 Dynamic T40：既有 C107／C109 已採決策資訊日，合法 REUSE
+
+**問題與停止條件。** 使用者只授權將 MR-0005 原 frozen signal score 改為當下最新合法日級 PIT score，且要求先核對完全相同有效契約，有則直接 REUSE、不重複配號。本輪在 main 的程式、Registry、原正式工件與 canonical planner 中確認：MR-0005／MR-13CJ FIT v2 的 daily-eligible runtime 已讓正常／延續候選每次評分取最新已完成報價日；C107 Exact 與 C109 Direct 各 Replay v2，正是所要求 treatment。原 Audit 的 `score_event_date` 是由實際 `breakout_quality_score_date` 派生，並非 frozen origin signal date。88–90% 成熟候選是延續列的原觀察不變，但不能由此推出分數尚未更新。
+
+**逐列證據。** 原 Seed42／2021-01-01～2026-03-02，630,589 既有 PIT keys 無重複、所有 model cutoff 早於 score day；由 canonical loader 依既有受控 Research admission 驗證，不重訓／重新 inference。正常與延續資訊日全部符合 canonical sanitized quote-adjacency，分數及 available mask mismatch=0：
+
+| 既有 arm | 正常列／有分數 | 延續列／有分數 | 延續消費日已晚於 origin | 缺分數（period 外另列） | 真正競爭日／全部模擬日 |
+|---|---:|---:|---:|---:|---:|
+| C107 Exact | 10,140／9,784 | 85,781／83,384 | 85,781／85,781 | 2,745（另 8） | 904／1,248 |
+| C109 Direct | 10,015／9,646 | 72,856／70,460 | 72,856／72,856 | 2,757（另 8） | 431／1,248 |
+
+兩 arm 各 472 個 0050 候選列均無分數，維持原 Selector 缺值政策，不補舊值或排除候選；首日各 8 列使用 2020-12-31，因原 score period 不含該日而 unavailable，不前移或補造。跨年交易列 C107=413／C109=361，依實際資訊日選 fold，不因交易年度更換較新的非法 fold。本輪要求的 anchor 對既有 anchor 日期／分數變更為 0／178,792；同一契約沒有新增排序或選擇 treatment，不能把相同 Replay 的零差異當成獨立新市場實測。
+
+作為固定原路徑的描述，延續列中 origin／當下皆有分數為 83,180／70,295，其中分數已變 82,726／69,870；當下新有分數為 204／165，當下失去分數為 105／81。這直接證明未 frozen／未舊值 fallback；只比較同一路徑候選，不代表重播 frozen-signal 策略或持有共同 cash／holdings 的反事實。
+
+**正式既有績效（REUSE；2026 部分年）。**
+
+| arm | RoMD | 總報酬 | MDD | EV(A) | 成交數／預留單成交率 | 平均曝險 |
+|---|---:|---:|---:|---:|---:|---:|
+| C96 同 P16 無 DL | 8.812383 | 120.570590% | 13.681851% | 0.772589 R | 342／99.708455% | 91.402042% |
+| C107＝所要求 Dynamic Exact | 7.385449 | 107.033435% | 14.492374% | 0.565385 R | 345／99.137931% | 91.262090% |
+| C109＝所要求 Dynamic Direct | 5.601732 | 85.673963% | 15.294091% | 0.427786 R | 401／99.503722% | 82.813147% |
+| C125 補充 | 16.989470 | 184.451132% | 10.856692% | 1.002987 R | 263／98.872180% | 69.937757% |
+| C126 補充 | 14.197505 | 160.456403% | 11.301633% | 0.824328 R | 279／98.936170% | 60.715197% |
+
+C107−C96 ΔRoMD=−1.426933、ΔMDD=+0.810523pp；C109−C96=−3.210651、+1.612240pp。既有 Dynamic 仍弱於同 P16 無 DL；不以 C125／C126 的不同模型結果宣稱本輪突破。所要求 Exact 相對 C107 的 RoMD／MDD 是同一結果（差 0），事前「RoMD 改善且 MDD 不增加」不形成新改善證據，而非新策略 FAIL。
+
+| 年度報酬 | C96 | C107 | C109 | C125 | C126 |
+|---|---:|---:|---:|---:|---:|
+| 2021 | 10.089207% | 11.866731% | 5.084038% | 12.488565% | 12.246930% |
+| 2022 | 0.208816% | −1.341145% | −8.359665% | −2.371830% | −3.411258% |
+| 2023 | 53.528886% | 57.652564% | 42.818486% | 62.516960% | 66.920035% |
+| 2024 | 10.826874% | 8.991349% | 20.468948% | 17.043150% | 14.850430% |
+| 2025 | 7.527042% | 2.311576% | −0.962815% | 25.726575% | 18.734243% |
+| 2026 部分年 | 9.280846% | 6.705211% | 13.153960% | 8.305962% | 5.539973% |
+
+**決策與限制。** `EXACT_EXISTING_CONTRACT_REUSE / NO_NEW_STRATEGY_ID / NO_NEW_FIT / NO_NEW_MARKET_REPLAY / FOUR_SEED_NOT_RUN / NO_TRADING`。沿用既有 generic daily information-date capability 與 declarative specs，不新增 UI、identity branch、MR、Replay v1 或 Oracle treatment；不重算市場 Oracle，不追加 frozen-anchor 控制、門檻／調參／loss／四 Seed。MR-0017／MR-0018 與相關退役策略維持退役，Training Model MR-0005、C181／C217、C210 與 Trading 保持。原 MR-0005 模型品質 Gate 的 majority-year Top−Bottom 條件仍 FAIL（1/5），受控策略 research 原有允許政策不變；PIT legality PASS 與模型品質不能混為同一結論。2021 起是迭代研究 OOS，非 untouched holdout；單 Seed 非穩健性證明，最新 T40 非實際 NetPnL。Q01／current-vintage／quote-adjacency 及候選日重複觀測限制保留。
+
+**可核對來源。** `outputs/audit/breakout_quality/one_time/dynamic_t40_20261203/existing_contract_and_anchor_results.json` 與兩份逐列 anchor evidence、`official_metrics.json`／`official_yearly.csv`／`canonical_plan.json`。MR-0005 原 score SHA256=`80defbcd41bd842a806a262e88eea864d9bfc826333ae8045bf95f0babfa6ae2`；原正式 comparison SHA256=`40f5be5b2338e84dc5e27154d5ba431c8b9ccf9d07e85362d934c0c4b7d0af56`。本輪詳細證據及完整交接保存於上述一次性目錄，市場工件與原始正負研究數字不回寫。
