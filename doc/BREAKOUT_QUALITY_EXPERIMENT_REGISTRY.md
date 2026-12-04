@@ -12,7 +12,7 @@
 
 事前凍結 `outputs/research/breakout_quality/experiments/conditional_positive_gate_20261204/frozen_plan.json`，SHA256=`2bda2ce6c99d4be720a7f6bc89a082ad5e8b1214c015d554020bac8b7d750003`。僅原四 Seed 693545351／2014432738／104504529／762252050、end_to_end_v1、2021-01-01～2026-03-02；8 個新市場 Replay，8 個原強控制唯讀 REUSE，沒有 Seed42／FIT／inference/rescore／Optimizer／Oracle／threshold search。先必要工程驗證與正式 run_bundle PASS，再逐 Seed 經 canonical active-arm owner 回放至隔離新目錄，不覆寫舊來源。
 
-兩 Selector 獨立判定：至少3/4 Seed ΔRoMD>0且均值／中位數皆>0；平均總報酬不減且至少3/4不減；平均MDD不增加；2021～2025至少3/5年等Seed平均收益不減。2026部分年／終點強平另列。PIT、現金、preview副作用或同狀態不一致即停止；科研不按中途績效選seed／改規則，固定四Seed完成後未達標即如實 REJECT。E7迭代OOS、E9原trace不可識別與E14獨立Selector限制保留；不自動新研究／策略調參／Trading promotion。初始狀態=`CONTRACT_FROZEN / IMPLEMENTED / FORMAL_PENDING / FOUR_SEED_AUTHORIZED / MARKET_NOT_RUN / NO_TRADING`；結果取得後依E5於唯一Experiment Log增補一筆。
+兩 Selector 獨立判定：至少3/4 Seed ΔRoMD>0且均值／中位數皆>0；平均總報酬不減且至少3/4不減；平均MDD不增加；2021～2025至少3/5年等Seed平均收益不減。2026部分年／終點強平另列。PIT、現金、preview副作用或同狀態不一致即停止；科研不按中途績效選seed／改規則，固定四Seed完成後未達標即如實 REJECT。E7迭代OOS、E9原trace不可識別與E14獨立Selector限制保留；不自動新研究／策略調參／Trading promotion。最終狀態=`FOUR_SEED_COMPLETE / C228=REJECT_FIXED_SCIENTIFIC_GATES / C229=REJECT_FIXED_SCIENTIFIC_GATES / RESEARCH_ONLY / NO_RULE_RETEST / NO_TRADING`。8個新市場單元完整執行，原8個控制只讀；實測與獨立門檻判定見唯一Experiment Log同日條目及 `outputs/research/breakout_quality/experiments/conditional_positive_gate_20261204/scientific_result.json`（SHA256=`a9f2f852d5453240152254e4b67ab2c69c7fa1eba9669df194e5f76c911d74af`），不自行改規則或追加研究。
 
 
 ### 2026-12-04：pre-2021 Positive 可學習性基準原型（歷史期限定授權）

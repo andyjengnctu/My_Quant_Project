@@ -6102,3 +6102,27 @@ Rank 固定 MR-0008／CX FIT v1，僅 Positive CP→新 joint；C226 vs C222 同
 **決策與停止。** `H1_FEWER_BATCH_FILLS_PARTIAL / NO_GENERAL_MORE_DATE_DIVERSIFICATION / H2_NOT_IDENTIFIED / H3_SIZING_AND_CAPITAL_OBSERVED / COMPONENT_E9_STOP`。缺原完整 pre/post 候選、immutable origin、同狀態無約束 proposal、K-only/R0-only binding、逐股每日 MTM/費稅與 same-cash replacement，停止相應因果分量；終點共同虧損不能代替每日共同市場風險。唯一未執行的文字方案為 MR-0007 只在合法 ungated preview 可預留多筆時作用，Direct/Exact 各對原 always-gate；保留原缺分數 fail-closed、p>0.5、多筆日原 gate、sizing/cash/fee/exit 與 Exact K/R0，只改 gate 作用範圍。需另行授權與事前凍結；沒有新 MR/SR、調參、策略改版或 Trading promotion。四 Seed同市場、迭代 OOS、2026部分年、自然成熟選擇與 Q01/current-vintage/quote-adjacency限制保留。
 
 **完整證據。** `outputs/audit/breakout_quality/one_time/mr0008_entry_cadence_20261204/result.json`，SHA256=`41339d5d4c677afae669cdea75ab9a01ee6e120c7dc69863e8df798114ed629d`；同目錄 `report.md`、四張 PNG/SVG、`chart_series.json`、逐日／年度／順位／0-1-多筆分層與原來源 SHA。該路徑為本機 ignored outputs，交回 ChatGPT 同時提供實際數字與圖表 series，不宣稱隨 Git 同步。
+
+
+## 2026-12-04 SR-C228／SR-C229：MR-0008 × 條件式 MR-0007 Gate 固定四 Seed 受控實驗
+
+**共同條件與唯一變數。** 使用者明確授權；固定 MR-0008（T40 成對排序模型）與 MR-0007（Breakout Min/P16 獲利機率模型）既有六折 PIT、原四 Seed `693545351／2014432738／104504529／762252050`、P16、end_to_end_v1、2021-01-01～2026-03-02、10 positions、rotation off。原 Selector＋cash reservation 對雙分數完整合法候選無副作用 preview：m=0 不買、m=1 只免 p>0.5、m≥2 原 Always-Gate；K／R0、sizing／現金／費稅／掛單／退出原規則不變。SR-C228 Exact 對 C222、SR-C229 Direct 對 C223；新 Replay v1，8個新增市場單元，原8組控制唯讀 REUSE，無 FIT／inference/rescore／Optimizer／市場Oracle／Seed42／門檻搜尋／Trading。
+
+| Selector／Seed | 原→新 RoMD | Δ總報酬 pp | ΔMDD pp |
+|---|---:|---:|---:|
+| C229／693545351 | 6.505145→3.709418 | -38.110303 | +3.146899 |
+| C229／2014432738 | 8.845440→5.419656 | -24.836990 | +4.423746 |
+| C229／104504529 | 6.004564→8.224851 | +57.683672 | +4.390421 |
+| C229／762252050 | 13.997694→7.527775 | -42.077304 | +3.203300 |
+| C228／693545351 | 11.260554→6.647746 | -87.853294 | -1.490787 |
+| C228／2014432738 | 7.690184→11.132422 | +19.626771 | -3.348597 |
+| C228／104504529 | 7.104626→5.910769 | -2.585665 | +1.492470 |
+| C228／762252050 | 17.104588→11.445817 | -31.154643 | +2.042124 |
+
+**C229 獨立判定：REJECT_FIXED_SCIENTIFIC_GATES_NO_RULE_RETEST。** RoMD 1/4 改善，平均／中位數 ΔRoMD `-2.617786／-3.110756`；平均總報酬 `-11.835231pp`、1/4 不減；平均 MDD `+3.791091pp`；2021～2025 1/5年等Seed平均收益不減。m=1原p≤0.5實際放行共263筆，四Seed各自帳戶合計贏家／輸家／淨利 `1517201.99／-534533.30／982668.69 TWD`，自然結算淨利 `931199.69`；但控制獨有交易淨利均值 `492008.03 TWD`，不能把放行交易淨利直接當策略增益。
+
+**C228 獨立判定：REJECT_FIXED_SCIENTIFIC_GATES_NO_RULE_RETEST。** RoMD 1/4 改善，平均／中位數 ΔRoMD `-2.005800／-2.903333`；平均總報酬 `-25.491708pp`、1/4 不減；平均 MDD `-0.326198pp`；2021～2025 0/5年等Seed平均收益不減。m=1原p≤0.5實際放行共259筆，四Seed各自帳戶合計贏家／輸家／淨利 `942543.52／-653394.00／289149.52 TWD`，自然結算淨利 `222605.52`；但控制獨有交易淨利均值 `604650.99 TWD`，不能把放行交易淨利直接當策略增益。
+
+**有效性、機會分帳與結案。** 每單元1,248決策日，m=0／2+同狀態的原Always-Gate對照一致，preview未改候選／參數。原、新同ticker／資訊日／原signal及candidate日／實際入場日與類型嚴格配對，新增放行＋其餘新增－原控制獨有＋共同入場損益差完整對回權益差。這是受控規則完整路徑效果，非同現金 replacement 或單筆因果份額；m=1不代表只有一個候選或沒有競爭。原E9不可變episode／歷史trace缺口不補造；新trace組合key明列非native origin。四Seed共用市場及迭代OOS、2026部分年／期末強平、自然成熟選擇、Q01／current-vintage／quote-adjacency限制保留。依事前全部門檻獨立結案，未達標不改規則／重測，未啟動軟性融合或其他研究，未晉級Trading。
+
+**完整證據。** `outputs/research/breakout_quality/experiments/conditional_positive_gate_20261204/scientific_result.json`，SHA256=`a9f2f852d5453240152254e4b67ab2c69c7fa1eba9669df194e5f76c911d74af`；同目錄凍結計畫、`report.md`、八單元原候選／preview／實際訂單／成交／cash／equity trace、逐Seed／年度與自然／強平分層、正反案例、來源保護證據、四張PNG/SVG及`chart_series.json`。ignored outputs不宣稱隨Git同步，完整數字直接交回原ChatGPT。
