@@ -4,6 +4,14 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-04：C228／C229 正式退役；MR-0007 對 MR-0008 增量排序 A 階段
+
+**SR-C228 Exact／SR-C229 Direct = RETIRED_FROM_CURRENT_RESEARCH / REPLAY_V1_ID_RESERVED / REJECT_FIXED_SCIENTIFIC_GATES / HISTORICAL_RESULTS_READ_ONLY / NO_TRADING。** 使用者依已完成四 Seed 結果明確授權退役：移除現役 Summary roster、runtime arms、三項 Compare contrasts、沒有其他正式 consumer 的條件式 Gate 分支／選項／helper 與專屬測試；不是只隱藏選單。原 Always-Gate Positive admission、Exact／Direct 共用預留資金能力仍由 C222／C223 等正式流程使用，保持不變。MR-0007（Breakout Min/P16 獲利機率模型）／MR-0008（T40 成對排序模型）身分、FIT／PIT／checkpoint、其他現役 Research／Trading、兩個永久 SR 編號及全部原始正反結果／SHA 不變；原工件不刪。
+
+另僅授權一次性隔離 `mr0007_mr0008_rank_fusion_pre2021_20261204` 的 A 階段，不新增 MR／SR／C／DL／Target。舊 C195／C196 是不同模型的事前等權百分位策略融合；MR-0020 是共享 encoder 的多任務 FIT，均非本次原兩模型在 p>0.5 後的外部單係數學習。現存正式分數最早2021，final-refit歷史validation scores不能當OOF。原模型配方分別以兩個前推score block建置：2017–2018僅供α學習（資訊與自然成熟真值均早於2019），預2019固定模型評估2019及2020兩個獨立年度，不以2019結果更新2020模型／α。保留各模型自身data-driven歷史、24個月inner-validation及嚴格cutoff，原模型不覆寫。
+
+唯一融合 `S=(1−α)R8+αR7`、α∈[0,1]；共同合法Breakout候選先經原p>0.5，再以canonical同日average_zero_based百分位，固定等日pairwise logistic目標只學α，無其他融合／loss／門檻搜尋。固定Top1競爭日(n>1)作主要前端，Top10(n>10)只作事前次要描述；兩驗證年度均須Pair／NDCG@1／Top1淨收益嚴格改善，下檔損失及大贏家捕捉不惡化，否則NO_GO不改規則。證據缺件／PIT不合或不足20個完整成熟競爭日則BLOCKED，不把缺值當0。完整事前契約 `outputs/research/breakout_quality/experiments/mr0007_mr0008_rank_fusion_pre2021_20261204/frozen_plan.json`，SHA256=`87e679c547f2048a645b083dfbd1fb60d1f4a3e422e7183cee9a2f9a74c3fcb3`；歷史模型FIT最多4個、融合scalar FIT最多1次。禁止2021+ FIT／score／市場Replay、B階段、四Seed、Optimizer、市場Oracle與Trading；取得實測再依E5增補唯一Experiment Log。
+
 ### 2026-12-04：條件式 MR-0007 Gate 第一階段（使用者明確授權）
 
 新增 **SR-C228 Exact／SR-C229 Direct，Replay v1**；直接強控制為原 C222／C223。固定 MR-0008（T40 成對排序模型）與 MR-0007（Breakout Min/P16 獲利機率模型）原 FIT／PIT；不新增模型／DL source／Target，不改既有策略身分或工件。配號前完整讀取 Registry／Log、現行宣告與全 refs 條件 scope 查重，原最高 C227，未見相同契約。

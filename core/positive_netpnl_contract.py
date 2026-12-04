@@ -14,7 +14,6 @@ POSITIVE_PROBABILITY_THRESHOLD = 0.5
 POSITIVE_P_CLASS_COLUMN = "positive_p_positive"
 POSITIVE_RANK_CALIBRATION = "positive_rank_isotonic_validation_v1"
 POSITIVE_SCORE_CONTRACT = "positive_netpnl_dual_output_v1"
-POSITIVE_MULTI_RESERVATION_SCOPE = "multi_reservation_v1"
 
 
 def requires_positive_score(options: Mapping | None) -> bool:
@@ -32,7 +31,6 @@ def requires_positive_score(options: Mapping | None) -> bool:
         "positive_filter_id", "positive_model_architecture", "positive_experiment_profile",
         "positive_score_source", "positive_score_path_override",
         "positive_score_manifest_path_override",
-        "positive_gate_scope",
     }
     if supplied - allowed:
         raise ValueError("Unsupported Positive score options: " + repr(sorted(supplied - allowed)))
@@ -43,11 +41,6 @@ def requires_positive_score(options: Mapping | None) -> bool:
     threshold = options.get("positive_probability_threshold")
     if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or not math.isfinite(threshold) or not 0 < threshold < 1:
         raise ValueError("Positive probability threshold must be finite in (0,1)")
-    if "positive_gate_scope" in options:
-        if (options["positive_gate_scope"] != POSITIVE_MULTI_RESERVATION_SCOPE
-                or threshold != POSITIVE_PROBABILITY_THRESHOLD
-                or options.get("selection_only") is not True):
-            raise ValueError("Conditional Positive scope requires original >0.5 selection-only admission")
     return True
 
 
@@ -62,8 +55,8 @@ def positive_labels(raw_net_pnl) -> np.ndarray:
     return labels
 
 
-def positive_score_evidence_available(row: Mapping) -> bool:
-    """Keep the original independent probability/PIT mask, without its threshold."""
+def positive_score_admitted(row: Mapping) -> bool:
+    """Fail closed on missing/misaligned independent classifier scores."""
     options = row.get("breakout_quality_ranking_options") or {}
     if not isinstance(options, Mapping):
         raise ValueError("Ranking options must be a mapping")
@@ -78,22 +71,14 @@ def positive_score_evidence_available(row: Mapping) -> bool:
     positive_day = str(rank.get("positive_score_date") or "")[:10]
     if not primary_day or not positive_day or primary_day != positive_day:
         return False
+    threshold = float(options.get("positive_probability_threshold", POSITIVE_PROBABILITY_THRESHOLD))
+    if not math.isfinite(threshold) or not 0.0 < threshold < 1.0:
+        raise ValueError("Positive probability threshold must be in (0,1)")
     try:
         probability = float(rank.get("positive_probability"))
     except (ValueError, TypeError):
         return False
-    return math.isfinite(probability) and 0.0 <= probability <= 1.0
-
-
-def positive_score_admitted(row: Mapping) -> bool:
-    """Original Always-Gate; conditional activation is owned by the selector."""
-    options = row.get("breakout_quality_ranking_options") or {}
-    if not positive_score_evidence_available(row):
-        return False
-    if not requires_positive_score(options):
-        return True
-    threshold = float(options.get("positive_probability_threshold", POSITIVE_PROBABILITY_THRESHOLD))
-    return float(row["breakout_quality_rank"]["positive_probability"]) > threshold
+    return math.isfinite(probability) and 0.0 <= probability <= 1.0 and probability > threshold
 
 
 def admit_positive_score_rows(rows):

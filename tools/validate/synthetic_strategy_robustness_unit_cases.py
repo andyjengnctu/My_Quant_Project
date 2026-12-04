@@ -713,8 +713,7 @@ class StrategyRobustnessUnitCases(unittest.TestCase):
         positive_arms = [arm for arm in arms if arm.dl_enabled
                          and (arm.dl_runtime_options or {}).get("positive_score_column")]
         dual_by_mode = {
-            (arm.dl_runtime_mode, (arm.dl_runtime_options or {}).get('positive_gate_scope')): arm
-            for arm in positive_arms
+            arm.dl_runtime_mode: arm for arm in positive_arms
             if not uses_primary_positive_classifier(arm.dl_runtime_options)
         }
         primary_arms = [arm for arm in positive_arms
@@ -814,14 +813,8 @@ class StrategyRobustnessUnitCases(unittest.TestCase):
                             self.assertGreater(active["score_ranking"]["trade_count"], 0,
                                                "positive PIT classifier must admit tradeable candidates")
                         else:
-                            from core.positive_netpnl_contract import POSITIVE_MULTI_RESERVATION_SCOPE
-                            if options.get('positive_gate_scope') == POSITIVE_MULTI_RESERVATION_SCOPE:
-                                # This fixture has one feasible reservation. Only the
-                                # declared conditional scope may retain that order.
-                                self.assertEqual(active["score_ranking"]["trade_count"], 1)
-                            else:
-                                self.assertEqual(active["score_ranking"]["trade_count"], 0,
-                                                 "Always-Gate must block all non-positive entries")
+                            self.assertEqual(active["score_ranking"]["trade_count"], 0,
+                                             "non-positive PIT classifier must block all new entries")
                         # Wall-clock telemetry is not an economic result (F9).
                         economic = lambda values: {k: v for k, v in values.items()
                                                    if not k.startswith("resource_aware_selector_timing_")}

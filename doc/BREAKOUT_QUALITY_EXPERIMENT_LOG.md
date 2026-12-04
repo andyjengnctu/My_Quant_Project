@@ -6126,3 +6126,6 @@ Rank 固定 MR-0008／CX FIT v1，僅 Positive CP→新 joint；C226 vs C222 同
 **有效性、機會分帳與結案。** 每單元1,248決策日，m=0／2+同狀態的原Always-Gate對照一致，preview未改候選／參數。原、新同ticker／資訊日／原signal及candidate日／實際入場日與類型嚴格配對，新增放行＋其餘新增－原控制獨有＋共同入場損益差完整對回權益差。這是受控規則完整路徑效果，非同現金 replacement 或單筆因果份額；m=1不代表只有一個候選或沒有競爭。原E9不可變episode／歷史trace缺口不補造；新trace組合key明列非native origin。四Seed共用市場及迭代OOS、2026部分年／期末強平、自然成熟選擇、Q01／current-vintage／quote-adjacency限制保留。依事前全部門檻獨立結案，未達標不改規則／重測，未啟動軟性融合或其他研究，未晉級Trading。
 
 **完整證據。** `outputs/research/breakout_quality/experiments/conditional_positive_gate_20261204/scientific_result.json`，SHA256=`a9f2f852d5453240152254e4b67ab2c69c7fa1eba9669df194e5f76c911d74af`；同目錄凍結計畫、`report.md`、八單元原候選／preview／實際訂單／成交／cash／equity trace、逐Seed／年度與自然／強平分層、正反案例、來源保護證據、四張PNG/SVG及`chart_series.json`。ignored outputs不宣稱隨Git同步，完整數字直接交回原ChatGPT。
+
+
+**2026-12-04 使用者後續決策：** 依本筆完整負結果正式退役SR-C228／SR-C229的現行Research接線及唯一條件式Gate實作／專屬測試；永久ID、Replay v1與全部原始數字／SHA／工件保留只讀。原C222／C223、MR-0007／MR-0008、其他現役Research與Trading不變。
