@@ -4,6 +4,14 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-04：MR-0007 等准入數量 information-ablation（一次性受控研究）
+
+使用者明確授權一次性隔離 `mr0007_information_ablation_20261204`，不新增 MR／SR／DL／Target、不改現役策略或 Trading。固定 MR-0008 FIT v1 rank、MR-0007 FIT v4 PIT probability、原 P16、Broker-Cash、2021-01-01～2026-03-02、`end_to_end_v1` 四 Seed `693545351／2014432738／104504529／762252050`；Exact K/R0 對 C222／C147，Direct No-K/No-R0 對 C223／C148，兩 Selector 獨立同等重要。
+
+每個實際到達的盤前狀態，對相同候選與可用現金計算原 `p>0.5` 准入數 m，於雙源合法候選中以事前固定 SHA256 無資訊優先序無放回抽取 m 筆，維持原 rank／順序／分數與完整帳務 owner；每 Seed／Selector 固定 8 draws，無績效選樣或中途調整。m 是當前反事實狀態的原 gate 數量，不是固定原路徑的逐日筆數，也不保證相同預留單數、成交數、曝險或後續現金路徑。estimand 是原 gate 與此動態 count-only 規則的完整回放經濟差；不識別純個股因果或時間／資金／sizing 的獨立份額。
+
+事前契約 `outputs/research/breakout_quality/experiments/mr0007_information_ablation_20261204/frozen_plan.json`，SHA256=`783ab9551c21c828023086ca5464ce115633f08c4b357651d01116e52117e142`。先來源／契約／抽樣 invariant 與正式 run_bundle PASS，再 observation-only 重建原 C222／C223 八單元，逐日 equity／trades／execution／capacity 對回原已發布工件；無法合法對回即 BLOCKED，不猜缺 trace、不以結果改設計。原生 immutable origin／完整原決策 trace 缺項如實保留，新 trace 明列為新建；可比性取決於原完整可用路徑 parity 及直接觀察同狀態現金。僅授權既有原路徑重建與固定64個 ablation Replay，無 FIT／inference/rescore／Optimizer／Oracle／門檻／mean-p／OOS fitting／新模型／Trading promotion。狀態=`PLAN_FROZEN / SOURCE_SHA_PREFLIGHT_PASS / ENGINEERING_AND_REPLICATION_PENDING / MARKET_ABLATION_NOT_RUN / RESEARCH_ONLY`；取得實測後只在唯一 Experiment Log 增補一筆，完成或 BLOCKED 即交回原 ChatGPT，不自行下一輪。
+
 ### 2026-12-04：C228／C229 正式退役；MR-0007 對 MR-0008 增量排序 A 階段
 
 **SR-C228 Exact／SR-C229 Direct = RETIRED_FROM_CURRENT_RESEARCH / REPLAY_V1_ID_RESERVED / REJECT_FIXED_SCIENTIFIC_GATES / HISTORICAL_RESULTS_READ_ONLY / NO_TRADING。** 使用者依已完成四 Seed 結果明確授權退役：移除現役 Summary roster、runtime arms、三項 Compare contrasts、沒有其他正式 consumer 的條件式 Gate 分支／選項／helper 與專屬測試；不是只隱藏選單。原 Always-Gate Positive admission、Exact／Direct 共用預留資金能力仍由 C222／C223 等正式流程使用，保持不變。MR-0007（Breakout Min/P16 獲利機率模型）／MR-0008（T40 成對排序模型）身分、FIT／PIT／checkpoint、其他現役 Research／Trading、兩個永久 SR 編號及全部原始正反結果／SHA 不變；原工件不刪。
@@ -13,6 +21,8 @@
 唯一融合 `S=(1−α)R8+αR7`、α∈[0,1]；共同合法Breakout候選先經原p>0.5，再以canonical同日average_zero_based百分位，固定等日pairwise logistic目標只學α，無其他融合／loss／門檻搜尋。固定Top1競爭日(n>1)作主要前端，Top10(n>10)只作事前次要描述；兩驗證年度均須Pair／NDCG@1／Top1淨收益嚴格改善，下檔損失及大贏家捕捉不惡化，否則NO_GO不改規則。證據缺件／PIT不合或不足20個完整成熟競爭日則BLOCKED，不把缺值當0。完整事前契約 `outputs/research/breakout_quality/experiments/mr0007_mr0008_rank_fusion_pre2021_20261204/frozen_plan.json`，SHA256=`87e679c547f2048a645b083dfbd1fb60d1f4a3e422e7183cee9a2f9a74c3fcb3`；歷史模型FIT最多4個、融合scalar FIT最多1次。禁止2021+ FIT／score／市場Replay、B階段、四Seed、Optimizer、市場Oracle與Trading；取得實測再依E5增補唯一Experiment Log。
 
 **A階段實測結案：`BLOCKED_INSUFFICIENT_PRE2019_COMPLETE_COMPETITION_DATES / ALPHA_NOT_FIT / VALIDATION_2019_2020_NOT_RUN / NO_B_STAGE / NO_TRADING`。** 完成兩個2017–2018歷史模型FIT及各207,084筆時間外推分數；Gate後1,824筆、325日，完整自然成熟後僅12個競爭日／72個pair，低於事前凍結20日要求。886筆尚未在2019前成熟、177筆未成交，不能填0或使用後來真值。α FIT=0，第三個歷史單元已開始並依STOP中止、第四個未開始；不是已證明融合NO_GO。保持原口徑，不調最低樣本、loss、權重或分割重測。完整數值與原證據見唯一Experiment Log及 `outputs/research/breakout_quality/experiments/mr0007_mr0008_rank_fusion_pre2021_20261204/scientific_result.json`（SHA256=`6039521c0676ccfb749874e4c172862473274dce20030329a02fe8ac89ed3df1`）。
+
+**使用者本輪正式退役 A 階段 implementation。** 實際核對前輪已將九個一次性 helper 全部轉存為 `.py.txt` 歷史文字證據；現行正式 source 無此方案 executable／專屬接線／registration／tests，故不為重複退役而刪除科學工件或共通能力。A 階段 current engineering status=`RETIRED_IMPLEMENTATION / NO_RUNTIME_BINDING / BLOCKED_SCIENTIFIC_RESULT_IMMUTABLE`；上述 frozen plan／scientific result SHA 均再次一致。保留全部 immutable 歷史，MR-0007／MR-0008／C222／C223／C147／C148 及其他 active 模型／策略不退役；驗證證據由本輪一次性目錄 `retirement_verification.json` 持有。
 
 ### 2026-12-04：條件式 MR-0007 Gate 第一階段（使用者明確授權）
 
