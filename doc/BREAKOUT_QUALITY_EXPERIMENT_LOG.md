@@ -6145,3 +6145,29 @@ Rank 固定 MR-0008／CX FIT v1，僅 Positive CP→新 joint；C226 vs C222 同
 **實測阻擋與判讀。** 原4,921個共同Breakout rows→Gate後1,824／325日；1,063筆沒有α cutoff前可用自然淨利，其中886未在2019前成熟、170未成交被新setup取代、7未成交終止。不能將未成交／未成熟當虧損或0，也不能刪掉未知候選後重排Top-K。事前完整日期要求僅保留70rows／39日，競爭日12、可比較pair72，Top10競爭日0；觸發20日最低充分性要求，**α未FIT、未學得數值**。20日是本輪事前設計要求，非使用者逐字指定或統計顯著性門檻。2019／2020 Pair、NDCG、Top-K經濟配對均NOT_RUN，不填0、不可由base模型inner-validation代替。歷史FIT完成2、進行中第3個依STOP中止、第4個未啟動；scalar FIT=0。決策=`BLOCKED_INSUFFICIENT_PRE2019_COMPLETE_COMPETITION_DATES`，不是增量價值已證明NO_GO。合法分數可建是正面證據，完整自然成熟樣本不足是限制；同日／個股／續掛相依、自然成熟選擇與current-vintage／Q01／quote-adjacency限制保留。沒有2021+模型FIT／score／市場Replay、四Seed、Optimizer、市場Oracle、B階段或Trading；不放寬口徑重測。
 
 **完整證據。** `outputs/research/breakout_quality/experiments/mr0007_mr0008_rank_fusion_pre2021_20261204/scientific_result.json`，SHA256=`6039521c0676ccfb749874e4c172862473274dce20030329a02fe8ac89ed3df1`；同目錄frozen_plan、兩個原歷史FIT／scores／manifest、時間切分／Teacher／特徵證明、樣本與排除帳、alpha_result（未FIT）、report及兩張PNG/SVG／chart_series。ignored outputs不隨Git上傳；完整數字直接回傳原ChatGPT。SR-C228／C229正式退役依上一筆原負結果及使用者決策，永久編號／原始結果與歷史工件保留，與本次A階段BLOCKED分開判定。
+
+
+**2026-12-04 使用者後續決策：** 正式退役上述BLOCKED融合A階段專屬implementation／接線／tests。九個一次性helper前輪已轉存.py.txt，現行正式source無專屬殘留；通用Oracle驗證基準checkout保留在限定退役範圍之外。原frozen_plan／scientific_result／SHA與全部歷史不變，不退役MR-0007／MR-0008／C222／C223或其他active模型。
+
+## 2026-12-04 MR-0007 information-ablation：固定四 Seed、等准入數動態回放
+
+**固定設計與可比性。** 事前frozen_plan SHA256=`783ab9551c21c828023086ca5464ce115633f08c4b357651d01116e52117e142`；MR-0008 FIT v1原rank、MR-0007 FIT v4原PIT p、P16、Broker-Cash、2021-01-01～2026-03-02、end_to_end_v1四Seed。每個實際到達的同日同決策候選／cash／holding狀態，計算原p>0.5准入數m，於雙源合法候選以固定SHA256無資訊優先序抽m筆；原rank與完整Selector／帳務不改。先8個observation-only原路徑重建（40表／48主要數值一致，交易／equity／selected buys／execution逐bytes相同，容量表僅耗時不同），再固定64個Replay（每Selector／Seed各8 draws）。沒有FIT／inference/rescore／Optimizer／市場Oracle／OOS fitting／人工權重或門檻／p值調整；沒有用未成熟或未成交label當0。
+
+| Selector／Seed | 原gate RoMD | 無資訊mean ± SD | 原−無資訊mean | 原高於draw |
+|---|---:|---:|---:|---:|
+| Exact／693545351 | 11.260554 | 9.089164 ± 3.734665 | +2.171390 | 6/8 |
+| Exact／2014432738 | 7.690184 | 7.352957 ± 1.625325 | +0.337227 | 5/8 |
+| Exact／104504529 | 7.104626 | 5.224321 ± 2.078983 | +1.880305 | 6/8 |
+| Exact／762252050 | 17.104588 | 12.941946 ± 3.655065 | +4.162642 | 7/8 |
+| Direct／693545351 | 6.505145 | 3.844320 ± 1.794909 | +2.660826 | 7/8 |
+| Direct／2014432738 | 8.845440 | 6.149899 ± 1.133377 | +2.695541 | 8/8 |
+| Direct／104504529 | 6.004564 | 5.881459 ± 1.915876 | +0.123105 | 4/8 |
+| Direct／762252050 | 13.997694 | 10.114938 ± 2.813376 | +3.882756 | 7/8 |
+
+**Exact獨立判讀。** 原gate／無資訊／rank-only四Seed平均RoMD=`10.789988／8.652097／9.181247`。原−無資訊均值`+2.137891`，4/4 Seed為正，但四個原值都在各自8-draw範圍內，仍有1～3個draw勝原。平均總報酬`+17.165808pp`、MDD`−1.218845pp`、EV(A)`+0.132999R`；交易數`−48.21875`、曝險`−3.825326pp`。原gate對rank-only仍僅2/4改善；無資訊均值也僅2/4高於rank-only，整體低`0.529150`。有動態增量的有限證據，不是普遍Exact改善或分類能力已成功。
+
+**Direct獨立判讀。** 對應平均RoMD=`8.838211／6.497654／5.011069`；原−無資訊`+2.340557`、4/4 Seed均值為正，但104504529僅`+0.123105`，SD=`1.915876`。原值高於8/8僅2014432738，其他Seed仍有draw勝原。平均總報酬`+18.016660pp`、MDD`−1.961985pp`、EV(A)`+0.256926R`；交易數`−49.8125`、曝險`−3.340063pp`。無資訊較rank-only平均高`1.486584`、3/4 Seed均值較高，部分准入／完整路徑效益可在移除當日gate身分後存在；原gate仍有額外動態增量證據，不能解讀成純現金閘門或已證明穩定個股預測。
+
+**跨年與識別邊界。** 原−無資訊的2022等Seed平均收益差Exact／Direct=`+8.615528／+7.689429pp`，2025=`+7.636863／+5.988238pp`；2021=`−2.342300／−1.898238pp`、2023=`−6.980718／−5.259292pp`，正負均保留。m只在各當前狀態相等，不固定原逐日m序列、預留／成交數或資金路徑；每路徑可花現金不同日均值兩Selector皆`1236.375／1248`，候選membership不同日Exact／Direct=`1190.03125／1186.125`。同狀態預留單數不同日均值=`11.25／9.4375`。每日抽樣也移除原個股准入的跨日持續性，故差額包含哪些股票、持續性及後續cash／holding／sizing；純個股因果與獨立分量仍NOT_IDENTIFIED，不能把三種policy的RoMD差除算成因果百分比。原native origin與完整原決策trace仍缺，新trace不冒稱原trace。8 draws變異粗、四Seed同市場、迭代OOS、2026部分年／強平與Q01/current-vintage/quote-adjacency限制保留。舊Seed42成熟候選AUC/Brier負證據未被推翻。
+
+**完整成果與停止。** 64單元逐單／股數／預留資金／PIT／Round-Trip淨額對回帳務；自然／期末強平另列。決策=`FIXED_EXPERIMENT_COMPLETE / BOUNDED_DYNAMIC_INFORMATION_EVIDENCE / PURE_STOCK_CAUSE_NOT_IDENTIFIED / STOP_NO_FOLLOWUP / NO_TRADING`。完整8-draw數值、分布、年度、path trace與原trace缺項：`outputs/research/breakout_quality/experiments/mr0007_information_ablation_20261204/scientific_result.json`，SHA256=`109c60d37f2e50d96ba8b75cb41e0d284840591265c5b98cea5826235b4fea04`。同目錄report／交接全文、CSV、normalized cash trace與圖表為本機ignored outputs，不宣稱Chat可直接讀取；raw cash欄名單位更正證據保留，未改市場回放或績效。完成後不自行下一輪研究或Trading promotion。
