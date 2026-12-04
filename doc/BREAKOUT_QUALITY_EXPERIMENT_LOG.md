@@ -6171,3 +6171,28 @@ Rank 固定 MR-0008／CX FIT v1，僅 Positive CP→新 joint；C226 vs C222 同
 **跨年與識別邊界。** 原−無資訊的2022等Seed平均收益差Exact／Direct=`+8.615528／+7.689429pp`，2025=`+7.636863／+5.988238pp`；2021=`−2.342300／−1.898238pp`、2023=`−6.980718／−5.259292pp`，正負均保留。m只在各當前狀態相等，不固定原逐日m序列、預留／成交數或資金路徑；每路徑可花現金不同日均值兩Selector皆`1236.375／1248`，候選membership不同日Exact／Direct=`1190.03125／1186.125`。同狀態預留單數不同日均值=`11.25／9.4375`。每日抽樣也移除原個股准入的跨日持續性，故差額包含哪些股票、持續性及後續cash／holding／sizing；純個股因果與獨立分量仍NOT_IDENTIFIED，不能把三種policy的RoMD差除算成因果百分比。原native origin與完整原決策trace仍缺，新trace不冒稱原trace。8 draws變異粗、四Seed同市場、迭代OOS、2026部分年／強平與Q01/current-vintage/quote-adjacency限制保留。舊Seed42成熟候選AUC/Brier負證據未被推翻。
 
 **完整成果與停止。** 64單元逐單／股數／預留資金／PIT／Round-Trip淨額對回帳務；自然／期末強平另列。決策=`FIXED_EXPERIMENT_COMPLETE / BOUNDED_DYNAMIC_INFORMATION_EVIDENCE / PURE_STOCK_CAUSE_NOT_IDENTIFIED / STOP_NO_FOLLOWUP / NO_TRADING`。完整8-draw數值、分布、年度、path trace與原trace缺項：`outputs/research/breakout_quality/experiments/mr0007_information_ablation_20261204/scientific_result.json`，SHA256=`109c60d37f2e50d96ba8b75cb41e0d284840591265c5b98cea5826235b4fea04`。同目錄report／交接全文、CSV、normalized cash trace與圖表為本機ignored outputs，不宣稱Chat可直接讀取；raw cash欄名單位更正證據保留，未改市場回放或績效。完成後不自行下一輪研究或Trading promotion。
+
+## 2026-12-04 MR-0007 跨日選擇持續性：固定股票優先序最小受控實驗
+
+**事前契約與唯一變數。** 固定原MR-0008 FIT v1 rank、MR-0007 FIT v4 PIT、P16、四Seed、2021-01-01～2026-03-02、Exact K/R0／Direct No-K/No-R0及Broker-Cash；僅將前輪每日重抽優先序改成跨日固定ticker優先序。hash key僅namespace／Seed／draw／ticker，不讀日期、價格、分數、label或未來；每個實際反事實狀態仍由原p>0.5重算當前m，同一合法候選無放回選m筆，保留原順序及分數。各Selector／Seed固定8 draws共64條新回放；前輪8條原路徑parity及64條daily依來源／工件SHA合法REUSE，均未重跑；無FIT／rescore／Optimizer／Oracle／新identity或Trading。frozen_plan SHA256=`b343fbbc186fb56907c8f6d629e2e32f68ba1b8754608328e632d4b67e5b3ff2`。
+
+**實測四Seed平均。**
+
+| Selector | Policy | RoMD | Return% | MDD% | EV(A) R | Exposure% | Trades |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Exact | original | 10.789988 | 137.526334 | 13.154772 | 0.938387 | 69.821316 | 235.250000 |
+| Exact | daily | 8.652097 | 120.360527 | 14.373617 | 0.805388 | 73.646642 | 283.468750 |
+| Exact | stable | 8.078203 | 119.709280 | 15.633234 | 0.789315 | 73.470584 | 285.875000 |
+| Direct | original | 8.838211 | 110.854500 | 13.000498 | 0.908819 | 67.010552 | 250.750000 |
+| Direct | daily | 6.497654 | 92.837840 | 14.962483 | 0.651892 | 70.350615 | 300.562500 |
+| Direct | stable | 6.734730 | 97.874059 | 15.669954 | 0.673584 | 70.214859 | 299.093750 |
+
+Exact固定−每日平均RoMD=-0.573895（1/4 Seed為正），原Gate−固定=2.711785（4/4 Seed為正）。 Direct固定−每日平均RoMD=0.237076（2/4 Seed為正），原Gate−固定=2.103481（4/4 Seed為正）。相鄰交易日皆eligible、前日准入者的次日准入保留率，原／每日／固定之Exact=`96.661156／62.041104／96.659686%`、Direct=`96.655212／62.336275／96.594233%`；此為各自實際路徑的ticker相鄰日描述，非原episode或same-state持續性等價。即使此描述性持續性大幅提高，兩Selector的經濟變化仍混合，不能把每日洗牌當成原優勢的充分解釋。
+
+**逐Seed完整正反摘要。** Exact/693545351：原=11.260554、每日均=9.089164、固定均=7.935872（SD=3.563385、範圍[2.693584,13.718577]）；固定−每日=-1.153292，Gate勝固定7/8 draws。 Exact/2014432738：原=7.690184、每日均=7.352957、固定均=6.968415（SD=1.205767、範圍[5.018179,8.968517]）；固定−每日=-0.384542，Gate勝固定6/8 draws。 Exact/104504529：原=7.104626、每日均=5.224321、固定均=3.862717（SD=1.215984、範圍[2.525377,5.847008]）；固定−每日=-1.361604，Gate勝固定8/8 draws。 Exact/762252050：原=17.104588、每日均=12.941946、固定均=13.545806（SD=3.640772、範圍[9.326836,19.981646]）；固定−每日=0.603860，Gate勝固定7/8 draws。 Direct/693545351：原=6.505145、每日均=3.844320、固定均=4.187857（SD=2.511984、範圍[1.671215,9.670414]）；固定−每日=0.343537，Gate勝固定7/8 draws。 Direct/2014432738：原=8.845440、每日均=6.149899、固定均=6.043363（SD=1.560933、範圍[4.080974,8.693758]）；固定−每日=-0.106536，Gate勝固定8/8 draws。 Direct/104504529：原=6.004564、每日均=5.881459、固定均=4.898940（SD=2.376738、範圍[2.770075,9.688609]）；固定−每日=-0.982518，Gate勝固定6/8 draws。 Direct/762252050：原=13.997694、每日均=10.114938、固定均=11.808760（SD=4.322424、範圍[5.862681,17.655550]）；固定−每日=1.693822，Gate勝固定5/8 draws。
+
+**年度反向證據。** Exact/2021固定−每日=-0.857915pp、Gate−固定=-1.484385pp；Exact/2022固定−每日=-2.386892pp、Gate−固定=11.002419pp；Exact/2023固定−每日=2.262700pp、Gate−固定=-9.243418pp；Exact/2024固定−每日=-0.294376pp、Gate−固定=-0.532540pp；Exact/2025固定−每日=-0.278200pp、Gate−固定=7.915063pp；Exact/2026固定−每日=1.525758pp、Gate−固定=-0.066185pp；Direct/2021固定−每日=-0.464593pp、Gate−固定=-1.433645pp；Direct/2022固定−每日=-1.633933pp、Gate−固定=9.323362pp；Direct/2023固定−每日=3.307828pp、Gate−固定=-8.567121pp；Direct/2024固定−每日=1.108874pp、Gate−固定=-0.665663pp；Direct/2025固定−每日=-0.650350pp、Gate−固定=6.638587pp；Direct/2026固定−每日=1.605854pp、Gate−固定=0.518487pp。2026為部分年。
+
+**驗證、缺項與識別界線。** 新64條共79,872個決策日，同狀態m／hash不符、狀態異動及PIT違反皆0；逐單qty／預留資金／execution與Round-Trip權益對回。原raw cash欄名為TWD但數值實為milli，保留原檔並核對canonical normalized companion；新trace明列兩單位。原native episode ID／完整原生決策trace仍缺，僅REUSE有完整已發布路徑parity支持的重建trace；本輪必要trace齊備。固定優先序不等於原Gate episode持續性；不同政策路徑的m／候選／cash／holding不固定，三政策差額包括其後續中介路徑，不能歸為純個股或原持續性的因果份額。四Seed共用市場、8 draws變異粗、迭代OOS及Q01/current-vintage/quote-adjacency／強平限制均保留。Exact與Direct獨立同等重要，不選較佳Selector、Seed或draw。
+
+**結案。** `FIXED_64_STABLE_PRIORITY_COMPLETE / CONTROLS_REUSED / BOUNDED_DYNAMIC_POLICY_EVIDENCE / PURE_STOCK_AND_ORIGINAL_PERSISTENCE_CAUSE_NOT_IDENTIFIED / STOP_NO_FOLLOWUP / NO_TRADING`。完整三政策六指標、逐Seed／draw／年度／分歧／成交／可花現金及缺項見 `outputs/research/breakout_quality/experiments/mr0007_crossday_persistence_20261204/scientific_result.json`，SHA256=`22e368a2c51cb9c5888982ae0c8eb43d1e14f7b9a34c2ea90f920d9d345d79e4`；同目錄人讀report、CSV與trace為本機ignored outputs，交接提供實測內容而不宣稱Chat可直接讀取。完成即停止，不啟動下一輪或Trading promotion。
