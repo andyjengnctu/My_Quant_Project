@@ -4,6 +4,16 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-05：MR-0007 固定原 2021 checkpoint vs 年度 Rolling Refit
+
+使用者只授權隔離一次性 `mr0007_frozen2021_vs_rolling_20261205`，不新增正式 MR／SR／DL／Target 或常駐入口。唯一 treatment 為原 MR-0007／MR-13CP FIT v4 第一個 2021 PIT fold checkpoint（Seed42，SHA256=`cde9c715f103db6e45f1e1356e7b5aa3e14dd387506ff2358d7bc9d4bd119b74`）的權重與 BatchNorm buffers 保持不更新，使用原 300×10 stock＋0050 canonical features 做後續合法 forward inference；控制是同 Seed／資訊日／股票／原完整自然成熟 P16 真值的年度 Rolling。原 checkpoint 是 2026-11-29 正式產生的歷史 2021 PIT fold，不宣稱 2021 年當時實際已上線。必須先驗證原 pre-2021 FIT cohort／來源／normalization／版本、整個 2021 原推論逐 float32 一致；缺件、不同權重或未授權依賴即 BLOCKED，絕不補訓或以 final-refit validation_scores 充當 OOF。
+
+事前凍結 `outputs/research/breakout_quality/experiments/mr0007_frozen2021_vs_rolling_20261205/frozen_plan.json`，SHA256=`ce060671d0be21fc805773873a943349b6f363fe113a9a0865a5091416417016`；來源 main=`892b575e3527aa5595badc7be78d6e68a7e12aa4`。A 階段完整報 Global／Breakout／原 MR-0008 同日 Top10、逐折／2021～2025、2026 censor counts 與年度品質 null、分類／機率／經濟品質及兩個指定跨年分布；2021 僅 parity，2022～2025 為更新 treatment 對照。Model Gate 預先固定兩主要 proper scores 等年度平均均改善至少5%、各至少3/4年共同改善、單年不得惡化逾10%，且辨識力、固定 Top10 經濟及20-session block uncertainty條件全數通過才可進B；完整公式與最低母體由 frozen_plan 持有，不依 OOS 放寬。
+
+B 僅於 A GO 後，以原 MR-0008 FIT v1、P16、嚴格 p>0.5、canonical Broker-Cash／交易契約，分別同條件比較 Exact/C222 與 Direct/C223；Seed42 及四 Seed 的獨立晉級與停止條件已先凍結。Frozen 後同年通常遇到與原訓練不同的合法 Teacher，僅識別不更新權重與 Rolling 更新整包之差，不能單獨歸因 refit 導致機率反轉。2021+ 為迭代研究 OOS，禁止 fitting／selection／threshold tuning、Optimizer、市場 Oracle、Trading promotion 或其他研究。初始狀態=`PLAN_FROZEN / SOURCE_SHA_FROZEN / PREFLIGHT_PENDING / NEW_INFERENCE_NOT_RUN / NO_STRATEGY_REPLAY / RESEARCH_ONLY`；完成或 BLOCKED 即記錄唯一 Experiment Log、退役一次性 executable、交回原 ChatGPT 並停止。
+
+**實測結案：`SEED42_STAGE_A_COMPLETE / MODEL_GATE_FAIL_STOP_A_NO_B / NO_FIT / NO_STRATEGY_REPLAY / NO_TRADING / STOP_NO_FOLLOWUP`。** 630,589 個原共同股票日完成固定權重推論，2021 原 115,941 筆 float32 bitwise parity，最大差0；checkpoint／BatchNorm未變，pre-2021 final／inner／validation=72,959／52,494／20,063，原 ordered FIT truth與Teacher as-of SHA一致。自然成熟 Global／Breakout=70,041／10,471，排除2,208筆終點強平；2026年度品質維持null。2022～2025 Global pooled Brier `0.359041→0.328294`、CE `1.214828→1.343200`、AUC `0.478072→0.526694`、AP `0.366435→0.426493`；2022改善但2024／2025 proper scores退步，兩個Top10的贏家錯殺率均上升。36個事前條件通過15個、不通過21個，Model Gate未達，沒有B／四Seed／另換凍結年份。完整逐折／年度／cohort、正反證據與限制見唯一Experiment Log及 `outputs/research/breakout_quality/experiments/mr0007_frozen2021_vs_rolling_20261205/scientific_result.json`（SHA256=`1c26b6f1dce7c2245fbff4c8f234ce276cc077b93bfb9a03c221a97d9c8d27d3`）。一次性實作按C13／F8實際退役為不可執行歷史文字，不保留runtime接線或專屬tests；未新增正式科學身分或改動現役模型／策略。
+
 ### 2026-12-04：MR-0007 跨日選擇持續性（一次性最小受控研究）
 
 使用者授權隔離 `mr0007_crossday_persistence_20261204`，不新增正式 MR／SR／DL／Target。唯一新 treatment 為將前輪每日 SHA256 無資訊優先序改成固定股票優先序；沿用前輪 namespace、四 Seed 及 draws 0～7，hash key 僅含 namespace／Seed／draw／ticker，不讀日期、分數、價格、標籤或未來結果。每個反事實實際到達狀態重算原 p>0.5 准入數 m，在相同雙源合法候選無放回選 m 筆並保留原順序、rank、PIT score 及所有執行／帳務契約。Exact K/R0、Direct No-K/No-R0 各四 Seed×8 draws，共64條新完整 Replay；前輪8條原路徑 parity 與64條 daily-shuffle 依完整來源與工件 SHA 驗證後 REUSE，不重跑。
