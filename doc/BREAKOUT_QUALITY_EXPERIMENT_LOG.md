@@ -6070,3 +6070,22 @@ Rank 固定 MR-0008／CX FIT v1，僅 Positive CP→新 joint；C226 vs C222 同
 **決策與限制。** `INCONCLUSIVE / INCOMPLETE_NUMERICAL_CONVERGENCE / E9_STOP / NO_GO_EVIDENCE`。事前 GO 需三折主要指標皆勝、至少兩折 AUC>0.5 且至少四個單年主要皆勝；未達成。末折未收斂不得冒稱完整 NO_GO 證明，前兩個已收斂負結果仍有效；不改上限、C、特徵或閾值重試，也不推論所有 Positive 永久不可學。第一折僅約一年合法 Train，樣本含同訊號續掛／同日相依；自然成熟篩選與 current-vintage／Q01／quote-adjacency 限制保留。新 Logistic FIT=3，既有 DL FIT／checkpoint inference／2021+ FIT-SCORE-Replay／策略 Replay／Optimizer／Oracle 市場研究／新四 Seed／校準／閾值搜尋／Trading promotion 均為 0；任何下一步只有文字建議。
 
 **唯一完整成果。** `outputs/audit/breakout_quality/one_time/positive_learnability_pre2021_20261204/result.json`，SHA256=`b4f6429f39bbaf9870ddbed2a6fd0e503fbfea5620af12a3b6298a9aecf90bd8`；同目錄 frozen_plan、逐年／逐折、完整逐筆、cohort／exclusion ledger、paired_control_proof 與原始 cache／source SHA。資料來源與舊成果只讀 REUSE，沒有改寫既有研究結論。
+
+## 2026-12-04 MR-0008 × Exact × MR-0007：既有四 Seed 交易經濟歸因
+
+**固定條件與來源。** 唯讀重用已發布 `end_to_end_v1`、2021-01-01～2026-03-02、四 Seed `693545351／2014432738／104504529／762252050`。固定 MR-0008（T40 成對排序模型）及 Breakout Min/P16：C148 Direct／C147 Exact／C223 Direct＋MR-0007／C222 Exact＋MR-0007。同 Seed 八臂（含 MR-0006 控制）參數 SHA 相同，各 2×2 原 rank／Positive PIT 身分相符，六折 cutoff 及原資訊日合法。canonical Robustness `33430cced9f02564` 的 32 個原單元／160 個壓縮來源，壓縮／原始 SHA 與 row count 全通過；沒有市場重跑。原候選 AUC/Brier 與時間／Teacher 稽核直接重用，Seed42 不混入四 Seed。
+
+| 同 Seed 對照 | 平均 ΔRoMD／中位數 | 改善 | 平均 Δ總報酬 pp | 平均 ΔMDD pp |
+|---|---:|---:|---:|---:|
+| C147−C148，Exact 無 Positive | +4.170178／+4.544035 | 4/4 | +55.084803 | −2.947706 |
+| C222−C223，Exact 有 Positive | +1.951777／+2.103478 | 3/4 | +26.671835 | +0.154274 |
+| C223−C148，Positive Direct | +3.827141／+3.023820 | 3/4 | +18.930180 | −5.681928 |
+| C222−C147，Positive Exact | +1.608741／+1.462230 | 2/4 | −9.482787 | −2.579948 |
+
+**實際經濟分帳。** 同股票／資訊日／原 signal_date／candidate_date／實際入場日／類型嚴格配對；原不可變 origin ID 未保留，signal_date 僅作 provenance proxy，不宣稱 same-cash。無 Positive 的 Exact 四 Seed 獨有入場淨損益差均正，均值 +554,344.6175 TWD，共同入場 −3,496.59 TWD；合計 +550,848.0275 TWD 完整對回期末權益差。四主對照所有共同入場的 entry price／保護停損／exit date 相同，股數差有正有負；對稱股數／每股淨額拆解只是觀測恆等式，不是額外反事實。32 單元原 round-trip 淨額與全倉結算後權益獨立核對相符（浮點誤差 <1e-8 TWD），無半倉成交事件。年度及回撤帳以原已實現 legs 與 MTM／退款應收／顯示四捨五入合併殘差分列，不冒稱已逐股識別 fees／marks 或每日可花現金。
+
+**Positive 正反證據與跨年。** 原 C148 已成交 pass 的含期末平均 TWD PnL 與 EV(A) 4/4 高於 reject，但排除原期末強平後只 2/4；C147 兩種口徑皆 3/4。原 reject 組四 Seed 合計 PnL 全正，不能解釋成只刪淨虧損群；左only 中也有原 pass 被後續路徑擠出。2022 gate 在 Exact／Direct 皆 4/4 年度改善；2023 各 1/4／2/4；2025 各 3/4／4/4。762252050 原 Direct 的 2024-06-20→2025-06-23 同期收益 −24.021402%，gate 為 −6.737127%，gate 自身 MDD 移到 2021；693545351 的 gate Direct MDD 反增 0.606476pp，靠報酬提高改善 RoMD。不能把各臂不同日期 MDD 當同期對帳。
+
+**交互、重複與停止。** MR-0008 RoMD 2×2 交互均值 −2.218400621，3/4 負、1/4 正；非線性比值不可線性因果分帳。合法同契約 MR-0006 外部控制重複 Exact 無 gate +4.894438（4/4）、Direct gate +3.475045（4/4）、Exact gate +0.842519（2/4、中位數 −0.578233），與 MR-0008 不混算。決策 A=`EXACT_MECHANISM_ECONOMICALLY_GROUNDED`（限 selector bundle）；B=`NO_STABLE_INCREMENTAL_SIGNAL_BUT_PATH_EFFECT`（未證明穩定增量，不等於零資訊）；C=`MIXED_DESCRIPTIVE_INTERACTION_NOT_CAUSAL_SUBSTITUTION`。Exact 在 gate 後重算 K/R0；可觀測守約、reserve 等號及 proposal 可行旗標，但 K-only／R0-only／both／nonbinding、同現金 replacement／cash-release-only、四 Seed 同 rank-bucket 成熟 candidate 及逐股 MDD 分項缺原同狀態決策／帳務 trace，標示 INCOMPLETE／E9_STOP，不以重跑補造。這份原 trace 是唯一最小缺口，沒有新增稽核鏈或後續研究。四 Seed 同市場、迭代 OOS、自然成熟選擇及 Q01／current-vintage／quote-adjacency 限制保留。FIT／refit／checkpoint inference／rescore／市場 Replay／Optimizer／Oracle／新四 Seed／校準／閾值搜尋／Trading promotion 全為 0。
+
+**完整成果。** `outputs/audit/breakout_quality/one_time/mr0008_exact_mr0007_economic_attribution_20261204/result.json`，SHA256=`9020fa083dd13932280d8fbcd588a695f6c76df04b2fe792fdd07e1fbdcabc92`；同目錄凍結計畫、逐 Seed／年度、完整成交／容量／損益分帳、MDD 同期比較、source SHA 與完整交接全文。只讀來源保護及執行狀態由 manifest／preservation／delivery receipt 持有；ignored outputs 不宣稱已隨 Git push。
