@@ -4,6 +4,12 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-04：MR-0007 跨日選擇持續性（一次性最小受控研究）
+
+使用者授權隔離 `mr0007_crossday_persistence_20261204`，不新增正式 MR／SR／DL／Target。唯一新 treatment 為將前輪每日 SHA256 無資訊優先序改成固定股票優先序；沿用前輪 namespace、四 Seed 及 draws 0～7，hash key 僅含 namespace／Seed／draw／ticker，不讀日期、分數、價格、標籤或未來結果。每個反事實實際到達狀態重算原 p>0.5 准入數 m，在相同雙源合法候選無放回選 m 筆並保留原順序、rank、PIT score 及所有執行／帳務契約。Exact K/R0、Direct No-K/No-R0 各四 Seed×8 draws，共64條新完整 Replay；前輪8條原路徑 parity 與64條 daily-shuffle 依完整來源與工件 SHA 驗證後 REUSE，不重跑。
+
+事前契約 `outputs/research/breakout_quality/experiments/mr0007_crossday_persistence_20261204/frozen_plan.json`，SHA256=`b343fbbc186fb56907c8f6d629e2e32f68ba1b8754608328e632d4b67e5b3ff2`。主要 estimand 為同 Selector／Seed 的固定股票優先序減每日重抽之8-draw平均RoMD；另比較原Gate減固定優先序及六項策略指標、逐Seed／draw／年度與現金／成交／分歧。固定優先序不等於保留原Gate episode持續性；不同路徑m序列／現金不固定，不識別純個股因果或持續性／資金獨立份額。初始狀態=`PLAN_FROZEN / SOURCE_SHA_REUSE_PASS / ENGINEERING_AND_READINESS_PENDING / NEW_MARKET_REPLAY_NOT_RUN / RESEARCH_ONLY`。先驗證必要trace、PIT、cash milli/TWD與正式run_bundle PASS；缺必要證據或契約失敗即BLOCKED，完整64條完成即記錄、退役臨時實作、交回原對話並停止。無FIT／rescore／Optimizer／Oracle／調參／Trading或下一輪授權。
+
 ### 2026-12-04：MR-0007 等准入數量 information-ablation（一次性受控研究）
 
 使用者明確授權一次性隔離 `mr0007_information_ablation_20261204`，不新增 MR／SR／DL／Target、不改現役策略或 Trading。固定 MR-0008 FIT v1 rank、MR-0007 FIT v4 PIT probability、原 P16、Broker-Cash、2021-01-01～2026-03-02、`end_to_end_v1` 四 Seed `693545351／2014432738／104504529／762252050`；Exact K/R0 對 C222／C147，Direct No-K/No-R0 對 C223／C148，兩 Selector 獨立同等重要。
