@@ -4,6 +4,17 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-04：條件式 MR-0007 Gate 第一階段（使用者明確授權）
+
+新增 **SR-C228 Exact／SR-C229 Direct，Replay v1**；直接強控制為原 C222／C223。固定 MR-0008（T40 成對排序模型）與 MR-0007（Breakout Min/P16 獲利機率模型）原 FIT／PIT；不新增模型／DL source／Target，不改既有策略身分或工件。配號前完整讀取 Registry／Log、現行宣告與全 refs 條件 scope 查重，原最高 C227，未見相同契約。
+
+唯一變因=`positive_gate_scope=multi_reservation_v1`。盤前對兩源皆合法完整（保留 availability／資訊日／finite／missing fail-closed）的候選，暫不套 p>0.5，經原 Selector＋canonical cash reservation 無副作用 preview 取得 m：0 不買、1 只免除 p 門檻、2+ 維持 Always-Gate。最終 Exact K/R0 由最終 eligible pool 照原 owner 重算；Direct／sizing／P16／費稅／cash／股數／掛單／退出／續掛／PIT／10 positions／rotation off 不變。新 scope 不適用單源／模型二元動作，不改 Trading。preview及同狀態 Always-Gate shadow 只觀察不執行，保存原候選、preview／m、預留單、成交、現金、權益與逐股 trace；m=0／2+ 實際決策必須與原 Always-Gate 一致。
+
+事前凍結 `outputs/research/breakout_quality/experiments/conditional_positive_gate_20261204/frozen_plan.json`，SHA256=`2bda2ce6c99d4be720a7f6bc89a082ad5e8b1214c015d554020bac8b7d750003`。僅原四 Seed 693545351／2014432738／104504529／762252050、end_to_end_v1、2021-01-01～2026-03-02；8 個新市場 Replay，8 個原強控制唯讀 REUSE，沒有 Seed42／FIT／inference/rescore／Optimizer／Oracle／threshold search。先必要工程驗證與正式 run_bundle PASS，再逐 Seed 經 canonical active-arm owner 回放至隔離新目錄，不覆寫舊來源。
+
+兩 Selector 獨立判定：至少3/4 Seed ΔRoMD>0且均值／中位數皆>0；平均總報酬不減且至少3/4不減；平均MDD不增加；2021～2025至少3/5年等Seed平均收益不減。2026部分年／終點強平另列。PIT、現金、preview副作用或同狀態不一致即停止；科研不按中途績效選seed／改規則，固定四Seed完成後未達標即如實 REJECT。E7迭代OOS、E9原trace不可識別與E14獨立Selector限制保留；不自動新研究／策略調參／Trading promotion。初始狀態=`CONTRACT_FROZEN / IMPLEMENTED / FORMAL_PENDING / FOUR_SEED_AUTHORIZED / MARKET_NOT_RUN / NO_TRADING`；結果取得後依E5於唯一Experiment Log增補一筆。
+
+
 ### 2026-12-04：pre-2021 Positive 可學習性基準原型（歷史期限定授權）
 
 使用者明確授權獨立隔離的一次性學習基準 `one_time_positive_learnability_pre2021_20261204`；不供正式模型／策略消費，不登錄新 MR／SR／DL／Target，不將有 FIT 的實驗冒稱唯讀 Audit。全 Git refs 七個治理／宣告 owner 的 1,827 份不同 blob 查無 Logistic Regression 同契約研究；現行 source 同樣查無。正式 Training Model、Summary roster、既有 FIT／PIT／Replay 與 Trading 保持原契約。

@@ -116,12 +116,79 @@ def build_reserved_candidate_order_plan(
 
 def reorder_candidates_for_resource_aware_quality(
     orderable_candidates_today,
+    *, available_cash, sizing_equity, pre_market_occupied, max_positions, params,
+):
+    """Apply declared admission scope through the unchanged pure selector owner."""
+    from core.positive_score_admission import admit_positive_score_rows
+    from core.positive_netpnl_contract import (
+        POSITIVE_MULTI_RESERVATION_SCOPE, positive_score_evidence_available,
+    )
+
+    started_ns = time.perf_counter_ns()
+    rows = list(orderable_candidates_today or [])
+    policy = _resource_aware_quality_policy(rows)
+    scopes = {
+        (row.get('breakout_quality_ranking_options') or {}).get('positive_gate_scope')
+        for row in rows
+    }
+    kwargs = dict(available_cash=available_cash, sizing_equity=sizing_equity,
+                  pre_market_occupied=pre_market_occupied, max_positions=max_positions,
+                  params=params, policy=policy)
+    if not scopes or scopes == {None}:
+        return _reorder_admitted_candidates_for_resource_aware_quality(
+            admit_positive_score_rows(rows), started_ns=started_ns, **kwargs,
+        )
+    if scopes != {POSITIVE_MULTI_RESERVATION_SCOPE}:
+        raise ValueError('Mixed or unsupported Positive admission scope')
+    spec = get_ranking_policy_spec(policy)
+    if (spec is None or spec.score_kind != 'continuous' or spec.score_transform_key is not None):
+        raise ValueError('Conditional Positive scope requires an untransformed continuous selector')
+    available = [row for row in rows
+                 if positive_score_evidence_available(row)
+                 and _candidate_continuous_score(row) is not None]
+    # These owners only read candidate state and clone mutable shadow positions.
+    # Preview does not execute entries, reserve live cash or change any candidate.
+    preview_order, preview_diag = _reorder_admitted_candidates_for_resource_aware_quality(
+        available, started_ns=started_ns, **kwargs,
+    )
+    preview = build_reserved_candidate_order_plan(
+        select_resource_aware_action_candidates(preview_order, preview_diag),
+        available_cash=available_cash, sizing_equity=sizing_equity,
+        free_slots=max(0, int(max_positions)-int(pre_market_occupied)), params=params,
+    )
+    m = int(preview['selected_count'])
+    if m == 1:
+        order, diagnostic = preview_order, preview_diag
+    else:
+        order, diagnostic = _reorder_admitted_candidates_for_resource_aware_quality(
+            admit_positive_score_rows(rows), started_ns=started_ns, **kwargs,
+        )
+        if m == 0 and int(diagnostic.get('selected_count', 0)) != 0:
+            raise RuntimeError('Zero-count Positive preview disagrees with Always-Gate')
+    diagnostic = dict(diagnostic)
+    diagnostic.update({
+        'positive_gate_scope': POSITIVE_MULTI_RESERVATION_SCOPE,
+        'positive_gate_preview_count': m,
+        'positive_gate_applied': m != 1,
+        'positive_gate_available_candidates': len(available),
+        '_positive_gate_preview': preview,
+        '_positive_gate_preview_order': preview_order,
+        '_positive_gate_preview_diagnostic': preview_diag if m != 1 else dict(preview_diag),
+        'selector_elapsed_ns': int(max(0, time.perf_counter_ns()-started_ns)),
+    })
+    return order, diagnostic
+
+
+def _reorder_admitted_candidates_for_resource_aware_quality(
+    orderable_candidates_today,
     *,
     available_cash,
     sizing_equity,
     pre_market_occupied,
     max_positions,
     params,
+    policy,
+    started_ns,
 ):
     """Apply the configured resource-aware quality selector before reservation.
 
@@ -139,14 +206,8 @@ def reorder_candidates_for_resource_aware_quality(
     one branch-and-bound owner and differ only by frozen score vs Excess-Alpha objective.
     """
 
-    started_ns = time.perf_counter_ns()
     rows = list(orderable_candidates_today or [])
     free_slots = max(0, int(max_positions) - int(pre_market_occupied))
-    policy = _resource_aware_quality_policy(rows)
-    # A configured PIT Positive output qualifies the common Exact/Direct membership.
-    # Rank order, K/R0, broker cash and the canonical reservation owner stay unchanged.
-    from core.positive_score_admission import admit_positive_score_rows
-    rows = admit_positive_score_rows(rows)
     spec = get_ranking_policy_spec(policy)
     if spec is not None and spec.resource_aware:
         selector = spec.selector_label
