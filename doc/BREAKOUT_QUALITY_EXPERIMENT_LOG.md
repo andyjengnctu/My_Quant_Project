@@ -6129,3 +6129,19 @@ Rank 固定 MR-0008／CX FIT v1，僅 Positive CP→新 joint；C226 vs C222 同
 
 
 **2026-12-04 使用者後續決策：** 依本筆完整負結果正式退役SR-C228／SR-C229的現行Research接線及唯一條件式Gate實作／專屬測試；永久ID、Replay v1與全部原始數字／SHA／工件保留只讀。原C222／C223、MR-0007／MR-0008、其他現役Research與Trading不變。
+
+
+## 2026-12-04 MR-0007 對 MR-0008 的 pre-2021 融合 A 階段：完整成熟競爭樣本不足
+
+**事前設計與合法性。** 使用者只授權A階段，不新增MR／C／DL／Target。MR-0007（Breakout Min/P16獲利機率模型）與MR-0008（T40成對排序模型）在同日共同合法Breakout候選原p>0.5後，取canonical平均名次百分位，唯一公式S=(1−α)R8+αR7、α∈[0,1]。只用2017–2018外推分數、資訊及自然成熟真值均早於2019，固定等日pairwise logistic只學單一α；預定2019及2020兩獨立年度驗證，模型／α均在預2019凍結，不以2019結果改2020。主Pair／NDCG@1／Top1淨收益與下檔／大贏家捕捉，Top10只作事前次要描述；事前最低20個完整成熟競爭日，未達即BLOCKED，不更換loss／分割／權重重試。舊C195／C196為其他模型固定等權策略融合、MR-0020為多任務FIT；七個owner全refs共1,686個blob查重未見同契約，現有final-refit歷史validation scores不冒充OOF。
+
+**實際歷史建置。** canonical原模型配方／Seed42／24個月inner-validation／原選模與refit；完整pre-2021母體1,444,587股票日，MR-0008原data-driven起點2004-09-08、完整T40真值1,425,775筆；MR-0007自然成熟真值72,959筆。2017–2018模型兩者各score207,084筆：MR-0008 inner-train／validation／final=811,729／172,245／999,055、cutoff2016-12-30；MR-0007=7,871／17,689／26,307、cutoff2016-12-29。兩者各選epoch1，原模型／Teacher／PIT／策略未覆寫。100個窗口的300,000特徵值與原歷史特徵完全一致；特徵provider無2021+價格。
+
+| α訓練年 | Gate後rows | 成熟檢查前競爭日 | 完整成熟競爭日 | 完整rows |
+|---|---:|---:|---:|---:|
+| 2017 | 334 | 66 | 8 | 50 |
+| 2018 | 1490 | 208 | 4 | 20 |
+
+**實測阻擋與判讀。** 原4,921個共同Breakout rows→Gate後1,824／325日；1,063筆沒有α cutoff前可用自然淨利，其中886未在2019前成熟、170未成交被新setup取代、7未成交終止。不能將未成交／未成熟當虧損或0，也不能刪掉未知候選後重排Top-K。事前完整日期要求僅保留70rows／39日，競爭日12、可比較pair72，Top10競爭日0；觸發20日最低充分性要求，**α未FIT、未學得數值**。20日是本輪事前設計要求，非使用者逐字指定或統計顯著性門檻。2019／2020 Pair、NDCG、Top-K經濟配對均NOT_RUN，不填0、不可由base模型inner-validation代替。歷史FIT完成2、進行中第3個依STOP中止、第4個未啟動；scalar FIT=0。決策=`BLOCKED_INSUFFICIENT_PRE2019_COMPLETE_COMPETITION_DATES`，不是增量價值已證明NO_GO。合法分數可建是正面證據，完整自然成熟樣本不足是限制；同日／個股／續掛相依、自然成熟選擇與current-vintage／Q01／quote-adjacency限制保留。沒有2021+模型FIT／score／市場Replay、四Seed、Optimizer、市場Oracle、B階段或Trading；不放寬口徑重測。
+
+**完整證據。** `outputs/research/breakout_quality/experiments/mr0007_mr0008_rank_fusion_pre2021_20261204/scientific_result.json`，SHA256=`6039521c0676ccfb749874e4c172862473274dce20030329a02fe8ac89ed3df1`；同目錄frozen_plan、兩個原歷史FIT／scores／manifest、時間切分／Teacher／特徵證明、樣本與排除帳、alpha_result（未FIT）、report及兩張PNG/SVG／chart_series。ignored outputs不隨Git上傳；完整數字直接回傳原ChatGPT。SR-C228／C229正式退役依上一筆原負結果及使用者決策，永久編號／原始結果與歷史工件保留，與本次A階段BLOCKED分開判定。

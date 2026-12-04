@@ -12,6 +12,8 @@
 
 唯一融合 `S=(1−α)R8+αR7`、α∈[0,1]；共同合法Breakout候選先經原p>0.5，再以canonical同日average_zero_based百分位，固定等日pairwise logistic目標只學α，無其他融合／loss／門檻搜尋。固定Top1競爭日(n>1)作主要前端，Top10(n>10)只作事前次要描述；兩驗證年度均須Pair／NDCG@1／Top1淨收益嚴格改善，下檔損失及大贏家捕捉不惡化，否則NO_GO不改規則。證據缺件／PIT不合或不足20個完整成熟競爭日則BLOCKED，不把缺值當0。完整事前契約 `outputs/research/breakout_quality/experiments/mr0007_mr0008_rank_fusion_pre2021_20261204/frozen_plan.json`，SHA256=`87e679c547f2048a645b083dfbd1fb60d1f4a3e422e7183cee9a2f9a74c3fcb3`；歷史模型FIT最多4個、融合scalar FIT最多1次。禁止2021+ FIT／score／市場Replay、B階段、四Seed、Optimizer、市場Oracle與Trading；取得實測再依E5增補唯一Experiment Log。
 
+**A階段實測結案：`BLOCKED_INSUFFICIENT_PRE2019_COMPLETE_COMPETITION_DATES / ALPHA_NOT_FIT / VALIDATION_2019_2020_NOT_RUN / NO_B_STAGE / NO_TRADING`。** 完成兩個2017–2018歷史模型FIT及各207,084筆時間外推分數；Gate後1,824筆、325日，完整自然成熟後僅12個競爭日／72個pair，低於事前凍結20日要求。886筆尚未在2019前成熟、177筆未成交，不能填0或使用後來真值。α FIT=0，第三個歷史單元已開始並依STOP中止、第四個未開始；不是已證明融合NO_GO。保持原口徑，不調最低樣本、loss、權重或分割重測。完整數值與原證據見唯一Experiment Log及 `outputs/research/breakout_quality/experiments/mr0007_mr0008_rank_fusion_pre2021_20261204/scientific_result.json`（SHA256=`6039521c0676ccfb749874e4c172862473274dce20030329a02fe8ac89ed3df1`）。
+
 ### 2026-12-04：條件式 MR-0007 Gate 第一階段（使用者明確授權）
 
 新增 **SR-C228 Exact／SR-C229 Direct，Replay v1**；直接強控制為原 C222／C223。固定 MR-0008（T40 成對排序模型）與 MR-0007（Breakout Min/P16 獲利機率模型）原 FIT／PIT；不新增模型／DL source／Target，不改既有策略身分或工件。配號前完整讀取 Registry／Log、現行宣告與全 refs 條件 scope 查重，原最高 C227，未見相同契約。
