@@ -11,6 +11,14 @@
 - 純工程修補、Test Suite／synthetic、REUSE／RUN 事故、匯入路徑、相容層、選單格式、commit、ZIP／SHA 清單及過時研究待辦，**不得新增至本文件**。若 Bug 改變研究結果的有效性，只在受影響研究旁記一次有效性更正。
 - 後續每個研究只增補一筆短的結果與決策；完整巨大表格若已有正式 `result.md`／signed manifest 可只保留關鍵指標及正式工件定位，不重貼逐輪 Console。
 
+## 2026-12-05 C230／C231 退役與新 Ranking 的 pre-FIT 可識別性前檢
+
+使用者明確退役 C230／C231 current strategies，永久 SR IDs、原 Replay v1、MR-0023 模型 FIT v1 與完整歷史正反結果／工件保留；原 Model Gate 與 RoMD 不改判。新 Distributional Survival Ranking 的預定控制為 MR-0006／MR-13CO FIT v2、同 selector 的 C123 Exact／C124 Direct，共用一個新 DL，沒有 Positive gate 或人工多模型融合。
+
+只讀核驗既有 pre-2021 as-of sources：2018-12-28／2019-12-31／2020-12-31 的自然事件為 `51,782／59,263／72,007`，合法設限為 `376／5,738／3,552`，有效 origins 為 `5,089／6,171／7,777`；共 `442＋457＋472＝1,371` 個 shards 的 SHA、finite canonical broker NetPnL、事件時間、設限 PnL=NULL、資訊日與 origin invariants 全部對回，沒有 BUILD 或 OOS rows 用於設計／FIT。2020-12-31 的 NULL=1,369,028，其中缺 quote/risk interval=952、未成熟入場=75，均不填造 target；同 origin 仍是相關 composite rows，不是獨立交易。
+
+**決策：`BLOCKED_CONTRACT_UNRESOLVED_BEFORE_ID_ALLOCATION_OR_FIT / QUALITY_UNTESTED_NULL`。** 來源可觀察性不等於唯一分布已確定；CO pairwise order 與 MR-0023 二類 geometric likelihood 都不能唯一給出連續 `f(Y|T,X)`、支撐／尾端或 scalar ranking mapping。唯一必要決策是事前核准一份完整 joint-distribution／score 規格（含 broker 金額觀測、censor assumptions；如用 marginal pairwise，另明定 comparison dependence／aggregation）。沒有新 MR／SR 配號、FIT／inference／Replay；新模型逐折品質、calibration／Top-K、策略 RoMD／return／MDD／EV(A)／exposure／supply 全為 NULL，不以工程驗證或 MR-0023 的相對改善代替新模型證據。完整前檢與來源見 `outputs/research/breakout_quality/experiments/distributional_survival_ranking_20261205/pre_fit_identifiability.json` 及同目錄 `pre2021_source_availability.json`；未執行四 Seed、Oracle、Trading promotion 或自動下一研究。
+
 ## 2026-12-05 MR-0023 Competing Risks Positive：相對 CP 品質改善，絕對 Gate 與兩策略 RoMD 未通過
 
 **固定對照。** 新正式單一 DL MR-0023 FIT v1，原 stock＋0050 300×10 InceptionTime／主要設定、same-seed Min/P16、自然完整 broker NetPnL>0；以事前凍結兩因 geometric 全正整數時間 likelihood 取代 CE，合法行政設限、無限解析尾端、嚴格 NULL／資訊日／PIT。沿用使用者確認的年度 expanding Rolling／24M validation，Seed42 六折新 FIT=6，epoch=`2/1/4/1/1/1`，共同 OOS scores=630,589、coverage=100%；MR-0008 FIT v1 rank、p>0.5、selector／P16／交易條件不變，C230對C222、C231對C223。八個 as-of 來源通過；67,424筆自然事件原淨利／出場日完全一致。最後自然 duration最長350、>60D共25,101列，未作40/60D截斷；齊一hazard／條件獨立censor／無永久不完成atom仍是模型假設。

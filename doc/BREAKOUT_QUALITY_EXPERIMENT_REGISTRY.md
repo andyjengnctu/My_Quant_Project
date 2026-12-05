@@ -4,6 +4,18 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-05：C230／C231 使用者明確退役；Distributional Survival Ranking 停在 pre-FIT 契約阻塞
+
+使用者本輪明確授權退役 **SR-C230 Exact／SR-C231 Direct 的 current strategy arms**。現行狀態為 `USER_DIRECTED_RETIRED / REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_CURRENT_STRATEGY_EXECUTION / NO_TRADING`，取代下列原研究完成時仍保留策略接線的管理狀態。兩個永久 SR ID、原 Replay v1 定義、完整科學正反結果與原 SHA 保留；不刪舊工件。實際移除 Summary roster bindings、runtime arm declarations、兩項 Compare contrasts 及其唯一 consumer 已退役的 `CONT0023_ROLL` strategy-source registration，不留 inactive stub。無其他專屬 strategy implementation／tests；共用 Positive admission、Exact／Direct、broker accounting 與 censored-observation capability 仍由現役流程或模型使用，保留不改語意。
+
+**MR-0023 模型沒有退役。** 原 model/profile registration、InceptionTime、FIT v1、選用的 Training Model、七項正式工作流程與全部 checkpoint／PIT artifacts 保留；退出策略 roster 所派生的 Model Compare／Summary membership 不構成撤銷獨立模型身分或 FIT 授權。原 Model Gate FAIL 與策略結果也不改判。
+
+本輪另授權一個 Distributional Survival Ranking DL，控制為 **MR-0006／MR-13CO FIT v2**，未來 Exact／Direct 各自配對 C123／C124，兩臂共用同一新模型；原 stock＋0050 300×10 InceptionTime、same-seed Min/P16、expanding annual Rolling／24M validation、Broker-Cash 及交易規則固定。不加 Positive gate、不使用 MR-0023 Positive score、不作人工多模型融合。**現行判定為 `BLOCKED_CONTRACT_UNRESOLVED_BEFORE_ID_ALLOCATION_OR_FIT / QUALITY_UNTESTED_NULL`；未配置或預占新 MR／SR／ARCH／PROFILE，沒有新 FIT、scores 或 Replay。**
+
+canonical CO 只定義連續 broker NetPnL 的 pairwise order；MR-0023 只定義 sign×geometric time，皆未唯一指定連續 `f(Y|T,X)`、金額支撐／觀測精度、時間／金額尾端或單一 ranking score。合法事件必須貢獻 `p(T=t|X,fill) f(Y=y|T=t,X,fill)`；合法設限只貢獻 `P(T>c|X,fill)`，不得填造 NetPnL。有限歷史觀測不能識別完整尾端，也不能從原二類 logits 推導連續金額密度。**唯一必要科學決策：先核准一份完整且唯一的 joint-distribution／score 規格**，包括 conditional density、support／tail／broker-milli observation law、合法 normalization 與 censor／fill-inclusion assumptions，以及唯一主 scalar mapping；若選 pairwise marginal comparison，須同時固定 dependence approximation、同日 aggregation 母體與 tie semantics。不得靠 OOS 或多變體 FIT 選擇。
+
+事前唯讀核驗只用 pre-2021 三個既有 as-of sources，共 1,371 個 shards 的 SHA 與事件／設限／NULL／資訊日／origin invariants 全部對回。2020-12-31 可觀察自然事件 72,007、合法行政設限 3,552、有效 origins 7,777、NULL 1,369,028；此為來源可用性，並非新模型可識別性或品質 PASS。完整前檢與唯一必要決策由 `outputs/research/breakout_quality/experiments/distributional_survival_ranking_20261205/pre_fit_identifiability.json` 持有；不建立第二套訓練／比較入口。完整 pre-FIT contract 尚未凍結；新模型 Gate、逐折、calibration／Top-K 與新策略績效均維持 NULL。四 Seed、Oracle、Trading promotion 與下一研究未啟動。
+
 ### 2026-12-05：Competing Risks Positive DL（使用者明確授權；事前契約）
 
 配號前核對 local／origin／server main=`f7169bab013ba6ce1d934ef71c7dd112cd267b67`、12/05 最終退役制度、現行 registry／config／原 teacher 與六折 manifest；全 refs 無 Competing Risks／survival 模型先例。MR-0021／0022 與 C228／C229 永久保留且不復活；文中「不配 MR-0023」是上次分類更正未配號的事實，不是既有模型占號。本輪由 Registry 新配 **MR-0023（單一獨立 DL，FIT v1）／SR-C230 Exact／SR-C231 Direct（各 Replay v1）**。
