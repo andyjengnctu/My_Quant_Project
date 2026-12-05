@@ -73,6 +73,21 @@ class DistributionalSurvivalCases(TestCase):
         with self.assertRaises(ValueError):
             validate_continuous_ranker_score_values([-1.],experiment_profile='daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise',column='model_score',label='test')
 
+    def test_signed_primary_survives_signal_continuation_without_probability_relaxation(self):
+        from core.extended_signals import attach_breakout_quality_rank,resolve_breakout_quality_rank
+        from core.portfolio_entry_selection_common import _candidate_continuous_score
+        for value in (-12345.678,0.,9876543210.123):
+            payload={'available':True,'score':value,'score_date':'2021-01-04','score_source':'selection_point_in_time',
+                     'experiment_profile':'daily_universal_formal_mintrade_lognormal_asinh_v1'}
+            state={};attach_breakout_quality_rank(state,payload)
+            self.assertEqual(resolve_breakout_quality_rank(state)['score'],value)
+            candidate=dict(state,breakout_quality_score=resolve_breakout_quality_rank(state)['score'])
+            self.assertEqual(_candidate_continuous_score(candidate),value)
+        for patch in ({'score':float('inf')},{'score':-.1,'score_column':'raw_safety_score'},
+                      {'score':-.1,'experiment_profile':'daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise'}):
+            with self.assertRaises(ValueError):
+                attach_breakout_quality_rank({},dict(payload,**patch))
+
 
 if __name__=='__main__':
     main(verbosity=2)

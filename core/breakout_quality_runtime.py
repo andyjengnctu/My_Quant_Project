@@ -762,6 +762,11 @@ class ContinuousRankerTrainingPolicy:
     censored_likelihood: Any | None = None
 
     @property
+    def primary_score_is_signed(self) -> bool:
+        """Scalar-domain capability shared by persistence and signal consumers."""
+        return self.score_transform in {CONTINUOUS_RANKER_SCORE_TRANSFORM_MARGIN_R, "expected_signed_twd"}
+
+    @property
     def is_binary_sign_model(self) -> bool:
         """Supervision/score compatibility comes from this owner, not a CE whitelist."""
         return (self.target_builder == CONTINUOUS_RANKER_TARGET_BUILDER_NETPNL_POSITIVE

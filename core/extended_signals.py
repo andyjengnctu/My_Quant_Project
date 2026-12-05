@@ -100,8 +100,24 @@ def normalize_breakout_quality_rank_payload(quality_rank):
             score = float(quality_rank.get("score"))
         except (TypeError, ValueError) as exc:
             raise ValueError("可評分 breakout quality rank score 必須是 0~1 有限值") from exc
-        if not np.isfinite(score) or score < 0.0 or score > 1.0:
+        if not np.isfinite(score):
             raise ValueError("可評分 breakout quality rank score 必須是 0~1 有限值")
+        if score < 0.0 or score > 1.0:
+            # Resolve the registered scalar domain, never infer it from a value
+            # or relax probability/auxiliary score bounds. Existing bounded
+            # payloads keep their exact path and continuation semantics.
+            profile_name = str(quality_rank.get("experiment_profile") or "").strip()
+            signed_primary = False
+            if profile_name:
+                from core.breakout_quality_registry import get_breakout_quality_experiment_profile
+                from core.breakout_quality_runtime import get_continuous_ranker_training_policy
+                profile = get_breakout_quality_experiment_profile(profile_name)
+                policy = get_continuous_ranker_training_policy(profile.training_objective)
+                signed_primary = policy.primary_score_is_signed and str(
+                    quality_rank.get("score_column") or "breakout_quality_score"
+                ) in {"breakout_quality_score", "model_score"}
+            if not signed_primary:
+                raise ValueError("可評分 breakout quality rank score 必須是 0~1 有限值")
         unavailable_reason = ""
     else:
         score = None
