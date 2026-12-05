@@ -53,7 +53,7 @@ class DistributionalSurvivalCases(TestCase):
         output=np.array([[4.031,inv(1.766),-.9375,1.68,inv(1.359)]])
         ordinary,proof=expected_money(output,2500.,return_diagnostics=True)
         tighter,reference=expected_money(output,2500.,tolerance=1e-6,return_diagnostics=True)
-        self.assertLessEqual(abs(ordinary[0]-tighter[0]),proof['duration_integration_error_bound_twd']+reference['duration_integration_error_bound_twd'])
+        self.assertLessEqual(abs(ordinary[0]-tighter[0]),proof['combined_numeric_error_budget_twd']+reference['combined_numeric_error_budget_twd'])
         self.assertGreater(proof['maximum_residual_absolute_moment_share'],.5)
         self.assertLess(proof['maximum_integration_boundary'],1048576)
 

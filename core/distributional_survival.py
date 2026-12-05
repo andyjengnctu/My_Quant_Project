@@ -63,6 +63,7 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
         raise FloatingPointError("Invalid distribution parameters/phase scale")
     scores = np.empty(len(v), dtype=np.float64)
     max_error, max_boundary, max_tail_share = 0., 0, 0.
+    max_arithmetic, precision_rows, max_duration = 0., 0, 0.
     for start in range(0, len(v), 128):
         end = min(start + 128, len(v))
         mm, ss, aa, bb, yy = (x[start:end] for x in (mu, st, a, b, sy))
@@ -138,11 +139,17 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
             mean = cp*(moment[0]+tails[0])-cn*(moment[1]+tails[1])
             # Roundoff is reported separately; reject catastrophic cancellation.
             roundoff = 64*np.finfo(float).eps*(cp*(moment[0]+tails[0])+cn*(moment[1]+tails[1]))
-            finished = (error <= tolerance) & (roundoff <= .0001)
+            # Refining B reduces integration error, not IEEE arithmetic error.
+            # Keep extreme finite predictions and report their absolute error
+            # budget explicitly; never turn this into a score clip or a gate.
+            finished = error <= tolerance
             if finished.any():
                 scores[active[finished]] = mean[finished]
                 max_error = max(max_error, float(np.max((error + roundoff)[finished], initial=0)))
+                max_duration = max(max_duration,float(np.max(error[finished],initial=0)))
                 max_boundary = max(max_boundary, boundary)
+                max_arithmetic = max(max_arithmetic,float(np.max(roundoff[finished],initial=0)))
+                precision_rows += int(np.sum((error+roundoff)[finished] > .0005))
                 share = (cp*np.abs(tails[0])+cn*np.abs(tails[1])) / np.maximum(cp*moment[0]+cn*moment[1]+cp*np.abs(tails[0])+cn*np.abs(tails[1]), 1e-300)
                 max_tail_share = max(max_tail_share, float(np.max(share[finished], initial=0)))
             if finished.all():
@@ -160,7 +167,10 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
                 moment=moment[:,keep]
     if not np.isfinite(scores).all():
         raise FloatingPointError("Expected-money score must be finite signed TWD")
-    diagnostics = {"duration_integration_error_bound_twd": max_error,
+    diagnostics = {"duration_integration_error_bound_twd": max_duration,
+                   "combined_numeric_error_budget_twd": max_error,
+                   "maximum_arithmetic_error_budget_twd": max_arithmetic,
+                   "rows_exceeding_absolute_milli_error_budget": precision_rows,
                    "observed_money_rounding_error_bound_twd": .0005,
                    "maximum_integration_boundary": max_boundary,
                    "maximum_residual_absolute_moment_share": max_tail_share}
@@ -187,8 +197,9 @@ class LognormalAsinh:
                 "censor_mass": "P(U>c)_only", "tail": "complete_untruncated_time_and_money_support",
                 "score": "E[observed_Broker_NetPnL|X,canonical_fill]",
                 "score_approximation": {"duration_tail_absolute_tolerance_TWD": .0004,
-                                        "floating_roundoff_budget_TWD": .0001,
+                                        "floating_roundoff_budget": "64*float64_epsilon*(positive_plus_negative_first_moment); reported_per_run_not_reduced_by_more_tail_terms",
                                         "monetary_rounding_bound_TWD": .0005,
+                                        "total_absolute_error_bound": ".0005_money_rounding + certified_duration_tail_error + reported_floating_budget; extreme_finite_forecasts_retained_and_precision_exceedance_reported",
                                         "method": "exact_finite_integer_sum_intersect_power_derivative_and_Bernoulli_Taylor_complete_tail_brackets"},
                 "epoch_selection": self.epoch_selection_rule,
                 "sampling": "original_stock_information_day_composite_likelihood_no_origin_reweighting",
@@ -220,6 +231,8 @@ class LognormalAsinh:
 
     def log_likelihood(self, torch, output, targets, *, scale):
         mu, st, a, b, sy = parameters(torch, output)
+        if targets.ndim != 2 or tuple(targets.shape) != (len(output),3):
+            raise ValueError("Joint observation requires [natural_cause_or_censor,duration,integer_milli_or_NULL]")
         target = targets.double()
         cause, duration = target[:, 0], target[:, 1]
         if torch.any(~torch.isfinite(cause) | ~((cause == -1) | (cause == 0) | (cause == 1))):
