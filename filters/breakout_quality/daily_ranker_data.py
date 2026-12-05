@@ -2294,6 +2294,7 @@ def load_daily_universal_ranker_data(
         owner = phase_source_factory(
             project_root=project_root, frames=tuple(samples.frames), group_table=group_table,
             teacher=target_teacher, exchange_calendar=exchange_calendar,
+            input_inventory=daily_summary["source_data_inventory"],
         )
         group_table.attrs["canonical_phase_supervision_source"] = owner
         daily_summary["censored_likelihood"] = owner.capability.contract()

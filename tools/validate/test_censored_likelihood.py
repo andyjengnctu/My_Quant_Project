@@ -96,6 +96,8 @@ class CensoredLikelihoodCases(TestCase):
         old = self._observe(forced=True, future_value=10.)
         changed = self._observe(forced=True, future_value=1e20)
         for column in old:
+            if column.startswith("_"):
+                continue  # Physical cache receipt is separate from as-of observation identity.
             np.testing.assert_equal(old[column], changed[column])
 
     def test_registered_capability_keeps_existing_inference_scale(self):

@@ -32,6 +32,7 @@ def load_profile_continuous_ranker_data(
     target_materializer=None,
     target_teacher=None,
     target_lineage: dict | None = None,
+    phase_source_factory=None,
 ) -> ContinuousRankerDataBundle:
     """Load the canonical sample provider selected by the experiment profile."""
 
@@ -62,6 +63,7 @@ def load_profile_continuous_ranker_data(
             target_materializer=target_materializer,
             target_teacher=target_teacher,
             target_lineage=target_lineage,
+            **({"phase_source_factory": phase_source_factory} if phase_source_factory is not None else {}),
         )
     raise ValueError(
         "不支援的continuous ranker sample scope: "

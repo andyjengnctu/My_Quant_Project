@@ -1933,6 +1933,7 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
         ),
     )
     _allowed_rules = {
+        "censored_nll_then_event_brier",
         "categorical_cross_entropy_then_event_brier",
         "regression_loss_then_spearman",
         "pareto_daily_then_global",
@@ -1961,7 +1962,9 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
         _policy = get_continuous_ranker_training_policy(
             get_breakout_quality_experiment_profile(_name).training_objective
         )
-        if _policy.loss_handler == _categorical_handler:
+        if _policy.censored_likelihood is not None:
+            _expected_family = "censored_nll_then_event_brier"
+        elif _policy.loss_handler == _categorical_handler:
             _expected_family = "categorical_cross_entropy_then_event_brier"
         elif _policy.loss_handler == _raw_r_handler:
             _expected_family = "regression_loss_then_spearman"

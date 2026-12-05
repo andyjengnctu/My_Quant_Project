@@ -17,7 +17,7 @@ import tempfile
 import numpy as np
 import pandas as pd
 
-from core.file_integrity import atomic_replace_with_retry, canonical_json_sha256
+from core.file_integrity import atomic_replace_with_retry, atomic_write_json, canonical_json_sha256
 from filters.breakout_quality.daily_trade40_target import compute_counterfactual_trade40_batch
 from services.breakout_quality.formal_mintrade40_pit_source import (
     slice_formal_mintrade40_pit_source_for_fold, verify_formal_mintrade40_pit_source,
@@ -34,6 +34,7 @@ def _stock_risk_records(job):
     shape = (len(positions),)
     empty = {
         "position": positions, "cause": np.full(shape, np.nan),
+        "information_date": dates.take(positions).to_numpy(dtype="datetime64[D]"),
         "duration": np.full(shape, np.nan), "net_pnl": np.full(shape, np.nan),
         "fill": np.full(shape, np.datetime64("NaT"), dtype="datetime64[D]"),
         "boundary": np.full(shape, np.datetime64("NaT"), dtype="datetime64[D]"),
@@ -68,6 +69,8 @@ def _stock_risk_records(job):
             records = {name: saved[name].copy() for name in empty}
         if any(value.shape != shape for value in records.values()) or not np.array_equal(records["position"], positions):
             raise ValueError("Censored risk cache membership mismatch")
+        records["_cache_reference"] = {"ticker": ticker, "path": path.relative_to(root).as_posix(),
+                                        "sha256": sha256(path.read_bytes()).hexdigest()}
         return records
     observations = {}
     compute_counterfactual_trade40_batch(
@@ -121,6 +124,8 @@ def _stock_risk_records(job):
     finally:
         if temp.exists():
             temp.unlink()
+    empty["_cache_reference"] = {"ticker": ticker, "path": path.relative_to(root).as_posix(),
+                                 "sha256": sha256(path.read_bytes()).hexdigest()}
     return empty
 
 
@@ -136,7 +141,8 @@ class RiskPhase:
 
 
 class CensoredTradePathSource:
-    def __init__(self, *, capability, project_root, frames, group_table, teacher, exchange_calendar):
+    def __init__(self, *, capability, project_root, frames, group_table, teacher, exchange_calendar,
+                 profile, input_inventory):
         if teacher is None or exchange_calendar is None:
             raise ValueError("Censored likelihood requires original verified teacher and exchange calendar")
         self.capability = capability
@@ -144,6 +150,8 @@ class CensoredTradePathSource:
         self.frames = frames
         self.groups = group_table
         self.teacher = teacher
+        self.profile = str(profile)
+        self.input_inventory = dict(input_inventory)
         self.calendar = pd.DatetimeIndex(exchange_calendar).normalize()
         self.phases = {}
 
@@ -172,10 +180,23 @@ class CensoredTradePathSource:
         info = pd.to_datetime(self.groups["date"])
         candidates = self.groups.loc[info < boundary]
         jobs, ids_by_ticker = [], []
+        artifacts = []
         for ticker_id, rows in candidates.groupby("ticker_id", sort=False, observed=True):
             frame = self.frames[int(ticker_id)]
             usable = rows["source_pos"].to_numpy(dtype=np.int64) + 1 < int((frame.index <= cutoff).sum())
             rows = rows.iloc[np.flatnonzero(usable)].sort_values("source_pos", kind="mergesort")
+            if not len(rows):
+                continue
+            # Feature-complete prices predate the canonical historical teacher.
+            # These rows are NULL, exactly as in the original Min target. This
+            # eligibility uses only the verified schedule and next session; it
+            # never consults a later fill, economic target or natural exit.
+            next_sessions = pd.DatetimeIndex(frame.index).take(
+                rows["source_pos"].to_numpy(dtype=np.int64) + 1
+            )
+            covered = next_sessions >= source.schedule[0].start
+            reasons[rows.index.to_numpy(dtype=np.int64)[~covered]] = "no_historical_effective_Min_param"
+            rows = rows.iloc[np.flatnonzero(covered)]
             if not len(rows):
                 continue
             positions = rows["source_pos"].to_numpy(dtype=np.int64)
@@ -186,6 +207,7 @@ class CensoredTradePathSource:
         print(f"[Risk source] BUILD/REUSE as-of {cutoff.date()}｜{len(jobs)} stocks｜{workers} canonical workers", flush=True)
         with ProcessPoolExecutor(max_workers=workers) as executor:
             for count, (ids, records) in enumerate(zip(ids_by_ticker, executor.map(_stock_risk_records, jobs)), start=1):
+                artifacts.append(records["_cache_reference"])
                 targets[ids, 0] = records["cause"]
                 targets[ids, 1] = records["duration"]
                 raw[ids] = records["net_pnl"].astype(np.float32)
@@ -214,6 +236,18 @@ class CensoredTradePathSource:
         for array in (targets, raw, dates, fills, origins, reasons):
             array.flags.writeable = False
         self.phases[key] = result
+        # Independent read-only analyses can verify the exact published phase
+        # observations without calling this producer or rebuilding a cache.
+        proof = self.proof(self.legal_ids(exclusive_cutoff=boundary), exclusive_cutoff=boundary)
+        index = {"schema": "canonical_censored_phase_observations.v1", "profile": self.profile,
+                 "input_inventory": self.input_inventory, "source_teacher_sha256": self.teacher.param_sha256,
+                 "phase_evidence": proof, "artifacts": artifacts}
+        name = f"asof_{cutoff:%Y%m%d}_{proof['ordered_risk_sha256'][:12]}_{canonical_json_sha256(index)[:12]}.json"
+        destination = (self.root / "outputs/filters/breakout_quality/censored_phase_evidence"
+                       / self.profile / f"seed_{source.seed}" / name)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if not destination.exists():
+            atomic_write_json(destination, index)
         return result
 
     def legal_ids(self, *, exclusive_cutoff, start=None):

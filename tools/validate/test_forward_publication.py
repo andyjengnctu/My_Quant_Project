@@ -13,6 +13,7 @@ import pandas as pd
 from core.breakout_quality_policy import get_breakout_quality_model_research_settings
 from core.breakout_quality_registry import get_breakout_quality_experiment_profile
 from core.breakout_quality_runtime_resolver import get_continuous_ranker_execution_recipe
+from core.breakout_quality_runtime import get_continuous_ranker_score_output_columns
 from filters.breakout_quality import ranking_score_store as store
 from filters.breakout_quality.artifacts import build_file_manifest
 from filters.breakout_quality.ranker_training_contract import training_semantics
@@ -47,6 +48,19 @@ def write_forward_fixture(model_dir, output_dir, *, profile_name=None, scores=(0
     frame = pd.DataFrame({"ticker": [f"T{i:04}" for i in range(len(scores))],
                           "date": ["2021-01-04"] * len(scores),
                           "group_index": list(range(len(scores))), "model_score": scores})
+    policy = recipe.training_policy
+    declared_columns = get_continuous_ranker_score_output_columns(profile.training_objective)
+    for key, column in declared_columns.items():
+        if key == "primary":
+            continue  # Forward's primary column is model_score; PIT names it separately.
+        if column in frame:
+            continue
+        if policy.categorical_class_count is not None:
+            class_id = int(key.removeprefix("class_"))
+            frame[column] = (frame["model_score"] if class_id == policy.categorical_primary_class
+                             else (1. - frame["model_score"]) / (policy.categorical_class_count - 1))
+        else:
+            frame[column] = frame["model_score"]
     frame.to_csv(score, index=False, compression="gzip", encoding="utf-8-sig")
     coverage = {"inference_eligible_groups": len(scores), "target_evaluable_groups": len(scores),
                 "future_target_required_for_score": False}

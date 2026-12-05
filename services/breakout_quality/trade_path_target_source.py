@@ -309,7 +309,8 @@ def loader_kwargs_for_trade_path(
     capability = get_continuous_ranker_execution_recipe(experiment_profile).training_policy.censored_likelihood
     if capability is not None:
         module, factory = capability.phase_source_factory
-        kwargs["phase_source_factory"] = partial(getattr(import_module(module), factory), capability=capability)
+        kwargs["phase_source_factory"] = partial(getattr(import_module(module), factory),
+                                                  capability=capability, profile=experiment_profile)
     return kwargs
 
 
