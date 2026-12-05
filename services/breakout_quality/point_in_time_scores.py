@@ -1781,6 +1781,21 @@ def _train_fold(
 
     fold_dir = _point_in_time_fold_dir_for_args(args, fold_id)
     fold_dir.mkdir(parents=True, exist_ok=True)
+    distribution_artifacts = {}
+    capability = get_continuous_ranker_training_policy(bundle.profile.training_objective).censored_likelihood
+    if capability is not None and hasattr(capability, "diagnostics"):
+        from services.breakout_quality.ranker_training import predict_distribution_parameters
+        for scope, report_ids in (("validation", _standard_validation_score_ids(ids)), ("oos", ids["score_ids"])):
+            output = predict_distribution_parameters(
+                torch, model, bundle.feature_bank, bundle.group_context, report_ids,
+                batch_size=int(args.evaluation_batch_size), plan=plan,
+                training_objective=bundle.profile.training_objective, group_dates=bundle.group_table["date"],
+            )
+            destination = fold_dir / f"distribution_parameters_{scope}.npz"
+            np.savez_compressed(destination, output=output, scale_TWD=float(model.distribution_scale.detach().cpu()),
+                ticker=bundle.group_table.iloc[report_ids]["ticker"].astype(str).to_numpy(dtype=str),
+                date=pd.to_datetime(bundle.group_table.iloc[report_ids]["date"]).to_numpy(dtype="datetime64[D]"))
+            distribution_artifacts[f"distribution_parameters_{scope}"] = build_file_manifest(destination)
     model_path = fold_dir / DEFAULT_MODEL_FILENAME
     score_path = fold_dir / FOLD_SCORE_FILENAME
     validation_score_path = fold_dir / FOLD_VALIDATION_SCORE_FILENAME
@@ -1808,6 +1823,7 @@ def _train_fold(
         "selected_epoch": selected_epoch,
         "epoch_selection": epoch_selection,
         "final_refit_history": final_history,
+        **({"distribution_contract": capability.contract()} if distribution_artifacts else {}),
         **_standard_validation_score_scope(ids),
         "score_coverage": {
             "expected_groups": int(len(ids["score_ids"])),
@@ -1819,6 +1835,7 @@ def _train_fold(
             "checkpoint": build_file_manifest(model_path),
             "scores": build_file_manifest(score_path),
             "validation_scores": build_file_manifest(validation_score_path),
+            **distribution_artifacts,
         },
     }
     write_json(fold_dir / FOLD_MANIFEST_FILENAME, manifest)

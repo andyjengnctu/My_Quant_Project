@@ -1878,7 +1878,7 @@ def _continuous_ranker_training_policies() -> dict[str, ContinuousRankerTraining
         ),
         "daily_distributional_survival_ranking": ContinuousRankerTrainingPolicy(
             batch_mode=CONTINUOUS_RANKER_BATCH_MODE_DATE_COHERENT,
-            target_builder=CONTINUOUS_RANKER_TARGET_BUILDER_PERCENTILE,
+            target_builder="joint_duration_money",
             loss_handler=LOGNORMAL_ASINH.loss_handler,
             profile_loss_metrics=(("lognormal_asinh_joint_nll", "mean_daily_spearman"),),
             censored_likelihood=LOGNORMAL_ASINH,

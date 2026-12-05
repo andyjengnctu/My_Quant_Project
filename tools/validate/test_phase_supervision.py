@@ -84,10 +84,15 @@ def _fixture(profile):
                 plain = table.copy()
                 plain.attrs.clear()
                 result = build_phase_supervision(plain, bundle.raw_target, **kwargs)
-                target = np.full((len(raw), 2), np.nan, dtype=np.float32)
+                capability = get_continuous_ranker_execution_recipe(profile.name).training_policy.censored_likelihood
+                joint_money = hasattr(capability, "parameter_width")
+                target = np.full((len(raw), 3 if joint_money else 2), np.nan,
+                                 dtype=np.float64 if joint_money else np.float32)
                 used = result.consumer_ids
                 target[used, 0] = (result.raw_target[used] > 0).astype(np.float32)
                 target[used, 1] = 2.
+                if joint_money:
+                    target[used, 2] = np.rint(result.raw_target[used]*1000)
                 return replace(result, training_target=target)
         table.attrs["canonical_phase_supervision_source"] = ObservedRiskFixture()
     return bundle, fold, ids
@@ -251,13 +256,16 @@ class PhaseSupervisionCases(TestCase):
                     features = np.arange(count, dtype=np.float32).reshape(count, 1, 1)
                     width = (
                         4 if policy.independent_head_composition is not None or policy.uses_shared_scoped_head_loss
-                        else int(policy.categorical_class_count or 2)
+                        else int(getattr(policy.censored_likelihood, "parameter_width", None) or policy.categorical_class_count or 2)
                     )
 
                     def train_once():
                         phase = _phase(bundle, used, cutoff=cutoff, phase=phase_name)
                         targets = _targets(bundle, phase)
                         model = OutputTable(count, width)
+                        if hasattr(policy.censored_likelihood, "parameter_width"):
+                            lawful = np.abs(phase.raw_target[used]); lawful = lawful[lawful != 0]
+                            model.register_buffer("distribution_scale", torch.tensor(float(np.median(lawful)),dtype=torch.float64))
                         optimizer = torch.optim.SGD(model.parameters(), lr=.05)
                         loss = trainer._train_epoch(
                             torch, model, optimizer, features,

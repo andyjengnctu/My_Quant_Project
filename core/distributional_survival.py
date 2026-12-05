@@ -94,7 +94,16 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
                 tail = np.exp(logtail)
                 factor = np.expm1(r * math.log1p(1/boundary))
                 tails.append(tail * (1 + factor/2))
-                widths.append(tail * np.abs(factor))
+                # A derivative bound is much tighter when a tilted lognormal
+                # moment lives far beyond B. Intersect both rigorous brackets.
+                r1 = r-1
+                derivative = (np.abs(r)*np.exp(r1*mm+.5*r1*r1*ss*ss
+                    + log_ndtr((mm+r1*ss*ss-math.log(boundary))/ss))
+                    * np.exp(np.maximum(r-1,0)*math.log1p(1/boundary)))
+                width = np.minimum(tail*np.abs(factor),derivative)
+                # Center the tighter one-sided bracket around the latent tail.
+                tails[-1] = tail + np.sign(r)*width/2
+                widths.append(width)
             error = (cp*widths[0]+cn*widths[1])/2
             mean = cp*(moment[0]+tails[0])-cn*(moment[1]+tails[1])
             # Roundoff is reported separately; reject catastrophic cancellation.
@@ -107,7 +116,10 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
                 max_tail_share = max(max_tail_share, float(np.max(share, initial=0)))
                 break
             if boundary >= 1048576:
-                raise FloatingPointError("Expected-money integration cannot certify milli-TWD precision")
+                raise FloatingPointError("Expected-money integration cannot certify milli-TWD precision; "
+                    f"tail_error={error.max():.6g}, roundoff={roundoff.max():.6g}, "
+                    f"muT={mm.min():.4g}..{mm.max():.4g}, sigmaT={ss.min():.4g}..{ss.max():.4g}, "
+                    f"alpha={aa.min():.4g}..{aa.max():.4g}, beta={bb.min():.4g}..{bb.max():.4g}, sigmaY={yy.min():.4g}..{yy.max():.4g}")
             lower, boundary = boundary, boundary*2
     if not np.isfinite(scores).all():
         raise FloatingPointError("Expected-money score must be finite signed TWD")
@@ -126,6 +138,7 @@ class LognormalAsinh:
     score_transform: str = "expected_signed_twd"
     source_profile: str = "daily_universal_formal_mintrade_competing_risks_positive_v1"
     target_dtype: str = "float64"
+    parameter_width: int = 5
 
     def contract(self):
         return {"distribution": "ceil_lognormal_conditional_asinh_normal_integer_money_v1",
@@ -207,7 +220,7 @@ class LognormalAsinh:
             raise FloatingPointError("Nonfinite proper joint log likelihood")
         return ll
 
-    def loss(self, torch, output, targets, *, scale):
+    def loss(self, torch, output, targets, *, scale=None):
         return -self.log_likelihood(torch, output, targets, scale=scale).mean()
 
     def predict(self, model, output):

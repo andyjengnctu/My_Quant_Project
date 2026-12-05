@@ -1963,7 +1963,7 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
             get_breakout_quality_experiment_profile(_name).training_objective
         )
         if _policy.censored_likelihood is not None:
-            _expected_family = "censored_nll_then_event_brier"
+            _expected_family = _policy.censored_likelihood.epoch_selection_rule
         elif _policy.loss_handler == _categorical_handler:
             _expected_family = "categorical_cross_entropy_then_event_brier"
         elif _policy.loss_handler == _raw_r_handler:
