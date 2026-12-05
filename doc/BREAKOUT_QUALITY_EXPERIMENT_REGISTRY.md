@@ -8,7 +8,7 @@
 
 使用者本輪明確授權退役 **SR-C230 Exact／SR-C231 Direct 的 current strategy arms**。現行狀態為 `USER_DIRECTED_RETIRED / REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_CURRENT_STRATEGY_EXECUTION / NO_TRADING`，取代下列原研究完成時仍保留策略接線的管理狀態。兩個永久 SR ID、原 Replay v1 定義、完整科學正反結果與原 SHA 保留；不刪舊工件。實際移除 Summary roster bindings、runtime arm declarations、兩項 Compare contrasts 及其唯一 consumer 已退役的 `CONT0023_ROLL` strategy-source registration，不留 inactive stub。無其他專屬 strategy implementation／tests；共用 Positive admission、Exact／Direct、broker accounting 與 censored-observation capability 仍由現役流程或模型使用，保留不改語意。
 
-**MR-0023 模型沒有退役。** 原 model/profile registration、InceptionTime、FIT v1、選用的 Training Model、七項正式工作流程與全部 checkpoint／PIT artifacts 保留；退出策略 roster 所派生的 Model Compare／Summary membership 不構成撤銷獨立模型身分或 FIT 授權。原 Model Gate FAIL 與策略結果也不改判。
+**MR-0023 模型沒有退役。** 原 model/profile registration、InceptionTime、FIT v1、七項正式工作流程與全部 checkpoint／PIT artifacts 保留；退出策略 roster 所派生的 Model Compare／Summary membership 不構成撤銷獨立模型身分或 FIT 授權。工作設定選回本輪已授權的 CO 控制，滿足 Training Model 必須在 current roster 的既有契約，沒有執行 FIT；原 Model Gate FAIL 與策略結果不改判。
 
 本輪另授權一個 Distributional Survival Ranking DL，控制為 **MR-0006／MR-13CO FIT v2**，未來 Exact／Direct 各自配對 C123／C124，兩臂共用同一新模型；原 stock＋0050 300×10 InceptionTime、same-seed Min/P16、expanding annual Rolling／24M validation、Broker-Cash 及交易規則固定。不加 Positive gate、不使用 MR-0023 Positive score、不作人工多模型融合。**現行判定為 `BLOCKED_CONTRACT_UNRESOLVED_BEFORE_ID_ALLOCATION_OR_FIT / QUALITY_UNTESTED_NULL`；未配置或預占新 MR／SR／ARCH／PROFILE，沒有新 FIT、scores 或 Replay。**
 
