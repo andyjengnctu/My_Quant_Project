@@ -11,6 +11,25 @@
 - 純工程修補、Test Suite／synthetic、REUSE／RUN 事故、匯入路徑、相容層、選單格式、commit、ZIP／SHA 清單及過時研究待辦，**不得新增至本文件**。若 Bug 改變研究結果的有效性，只在受影響研究旁記一次有效性更正。
 - 後續每個研究只增補一筆短的結果與決策；完整巨大表格若已有正式 `result.md`／signed manifest 可只保留關鍵指標及正式工件定位，不重貼逐輪 Console。
 
+## 2026-12-05 MR-0021 歷史更新範圍：相對弱控制機率誤差改善，完整Gate未通過
+
+**固定對照與合法性。** 僅本輪授權的pre-2021模型研究。三臂A年度from-scratch、B同起點全模型warm-start、C凍結原supervised InceptionTime Encoder／BN、只逐年更新原二元Head；Seed42、原MR-0007 FIT v4主要設定、stock＋0050 300×10、自然完整P16 broker NetPnL>0／categorical binary CE、2019／2020年度更新。唯一frozen_plan SHA256=`a44743d5820c4f5267bb2e659ae4f0f491aa8414fa28234ce350eb7562f9f3a6`。初始checkpoint是前輪獨立pre-2017 MR-0007（cutoff2016-12-29，SHA256=`1cb5c4eb89aabe00978fa3a7c8a403cd8e9ee7e9f9199afc4a085d3ac428e42e`），不是2021 final。canonical FIT owner／原2014–2020 Teacher與成熟cutoff驗證通過，沒有新Optimizer／Teacher。9C／9D／9E與全凍結／歷史horizon研究不具相同受監督起點的全更新對照。
+
+24-month validation不能直接繼承含其樣本的上年final；B/C每年的selection固定從同一pre-2017 base起步，final2019從base、2020才接各自2019 final，所有階段fresh Adam。這個selection與2020 final初始化不等價處事前明列；不是matched-step控制，也不是continuing checkpoint最佳epoch的無偏估計。三臂逐年inner／validation／final分別26,307／24,961／52,494及39,993／15,613／59,986；選模epochs A=`1/2`、B=`2/2`、C=`1/2`。C四階段3,436次optimizer steps僅258個Head參數可更新，全部Encoder／BN狀態逐位元不變、Encoder梯度0、Head有效更新。沒有把final-refit validation分數當OOF。
+
+| 自然成熟cohort／2019–2020 pooled（僅描述） | N | A Brier／CE | B Brier／CE | C Brier／CE | 合法逐年FIT先驗 Brier／CE |
+|---|---:|---:|---:|---:|---:|
+| Global | 20,063 | 0.315942／1.150197 | 0.279158／1.061395 | 0.243195／0.849933 | 0.232142／0.656987 |
+| Breakout | 2,275 | 0.307617／1.087886 | 0.283990／1.137195 | 0.249650／0.891002 | 0.232476／0.657672 |
+
+**正反證據。** C相對A/B的Global／Breakout等年度Brier與CE平均皆改善>=5%；20及事前episode敏感度84-session blocks的proper-score單側改善方向保留。Global C在2019 AUC／AP=`0.593937/0.469911`，優於兩模型控制；不能抹去這些正面結果。但C的2019／2020 Global Brier=`0.256898/0.217002`、CE=`0.919138/0.717650`，均未勝合法train-prior（Brier=`0.246260/0.205154`、CE=`0.685833/0.601848`）；Breakout兩年也均未勝先驗。Global C同日AUC=`0.491620/0.494246`；2020 Breakout C同日AUC／NetPnL pair=`0.430569/0.431380`，A=`0.541923/0.532565`、B=`0.522293/0.510476`。pooled AUC上升不足以代替前端辨識。
+
+Top10採合法既有pre-2017 MR-0008 checkpoint（SHA256=`ada228d4c50bcaef7c67b9977f7e1b9473c426bae647538f6e8e2eda92d8ba3a`）只做2019–2020 forward inference，先對完整feature母體選Top10再套成熟遮罩；是較早固定歷史rank reference，不冒稱現行年度MR-0008。Breakout Top10 C准入平均NetR=`0.242861/0.136741`，部分正面；>1R贏家錯殺2019 C/B=`36.76%/28.68%`，2020 C/A=`88.68%/73.58%`，不具兩年穩健保留。Global Top10成熟N=`314/109`，2020只有3個>1R贏家；C該稀疏cohort Brier／CE=`0.514673/7.022641`、准入NetR=`-0.263144`，保留負面但不作充分前端證明。所有數值是自然成熟conditional admission描述，沒有策略Replay／現金路徑因果識別。
+
+**樣本、決策與停止。** 每臂222,293個forward scores，2019／2020 Global自然成熟13,172／6,891；202,230個不可用標籤保持NULL，其中2020有3,843筆完整週期在2021 cutoff前不可得，不參與FIT／selection／品質，強平=0。487共同sessions；1,267個ticker×同成熟日coarse shared-exit episodes、觀察跨度p95=83.7／max254，不能視20,063股票日為獨立市場樣本。凍結樣本Gate19/20、品質50/70通過；2020 Global Top10的3個大贏家低於事前10，故`BLOCKED_INSUFFICIENT_PAIRED_EVIDENCE / SIX_HISTORICAL_FIT_COMPLETE / STOP_NO_FOLLOWUP`。另20個品質條件已失敗，未支持限制更新已改善真正跨期前端辨識／機率品質；也未證明Encoder永久無用或原2021 Encoder良好。不放寬樣本門檻、不換freeze年或選模規則。新歷史FIT=6；pre-2021 probability inference=666,879、rank reference inference=222,293；2021+ FIT／inference／模型研究、策略Replay、四Seed、Optimizer、Oracle、Trading及下一研究全部0。
+
+完整年度／同日／Top10／原幣與NetR、censor／排除帳、雙區塊uncertainty、所有parent／checkpoint／source／Teacher／sample與正反證據由 `outputs/research/breakout_quality/experiments/mr0021_update_scope_pre2021_20261205/scientific_result.json` 持有，SHA256=`b6777c03958fbd71be7423824d0625c88c6e1b0e298eea90d833baa911dd0274`；同目錄frozen_plan、完整中文`report.txt`與原始工件保留。一次性implementation結案實際退役，既有模型／策略identity與科學工件不變；本機ignored outputs不宣稱隨Git可讀，完整關鍵內容直接交回原ChatGPT。
+
 ## 2026-12-05 MR-0007 固定原2021 checkpoint：機率反轉縮小，模型Gate未通過
 
 **事前契約與合法性。** 一次性 `mr0007_frozen2021_vs_rolling_20261205` 僅比較原 MR-0007／MR-13CP FIT v4 的第一個2021 PIT fold固定權重與原年度Rolling，同Seed42／資訊日／股票／原自然成熟P16真值；300×10 stock＋0050、NetPnL>0 CE、原MR-0008 FIT v1／P16／嚴格p>0.5不變。frozen_plan SHA256=`ce060671d0be21fc805773873a943349b6f363fe113a9a0865a5091416417016`，原checkpoint SHA256=`cde9c715f103db6e45f1e1356e7b5aa3e14dd387506ff2358d7bc9d4bd119b74`。原72,959筆final FIT／52,494筆inner／20,063筆validation及ordered truth／Teacher as-of雜湊對回，最後成熟日2020-12-25；首個合法資訊日2021-01-04。2021全115,941筆原推論逐float32完全一致、最大差0，630,589共同股票日固定權重推論完成，原權重／BN buffers未變。原檔是2026-11-29發布的歷史2021 PIT fold，不是2021當時live部署證據；未把final-refit validation_scores當OOF。
