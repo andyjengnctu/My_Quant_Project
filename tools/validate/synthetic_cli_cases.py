@@ -380,7 +380,9 @@ def validate_package_zip_commit_test_suite_orchestration_case(_base_params):
             git_commands.append(args)
             if args == ("status", "--porcelain", "--untracked-files=all"):
                 return SimpleNamespace(stdout=" M apps/package_zip.py\n?? README.md\n")
-            if args == ("add", "-A"):
+            if args == ("diff", "--cached", "--name-only", "--", *app_package_zip.PRIVATE_NOTE_PATHS):
+                return SimpleNamespace(stdout="")
+            if args == app_package_zip.stage_project_arguments():
                 return SimpleNamespace(stdout="")
             if args == ("commit", "-m", "feat: package workflow"):
                 return SimpleNamespace(stdout="[feature/workflow fedcba9] feat: package workflow\n")
@@ -406,7 +408,7 @@ def validate_package_zip_commit_test_suite_orchestration_case(_base_params):
         commit_idx = git_commands.index(("commit", "-m", "feat: package workflow"))
         ls_files_idx = git_commands.index(("ls-files", "--cached", "--others", "--exclude-standard", "-z"))
         check("package_zip_orchestration_main_rc", 0, rc)
-        check_true("package_zip_orchestration_add_called", ("add", "-A") in git_commands)
+        check_true("package_zip_orchestration_add_called", app_package_zip.stage_project_arguments() in git_commands)
         check_true(
             "package_zip_orchestration_commit_called",
             ("commit", "-m", "feat: package workflow") in git_commands,

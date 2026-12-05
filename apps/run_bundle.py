@@ -113,8 +113,14 @@ def main(argv=None) -> int:
 
     staged_changes = False
     if not args.no_commit:
+        private_staged = run_cmd(
+            ["git", "diff", "--cached", "--quiet", "--", *package_zip.PRIVATE_NOTE_PATHS],
+            "check personal-note staging", check=False,
+        )
+        if private_staged.returncode != 0:
+            raise SystemExit("Personal notes are already staged; preserve the index and stop before commit.")
         print("[2/6] Stage changes")
-        run_cmd(["git", "add", "-A"], "git add -A")
+        run_cmd(["git", *package_zip.stage_project_arguments()], "stage formal project files")
         diff_result = run_cmd(
             ["git", "diff", "--cached", "--quiet"],
             "git diff --cached --quiet",

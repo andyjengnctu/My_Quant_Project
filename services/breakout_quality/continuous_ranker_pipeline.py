@@ -338,6 +338,7 @@ def select_epoch(
     information_cutoff: str | None = None,
     inner_cutoff: str,
     fit_cutoff: str,
+    initialization=None,
 ) -> dict[str, Any]:
     evaluate_train_metrics = (
         bundle.profile.training_sample_scope
@@ -359,6 +360,7 @@ def select_epoch(
         information_cutoff=information_cutoff,
         inner_cutoff=inner_cutoff,
         fit_cutoff=fit_cutoff,
+        **({"initialization": initialization} if initialization is not None else {}),
     )
 
 
@@ -373,6 +375,7 @@ def fit_final(
     progress_callback=None,
     epoch_selection: dict | None = None,
     fit_cutoff: str,
+    initialization=None,
 ):
     return ranker_api.fit_final(
         torch,
@@ -388,6 +391,7 @@ def fit_final(
         progress_callback=progress_callback,
         epoch_selection=epoch_selection,
         fit_cutoff=fit_cutoff,
+        **({"initialization": initialization} if initialization is not None else {}),
     )
 
 
@@ -596,6 +600,8 @@ def build_checkpoint_payload(
     selected_epoch: int,
     fold_contract: dict[str, Any],
 ) -> dict[str, Any]:
+    from services.breakout_quality.fitting_initialization import require_initialization_contract
+    initialization_contract = require_initialization_contract(model, fold_contract)
     trainable_parameter_count = count_trainable_parameters(model)
     total_parameter_count = sum(int(parameter.numel()) for parameter in model.parameters())
     return {
@@ -616,6 +622,7 @@ def build_checkpoint_payload(
         "torch_execution": plan.as_manifest_payload(),
         "trainable_parameter_count": int(trainable_parameter_count),
         "total_parameter_count": int(total_parameter_count),
+        **({"fitting_initialization": initialization_contract} if initialization_contract is not None else {}),
     }
 
 

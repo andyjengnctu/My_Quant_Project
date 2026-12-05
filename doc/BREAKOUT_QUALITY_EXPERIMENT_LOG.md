@@ -19,6 +19,8 @@
 
 **證據與限制。** 唯一結果 `outputs/research/breakout_quality/experiments/mr0022_lightgbm_pre2021_20261205/scientific_result.json`，SHA256=`c5409fd646a7047da0d9004823663349267a67882efdccce87911ae362187a9f`；同目錄 frozen_plan SHA256=`b3bcde569df91eae8133f01d0c9441721a52bb4dcab452687566c2c96f36dc28`、四組容量／選模／完整-fit／Gate／stop、環境／PIT／Teacher／來源與原對照數字保留。無新 2021+ fit／inference／compute fitting／selection、策略 Replay、四 Seed、Optimizer、Oracle、市場研究或 Trading；沒有下一輪。未執行不支持否定原特徵或 Target 可學習性，亦不支持採納任何新模型。2019／2020 仍為反覆使用的迭代研究 OOS，非 untouched holdout；本機 ignored 證據不隨 GitHub 同步，完整關鍵數字及 NULL 狀態直接交回原 ChatGPT。
 
+**2026-12-05 生命週期判讀更正（使用者明確授權，追加）。** 上述 `STOP_NO_FOLLOWUP` 是該次 compute 停止，不能把缺依賴推導為 MR-0022 研究已完成、已放棄或品質失敗；原 LightGBM FIT=0、品質 NULL／UNTESTED 與全部凍結條件不變。目前為依賴阻擋、研究未完成；本輪只恢復可版本管理的共用開發能力，安裝、正式 FIT 及長期生命週期另待使用者決定。原「結案／退役」處置保留追溯，現行管理語意依 Registry 同日追加更正，不回寫原成果。
+
 ## 2026-12-05 MR-0021 歷史更新範圍：相對弱控制機率誤差改善，完整Gate未通過
 
 **固定對照與合法性。** 僅本輪授權的pre-2021模型研究。三臂A年度from-scratch、B同起點全模型warm-start、C凍結原supervised InceptionTime Encoder／BN、只逐年更新原二元Head；Seed42、原MR-0007 FIT v4主要設定、stock＋0050 300×10、自然完整P16 broker NetPnL>0／categorical binary CE、2019／2020年度更新。唯一frozen_plan SHA256=`a44743d5820c4f5267bb2e659ae4f0f491aa8414fa28234ce350eb7562f9f3a6`。初始checkpoint是前輪獨立pre-2017 MR-0007（cutoff2016-12-29，SHA256=`1cb5c4eb89aabe00978fa3a7c8a403cd8e9ee7e9f9199afc4a085d3ac428e42e`），不是2021 final。canonical FIT owner／原2014–2020 Teacher與成熟cutoff驗證通過，沒有新Optimizer／Teacher。9C／9D／9E與全凍結／歷史horizon研究不具相同受監督起點的全更新對照。
@@ -37,6 +39,8 @@ Top10採合法既有pre-2017 MR-0008 checkpoint（SHA256=`ada228d4c50bcaef7c67b9
 **樣本、決策與停止。** 每臂222,293個forward scores，2019／2020 Global自然成熟13,172／6,891；202,230個不可用標籤保持NULL，其中2020有3,843筆完整週期在2021 cutoff前不可得，不參與FIT／selection／品質，強平=0。487共同sessions；1,267個ticker×同成熟日coarse shared-exit episodes、觀察跨度p95=83.7／max254，不能視20,063股票日為獨立市場樣本。凍結樣本Gate19/20、品質50/70通過；2020 Global Top10的3個大贏家低於事前10，故`BLOCKED_INSUFFICIENT_PAIRED_EVIDENCE / SIX_HISTORICAL_FIT_COMPLETE / STOP_NO_FOLLOWUP`。另20個品質條件已失敗，未支持限制更新已改善真正跨期前端辨識／機率品質；也未證明Encoder永久無用或原2021 Encoder良好。不放寬樣本門檻、不換freeze年或選模規則。新歷史FIT=6；pre-2021 probability inference=666,879、rank reference inference=222,293；2021+ FIT／inference／模型研究、策略Replay、四Seed、Optimizer、Oracle、Trading及下一研究全部0。
 
 完整年度／同日／Top10／原幣與NetR、censor／排除帳、雙區塊uncertainty、所有parent／checkpoint／source／Teacher／sample與正反證據由 `outputs/research/breakout_quality/experiments/mr0021_update_scope_pre2021_20261205/scientific_result.json` 持有，SHA256=`b6777c03958fbd71be7423824d0625c88c6e1b0e298eea90d833baa911dd0274`；同目錄frozen_plan、完整中文`report.txt`與原始工件保留。一次性implementation結案實際退役，既有模型／策略identity與科學工件不變；本機ignored outputs不宣稱隨Git可讀，完整關鍵內容直接交回原ChatGPT。
+
+**2026-12-05 生命週期判讀更正（使用者明確授權，追加）。** 六次歷史 FIT 已完成、完整 Model Gate 樣本 BLOCKED 及 20 項已觀察品質失敗仍是原研究結果；不由此新增採納、放棄或退役決策。原「一次性 implementation 結案退役」是當時工程處置事實，不能代表使用者已結束 MR-0021 的持續開發。現在僅恢復 canonical 共用能力及版本追蹤，沒有新 FIT、推論、研究重跑或 Gate 改判；採納與研究生命週期仍待使用者決定，身分及歷史 evidence 永久保留。
 
 ## 2026-12-05 MR-0007 固定原2021 checkpoint：機率反轉縮小，模型Gate未通過
 

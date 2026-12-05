@@ -21,6 +21,14 @@ from core.runtime_utils import has_help_flag, get_taipei_now, resolve_cli_progra
 HELP_DESCRIPTION = "清除 Python 快取、封存舊 package ZIP，並把目前 working tree 的 tracked / untracked 非忽略檔打成乾淨 ZIP。新 package 會包含 reduced dataset；舊 package 移入 arch/ 時會自動移除 reduced dataset 以節省空間。可選擇先 commit，再於打包後執行 test suite。"
 EXCLUDED_DIR_NAMES = {"__pycache__", "arch"}
 EXCLUDED_SUFFIXES = {".pyc", ".zip"}
+PRIVATE_NOTE_PATHS = ("doc/ToDo.md", "doc/CMD.md")
+
+
+def stage_project_arguments() -> tuple[str, ...]:
+    """Stage formal project files without reading or staging personal notes."""
+    return ("add", "-A", "--", ".", *(":(exclude)" + name for name in PRIVATE_NOTE_PATHS))
+
+
 ARCHIVE_STRIP_DIR_PREFIXES = {
     PurePosixPath("data/tw_stock_data_vip_reduced"),
 }
@@ -271,6 +279,8 @@ def _archive_existing_root_package_zips() -> tuple[int, int]:
 
 
 def _should_skip(relative_path: Path) -> bool:
+    if relative_path.as_posix() in PRIVATE_NOTE_PATHS:
+        return True
     if any(part in EXCLUDED_DIR_NAMES for part in relative_path.parts):
         return True
 
@@ -356,14 +366,17 @@ def _parse_cli_args(argv=None):
 
 def _has_pending_changes() -> bool:
     status_output = _run_git("status", "--porcelain", "--untracked-files=all").stdout
-    return status_output.strip() != ""
+    return any(line[3:] not in PRIVATE_NOTE_PATHS for line in status_output.splitlines() if line.strip())
 
 
 def _commit_all_changes(commit_message: str) -> tuple[bool, str | None]:
     if not _has_pending_changes():
         return False, None
 
-    _run_git("add", "-A")
+    staged_notes = _run_git("diff", "--cached", "--name-only", "--", *PRIVATE_NOTE_PATHS).stdout
+    if staged_notes.strip():
+        raise RuntimeError("Personal notes are already staged; preserve the index and stop before commit.")
+    _run_git(*stage_project_arguments())
     commit_result = _run_git("commit", "-m", commit_message)
     commit_line = (commit_result.stdout or "").strip().splitlines()
     return True, commit_line[0] if commit_line else None

@@ -1,0 +1,7 @@
+# Engineering proposal only: learner process, Windows AMD64, Python 3.12.
+# PyPI metadata verified 2026-12-05. No environment has been created/installed.
+# Canonical host data/Teacher/phase preparation is not supplied by this lock.
+lightgbm==4.7.0 --hash=sha256:f42d1e5b32b6f170e606d7c689c6165671da98d7bf37f1addec2623efc8740c9
+narwhals==2.30.0 --hash=sha256:b46b33de7b34d75af41bfcb1e1c4cebf9f0426e2c5d1a72a88e57adae9ffefba
+numpy==2.5.5 --hash=sha256:919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30
+scipy==1.18.1 --hash=sha256:5e4d44984abc0020154ea81b247adeddcc3ac5527b975ff798bd1ba0adc513c2

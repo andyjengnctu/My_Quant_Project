@@ -53,6 +53,7 @@ def joint_probabilistic_metrics(
     logits: np.ndarray, labels: np.ndarray, *,
     class_count: int = JOINT_CLASS_COUNT,
     positive_class: int = JOINT_FAVORABLE_AND_LOW_MAE_CLASS,
+    input_is_probability: bool = False,
 ) -> dict:
     """Proper CE/Brier scoring for a declared categorical output schema."""
     raw = np.asarray(logits, dtype=np.float64)
@@ -64,10 +65,17 @@ def joint_probabilistic_metrics(
     classes = truth.astype(np.int64)
     if not np.array_equal(truth, classes.astype(np.float64)) or np.any((classes < 0) | (classes >= class_count)):
         raise ValueError("joint quadrant target must be integer class 0..3")
-    shifted = raw - np.max(raw, axis=1, keepdims=True)
-    log_norm = np.log(np.exp(shifted).sum(axis=1, keepdims=True))
-    log_probs = shifted - log_norm
-    probs = np.exp(log_probs)
+    if input_is_probability:
+        if np.any((raw < 0) | (raw > 1)) or not np.allclose(raw.sum(axis=1), 1, rtol=0, atol=1e-12):
+            raise ValueError("categorical probabilities must sum to one")
+        probs = raw
+        # Preserve raw Brier probabilities; only CE uses float64 epsilon.
+        log_probs = np.log(np.clip(raw, np.finfo(np.float64).eps, 1 - np.finfo(np.float64).eps))
+    else:
+        shifted = raw - np.max(raw, axis=1, keepdims=True)
+        log_norm = np.log(np.exp(shifted).sum(axis=1, keepdims=True))
+        log_probs = shifted - log_norm
+        probs = np.exp(log_probs)
     success = (classes == positive_class).astype(np.float64)
     return {
         "group_count": int(len(classes)),

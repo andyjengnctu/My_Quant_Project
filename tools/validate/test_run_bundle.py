@@ -187,6 +187,8 @@ class RunBundleTests(unittest.TestCase):
     def command(self, cmd, name, **kwargs):
         if cmd[:2] == ["git", "commit"]:
             self.events.append("commit")
+        elif cmd == ["git", "diff", "--cached", "--quiet", "--", *package_zip.PRIVATE_NOTE_PATHS]:
+            return SimpleNamespace(returncode=0)
         elif cmd[:3] == ["git", "diff", "--cached"]:
             return SimpleNamespace(returncode=1)
         elif "apps/test_suite.py" in cmd:
@@ -222,6 +224,27 @@ class RunBundleTests(unittest.TestCase):
             record = self.candidate["evidence_files"][name]
             self.assertEqual(sha256(Path(record["path"]).read_bytes()).hexdigest(), digest)
         self.assertFalse(list(self.root.glob("*.tar*")))
+
+    def test_personal_notes_are_excluded_before_staging_and_packaging(self):
+        self.assertEqual(self.invoke(), 0)
+        stage_calls = [call.args[0] for call in run_bundle.run_cmd.call_args_list
+                       if call.args[0][:2] == ["git", "add"]]
+        self.assertEqual(stage_calls, [["git", *package_zip.stage_project_arguments()]])
+        for name in package_zip.PRIVATE_NOTE_PATHS:
+            self.assertIn(":(exclude)" + name, stage_calls[0])
+            self.assertTrue(package_zip._should_skip(Path(name)))
+
+    def test_preexisting_staged_personal_notes_stop_without_index_mutation(self):
+        original = self.command
+        def command(cmd, name, **kwargs):
+            if cmd[:5] == ["git", "diff", "--cached", "--quiet", "--"]:
+                return SimpleNamespace(returncode=1)
+            return original(cmd, name, **kwargs)
+        run_bundle.run_cmd.side_effect = command
+        with self.assertRaisesRegex(SystemExit, "Personal notes are already staged"):
+            self.invoke()
+        self.assertFalse(self.events)
+        self.assertFalse(any(call.args[0][:2] == ["git", "add"] for call in run_bundle.run_cmd.call_args_list))
 
     def test_formal_failure_retains_commit_and_original_package(self):
         self.formal_rc = 3

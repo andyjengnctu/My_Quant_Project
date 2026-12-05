@@ -9,7 +9,7 @@
       "order": 0,
       "item": "杜絕未來函數",
       "gap": "已以 prev-day-only PIT case 與 setup-index prev-day-only case 共同釘死盤前排程只能讀前一日訊號；breakout quality 另沿用 core.walk_forward_policy 的 outer Selection/OOS；inner validation 關閉時使用完整 eligible Selection 固定 epochs，開啟時只在 Selection 內選 epoch，並依 policy 以 selected epochs 或 matched optimizer steps 在完整 eligible Selection 重訓；matched 模式至少完整遍歷一次；inner 與 OOS 邊界皆套用 label-end embargo，禁止訓練或正式 score table 偷看 OOS 未知資訊 Inner train、validation、final refit 各自固定 source cohort 與 exclusive information／maturity cutoff；scalar percentile、多頭 Safety／HS／MFE 和 auxiliary 均不得引用階段外樣本。直接 producer→adapter→loss／gradient 對照覆蓋未成熟來源增刪、cutoff相等與合法來源變動。",
-      "entry": "`tools/validate/synthetic_history_cases.py`, `tools/validate/synthetic_cases.py`, `filters/breakout_quality/phase_supervision.py`, `tools/validate/test_phase_supervision.py`, `tools/validate/synthetic_breakout_quality_pit_cases.py`",
+      "entry": "`tools/validate/synthetic_history_cases.py`, `tools/validate/synthetic_cases.py`, `filters/breakout_quality/phase_supervision.py`, `tools/validate/test_phase_supervision.py`, `tools/validate/synthetic_breakout_quality_pit_cases.py`, `services/breakout_quality/fitting_initialization.py`, `services/breakout_quality/binary_tree_training.py`, `tools/validate/test_research_development.py`",
       "status": "DONE"
     },
     {
@@ -437,7 +437,7 @@
       "priority": "P1",
       "order": 43,
       "item": "`apps/package_zip.py` 正式入口必須驗證 root 舊 package ZIP 歸檔、保留 root bundle copy，且輸出 ZIP 不得夾帶 Python 快取",
-      "gap": "已補 `package_zip` runtime contract，直接釘死 root 既有非 bundle 舊 ZIP 必須移入 `arch`、`to_chatgpt_bundle_*.zip` 不得被移入 `arch`，且新 ZIP 僅可包含 tracked/untracked 非忽略檔，不得夾帶 `__pycache__/` 或 `*.pyc`",
+      "gap": "已補 `package_zip` runtime contract，直接釘死 root 既有非 bundle 舊 ZIP 必須移入 `arch`、`to_chatgpt_bundle_*.zip` 不得被移入 `arch`，且新 ZIP 僅可包含 tracked/untracked 非忽略檔，不得夾帶 `__pycache__/` 或 `*.pyc`；私人 ToDo/CMD 筆記依正式邊界從 package inventory 排除，不讀取其內容",
       "entry": "`apps/run_bundle.py`, `apps/package_zip.py`, `tools/validate/synthetic_cli_cases.py`, `tools/validate/synthetic_cases.py`",
       "category": "I/O",
       "status": "DONE"
@@ -547,7 +547,7 @@
       "priority": "P1",
       "order": 56,
       "item": "`apps/package_zip.py` 保留 commit → zip → optional test_suite；正式 `apps/run_bundle.py` 執行 stage → commit → 凍結 ZIP → formal test → 已驗證來源與工程證據發布。失敗保留 commit、原始 ZIP 與測試證據。",
-      "gap": "以行為案例驗證實際呼叫順序、formal 失敗、來源漂移、封包竄改與發布失敗；一般 PASS 不足以認證同版本算法等價。Target 當前驗證紀錄須有獨立 baseline/current parity 或未變來源證據，並與凍結交付 ZIP 內紀錄一致；工程紀錄不進 Git、不循環雜湊自身或封包。 來源轉換可承接與獨立 baseline 來源閉包及計算版本一致的 VERIFIED 證書中已核准 origin pins；仍須完整 parity、同版正式 PASS，不能因缺少未隨程式交付的市場收據而丟失既有接納身分。",
+      "gap": "以行為案例驗證實際呼叫順序、formal 失敗、來源漂移、封包竄改與發布失敗；一般 PASS 不足以認證同版本算法等價。Target 當前驗證紀錄須有獨立 baseline/current parity 或未變來源證據，並與凍結交付 ZIP 內紀錄一致；工程紀錄不進 Git、不循環雜湊自身或封包。 來源轉換可承接與獨立 baseline 來源閉包及計算版本一致的 VERIFIED 證書中已核准 origin pins；仍須完整 parity、同版正式 PASS，不能因缺少未隨程式交付的市場收據而丟失既有接納身分。 預設 stage 排除私人 ToDo/CMD；已預先 staged 的私人筆記須在任何 stage/commit 前停止並保留 index，不能連帶提交。",
       "entry": "`apps/run_bundle.py`, `apps/package_zip.py`, `tools/validate/synthetic_cli_cases.py`, `tools/validate/synthetic_cases.py`, `tools/validate/test_run_bundle.py`, `tools/validate/test_oracle_build_attestation.py`",
       "category": "CLI",
       "status": "DONE"
