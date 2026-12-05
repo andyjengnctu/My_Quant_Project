@@ -11,6 +11,19 @@
 - 純工程修補、Test Suite／synthetic、REUSE／RUN 事故、匯入路徑、相容層、選單格式、commit、ZIP／SHA 清單及過時研究待辦，**不得新增至本文件**。若 Bug 改變研究結果的有效性，只在受影響研究旁記一次有效性更正。
 - 後續每個研究只增補一筆短的結果與決策；完整巨大表格若已有正式 `result.md`／signed manifest 可只保留關鍵指標及正式工件定位，不重貼逐輪 Console。
 
+## 2026-12-05 MR-0023 Competing Risks Positive：相對 CP 品質改善，絕對 Gate 與兩策略 RoMD 未通過
+
+**固定對照。** 新正式單一 DL MR-0023 FIT v1，原 stock＋0050 300×10 InceptionTime／主要設定、same-seed Min/P16、自然完整 broker NetPnL>0；以事前凍結兩因 geometric 全正整數時間 likelihood 取代 CE，合法行政設限、無限解析尾端、嚴格 NULL／資訊日／PIT。沿用使用者確認的年度 expanding Rolling／24M validation，Seed42 六折新 FIT=6，epoch=`2/1/4/1/1/1`，共同 OOS scores=630,589、coverage=100%；MR-0008 FIT v1 rank、p>0.5、selector／P16／交易條件不變，C230對C222、C231對C223。八個 as-of 來源通過；67,424筆自然事件原淨利／出場日完全一致。最後自然 duration最長350、>60D共25,101列，未作40/60D截斷；齊一hazard／條件獨立censor／無永久不完成atom仍是模型假設。
+
+**模型正反結果。** 2021–2025自然成熟 Global N=68,473，CP→CR Brier=`0.350258→0.297384`、CE=`1.216710→0.842471`、同日AUC=`0.477278→0.530046`、原CX固定Top10 >1R贏家保留=`30.1587%→59.2593%`；Breakout N=10,124，依序=`0.356587→0.287879`、`1.227067→0.815829`、`0.518908→0.536947`、`21.9535%→55.4419%`。20-session／500 draws配對區間保留相對改善方向；但所有完整年Global／Breakout的Brier／CE均未勝各折合法FIT先驗，凍結品質Gate=`8 PASS / 20 FAIL / 0 INCOMPLETE`；原生Model Gate亦因正rho年度3/6未過半而FAIL。origin區間因40／13筆不可核對而NULL，不造episodes；2026部分年單列。首折censor合法cutoff延至2020-12-31、原CE自然成熟cutoff2020-12-25，teacher母源不變但as-of digest不同；風險期間缺資料與新增設限造成cohort差異，不宣稱純loss因果識別。
+
+| 同 selector／Seed42／P16 | RoMD control→new | Return % | MDD % | EV(A) R | Mean exposure % | Mean orderable | Supply-gap days |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Exact C222→C230 | 16.325006→6.680036 | 177.237185→92.531561 | 10.856692→13.851855 | 0.851968→0.462207 | 68.780586→85.083202 | 9.752404→29.165064 | 508→252 |
+| Direct C223→C231 | 15.152193→13.694234 | 170.947543→191.548862 | 11.281933→13.987455 | 0.926958→0.922929 | 65.172941→79.202266 | 9.633814→30.906250 | 508→230 |
+
+**決策與限制。** 既有canonical受控Strategy Compare允許completed品質FAIL而保留明確警示，依事前契約兩新Replay各一次、其他36臂REUSE；不把策略或工程完成轉為Model PASS。Exact每個calendar年return均下降；Direct在2021／2023／2024較好、2022／2025／partial2026較差，較高總return伴隨更高exposure與MDD、RoMD下降。供給改善／模型贏家保留增加未轉成更高RoMD；不能隔離宣稱曝險或likelihood內部機制是原因。僅此固定geometric配方、單Seed、迭代OOS；不泛化所有competing-risks模型。完整逐折／分類／先驗／SOP／source／NULL／策略年度及精確金額由 `outputs/research/breakout_quality/experiments/competing_risks_positive_20261205/scientific_result.json` 持有，SHA256=`e43df19e77a5685378a2d023de9e76e46f8fef7d47aae3b499995a0071c10703`。新DL／C正式研究身分與共用能力保留，僅一次性分析實作依C13退役；沒有四Seed、Oracle語意變更／市場Oracle、Trading promotion或下一研究。研究至本輪明確邊界停止。
+
 ## 2026-12-05 使用者最終決策：MR-0021／MR-0022 全面正式退役
 
 使用者明確指示：「退役所有的0021/0022，接下來的比較按我剛才說的規則」。兩個永久歷史身分及全部 A／B／C／LightGBM 研究與專屬工程項目的現行狀態為 `USER_DIRECTED_RETIRED / HISTORICAL_ID_RESERVED / NO_ACTIVE_DL / NO_ACTIVE_C / NO_RESEARCH_EXECUTION / NO_TRADING`，取代先前待決、繼續開發或安裝的管理狀態；此決策來自使用者，不是從原 BLOCKED 或負結果推導。

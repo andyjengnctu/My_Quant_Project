@@ -16,6 +16,14 @@
 
 唯一事前契約 `outputs/research/breakout_quality/experiments/competing_risks_positive_20261205/frozen_contract.json`（取得新 FIT／市場結果前凍結）固定識別假設、NULL／資訊日／origin、phase source Gate、必要 primitive invariants、原 SOP 加一次性唯讀合法先驗／Brier／CE／同日 AUC／MR-0008 Top10 >1R 贏家保留、逐折品質條件與獨立策略 RoMD／return／MDD／EV(A)／exposure／供給。source/PIT/可識別性不足即 BLOCKED；品質 FAIL 與工程 PASS 分帳，僅在正式受控契約允許時續作策略比較，否則停止；不自動下一研究。初始狀態=`CONTRACT_FROZEN / IMPLEMENTATION_PENDING / NO_NEW_FIT / NO_MARKET_RESULT / NO_TRADING`。
 
+**本輪完成狀態：`SIX_FORMAL_FIT_COMPLETE / SOURCE_PIT_VERIFIED / MODEL_GATE_FAIL / CONTROLLED_STRATEGY_COMPARISON_COMPLETE / NO_TRADING / STOP_NO_FOLLOWUP`。** Seed42 六折實際新 FIT=6、630,589 個同母體 OOS scores、coverage=100%；epoch=`2/1/4/1/1/1`。八個 as-of 風險來源核驗完成，67,424 筆可配對自然事件之原 broker NetPnL／出場日完全相同；原 59 個 CP／CX／Teacher／P16 工件保持 SHA 不變。首折新增設限觀測的合法資訊截止為 2020-12-31（原 CE 最後自然成熟日 2020-12-25），對應 teacher-as-of digest 明列差異；其他五折 cutoff 相同。風險期間缺報／未成熟及新增 censor 使 FIT cohort 與完成事件 CE 不同，不能將整包 training treatment 的效果歸因為單一 loss 梯度機制。
+
+原生 Model Gate 因正 rho 年度 `3/6` 未過半而 FAIL；事前機率品質 Gate=`8 PASS / 20 FAIL / 0 INCOMPLETE`。2021–2025 Global Brier／CE `0.350258/1.216710→0.297384/0.842471`、同日 AUC `0.477278→0.530046`、固定 Top10 >1R 贏家保留 `30.1587%→59.2593%`；Breakout 為 `0.356587/1.227067→0.287879/0.815829`、`0.518908→0.536947`、`21.9535%→55.4419%`。相對原 CP 的正證據保留，但各完整年度 Global／Breakout 的 Brier 與 CE 全未勝合法逐折 FIT prior。origin 區間因 Global40／Breakout13筆來源缺失維持 NULL；日期20-session paired intervals另列，2026部分年分帳。
+
+依事前凍結、既有 canonical Strategy Compare 對 completed model-quality FAIL 的受控研究授權，兩臂各作一次正式 Replay，原36臂REUSE；模型 FAIL 未轉為 PASS。C230 vs C222：RoMD `16.325006→6.680036`、return `177.237185%→92.531561%`、MDD `10.856692%→13.851855%`、EV(A) `0.851968→0.462207 R`、exposure `68.780586%→85.083202%`。C231 vs C223：RoMD `15.152193→13.694234`、return `170.947543%→191.548862%`、MDD `11.281933%→13.987455%`、EV(A) `0.926958→0.922929 R`、exposure `65.172941%→79.202266%`。供給改善但兩 selector 的 RoMD 均下降，不支持從較弱 CP 的相對模型改善直接推導策略採納；Direct return 改善與較高曝險並存，不作單獨因果歸因。
+
+完整逐折、合法先驗、原 SOP／自然事件品質、Gate／NULL、策略供給與逐年現金路徑、所有來源由 `outputs/research/breakout_quality/experiments/competing_risks_positive_20261205/scientific_result.json` 持有，SHA256=`e43df19e77a5685378a2d023de9e76e46f8fef7d47aae3b499995a0071c10703`。一次性唯讀分析 implementation／registration／tests 依 C13 退役，原 bytes／成果保留；可重用 competing-risk capability、MR-0023 FIT v1 與 C230／C231 Replay v1 正式研究身分保留，不從品質 FAIL 推論自動退役。未啟動四 Seed、Oracle 語意改版／市場 Oracle、Trading promotion 或下一研究。
+
 ### 2026-12-05：使用者最終決策 — MR-0021／MR-0022 全面正式退役（現行狀態）
 
 使用者明確指示：「退役所有的0021/0022，接下來的比較按我剛才說的規則」。此為新的正式生命週期決策，優先於下列歷史「待使用者決定」、局部 FIT 可另行授權、安裝／繼續開發授權及分類更正中的舊管理敘述；**不是由 BLOCKED、負結果或無進展推論退役**。
