@@ -4,6 +4,17 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-05：使用者最終決策 — MR-0021／MR-0022 全面正式退役（現行狀態）
+
+使用者明確指示：「退役所有的0021/0022，接下來的比較按我剛才說的規則」。此為新的正式生命週期決策，優先於下列歷史「待使用者決定」、局部 FIT 可另行授權、安裝／繼續開發授權及分類更正中的舊管理敘述；**不是由 BLOCKED、負結果或無進展推論退役**。
+
+| 永久歷史身分／全部局部臂 | 現行生命週期與執行資格 | 保留的原科學狀態 |
+|---|---|---|
+| MR-0021：A from-scratch／B full warm-start／C frozen Encoder＋Head | `USER_DIRECTED_RETIRED / HISTORICAL_ID_RESERVED / NO_ACTIVE_DL / NO_ACTIVE_C / NO_RESEARCH_EXECUTION / NO_TRADING` | 六個歷史 FIT、原樣本 Gate BLOCKED、50/70 品質條件通過及 20 項負證據；不改判 Model Gate。 |
+| MR-0022：全部 LightGBM 容量候選及工程項目 | `USER_DIRECTED_RETIRED / HISTORICAL_ID_RESERVED / NO_ACTIVE_DL / NO_ACTIVE_C / NO_RESEARCH_EXECUTION / NO_TRADING` | `SAMPLE_GATE_BLOCKED / QUALITY_UNTESTED_NULL`；LightGBM FIT=0，原缺依賴與各次停止事實保留；品質不是 FAIL。 |
+
+原 numeric IDs 永久占號，不回收、不重配、不把 A／B／C 或 LightGBM 改裝為正式單一 DL。原 Registry／Log 敘述、frozen plan／result、全部 checkpoint／scores／manifest／original SHA、正反結果與 ignored outputs 永久保留。無共享正式依賴的專屬 implementation／registration／helper／tests 與殘留依賴設計依 C13 實際移除；不移除現役共通 capability 或歷史工件解析。未來制度以本 Registry 第 2、7 節為準；不建立另一研究入口或身分表。
+
 ### 2026-12-05：歷史分類更正（使用者最新明確指示；優先於下列 MR-0021／0022 舊管理推論）
 
 正式 MR 對應**一個獨立可註冊訓練的 DL 模型**，不是研究主題、對照矩陣或局部診斷。實際先例為 MR-0017 初始提交 `e042ad956d84b54b8909ab608ab5235b56fc7922`（獨立 DL、C218／C219、Summary）、MR-0018 `fbe7fe7726a4bc3c7a683bf6fe8ba138d079cba7`（獨立 DL、C220／C221）及 MR-0020 `dd1b54e492a0369a5529898342468dca892d6566`（獨立多任務 DL、C226／C227）。後續只在使用者明確退役決策範圍移除接線；MR-0020 的兩個 C 退役並未撤銷模型身分。
@@ -474,6 +485,12 @@ Registry 回答「**這個 ID 是什麼、屬於哪一層、是否已被占用�
 6. Architecture `_vN` 只代表結構／輸入表示差異；optimizer、LR、augmentation、loss weighting、sampling、threshold、runtime usage 不得 bump architecture version。
 7. 有歧義的 bare ID 必須展開。例如同段文字應寫 `MR-9A` 與 `DL-A9`，不得只靠 `9A`／`A9` 猜語意。
 8. Registry 與 Experiment Log 若 identity、名稱或狀態衝突，當輪必須先修正一致後才能新增實驗。
+
+### 正式模型研究與比較規則（2026-12-05 使用者最終決策；立即適用未來研究）
+
+1. **一個正式 MR 對應一個獨立、可正式註冊 FIT／PIT 的 DL 模型**，由既有 model／profile／architecture registry 解析；研究主題、對照矩陣、局部探針或幾個不同模型的集合不能代替單一 DL 身分。歷史已占號的分類錯誤不回寫或重配。
+2. 任何新模型 FIT 或不同 DL 的訓練／比較，**只能**走既有正式模型研究及比較架構：先有 MR 科學身分與完整註冊契約，依已核准研究範圍綁定相應 C 策略 arms，再由 canonical FIT／PIT、Forward／Rolling／Robustness、Model Compare／Strategy Compare、Summary／正式報表執行；各 scientific Gate 與使用者授權仍各自必要，不得因工程 PASS、工件可建立或目錄位置取得授權。既有模型與 C 可依明確決策分別退役，不因策略退役撤銷歷史模型身分。
+3. 一次性 Audit 的界線由第 7 節持有；不得以 Audit、局部診斷或另行 frozen plan 之名建立無正式 MR／C 的新模型 FIT／DL 對照，也不得建立替代訓練／比較流程、第三套框架或第二份研究身分表。歷史 Logistic 三 FIT 與 MR-0021 六 FIT 只保留為事實及程序教訓，**不是未來可重複的規則先例**。
 
 ---
 
@@ -1038,6 +1055,8 @@ Registry 回答「**這個 ID 是什麼、屬於哪一層、是否已被占用�
 > 2026-08-12 attribution infra correction：`c15_strategy_attribution`過去曾以signal-date-aware key做cross-arm trade matching，現已改回與Strategy Compare同源的actual-trade canonical key。修正前既有Audit數值保留為`PRE_FIX_HISTORICAL`證據；若未來要用舊Audit重新做promotion／淘汰決策，必須以修正後primitive重跑，不得把舊數值視為current canonical attribution。
 
 Audit 固定 read-only。Audit 結果可形成 `SR-*` 或 `MR-*` 假設，但 Audit 自己不占用這兩種 ID。
+
+**2026-12-05 未來一次性 Audit 授權界線。** 一次性 Audit 只可對**已存在、已正式註冊的 DL／策略及其既有模型分數／策略工件**做額外唯讀驗證或歸因；不得新 FIT 模型、占新 MR／C、比較未正式註冊的候選 DL，或替代訓練、Model Compare／Strategy Compare。來源缺少、不相容或未註冊時停止／BLOCKED，不從 Audit 自動補訓。`outputs/audit/.../one_time/` 只是證據路徑，沒有擴張授權的效果；2026-12-04 無 MR／C Logistic 三 FIT 與 MR-0021 六 FIT 永久保留為歷史事實及程序教訓，不使未來同類新 FIT／DL 對照合法。既有正式 Research `Target 驗證`／Oracle 的已核准獨立契約與入口維持原樣，不能藉其名義擴張一次性 Audit 權限。
 
 ---
 

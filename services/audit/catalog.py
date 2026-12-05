@@ -234,6 +234,10 @@ def validate_audit_catalog(definitions: tuple[AuditDefinition, ...] = ()) -> Non
             raise ValueError(f"Audit catalog key與audit_type不一致: {key} != {entry.audit_type}")
         if not entry.domain or not entry.module or not entry.mode or not entry.description:
             raise ValueError(f"Audit catalog欄位不可空白: {key}")
+        # AI: Every Audit route consumes existing evidence. A non-formal CLI
+        # must not bypass the same read-only authorization as a formal handler.
+        if not entry.read_only:
+            raise ValueError(f"Audit catalog handler必須read-only: {key}")
         if entry.formal and (not entry.status_function or not entry.run_function or not entry.read_only):
             raise ValueError(f"Formal Audit catalog contract不完整: {key}")
         if entry.preflight_summary and (not entry.formal or not entry.method_id):

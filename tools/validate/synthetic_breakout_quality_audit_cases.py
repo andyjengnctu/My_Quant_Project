@@ -30,7 +30,9 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
         get_audit_method,
         validate_audit_catalog,
     )
-    from services.audit.runner import collect_audit_status
+    from services.audit.runner import (
+        collect_audit_status, collect_audit_preparation_plan, run_enabled_audits,
+    )
 
     case_id = "AUDIT_FRAMEWORK"
     results, summary, check, check_true = bind_synthetic_case(case_id, "synthetic_breakout_quality")
@@ -42,6 +44,71 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
 
     import config.audit as audit_cfg
     import core.audit_registry as audit_registry
+
+    # AI: Exercise every registered route, including non-formal Audit CLIs.
+    # This checks catalog authorization, not an arbitrary-Python sandbox.
+    from dataclasses import replace
+    for audit_type, entry in AUDIT_CATALOG.items():
+        with patch.dict(AUDIT_CATALOG, {
+            audit_type: replace(entry, read_only=False),
+        }):
+            rejected = raises_expected(ValueError, validate_audit_catalog)
+        check_true(f"audit_catalog_rejects_non_read_only_{audit_type}", rejected)
+
+    from core.audit_policy import AuditDefinition
+    from services.audit.catalog import get_audit_handler
+    unknown = "unregistered_candidate_model_comparison"
+    while unknown in AUDIT_CATALOG:
+        unknown += "_new"
+    candidate = AuditDefinition(
+        module_id="breakout_quality", audit_id="synthetic_unregistered_candidate",
+        enabled=True, audit_type=unknown, description="synthetic candidate",
+        source={}, dimensions={}, outcomes={}, output_subdir="synthetic/one_time",
+    )
+    check_true(
+        "one_time_output_path_does_not_register_a_candidate_comparison_handler",
+        raises_expected(ValueError, lambda: get_audit_handler(candidate)),
+    )
+
+    # AI: Registry-driven authorization checks use isolated evidence only.
+    # A missing/stale source cannot dispatch even a registered Audit handler.
+    registered = tuple(
+        definition
+        for module_id in get_audit_module_ids()
+        for definition in (*get_audit_definitions(module_id),
+                           *get_reusable_audit_definitions(module_id))
+    )
+    for definition in registered:
+        with TemporaryDirectory(prefix="synthetic_audit_authorization_") as root_text:
+            source_path = Path(root_text) / "existing_source.json"
+            source_path.write_text("{}", encoding="utf-8")
+            for source_state in ("MISSING", "STALE", "INCOMPATIBLE"):
+                snapshot = {
+                    "module_id": definition.module_id, "method_id": None,
+                    "audit_id": definition.audit_id, "overall_status": "BLOCKED",
+                    "rows": [{"audit_id": definition.audit_id, "enabled": True,
+                              "status": source_state, "reason": source_state,
+                              "source": {"path": str(source_path)}}],
+                }
+                with patch("services.audit.runner._definitions_for_method",
+                           return_value=(definition,)), patch(
+                    "services.audit.runner.collect_audit_status", return_value=snapshot,
+                ), patch("services.audit.catalog.AuditCatalogEntry.load_run_handler") as dispatch:
+                    plan = collect_audit_preparation_plan(
+                        definition.module_id, project_root=Path(root_text),
+                        audit_id=definition.audit_id, status_snapshot=snapshot,
+                    )
+                    blocked = raises_expected(RuntimeError, lambda: run_enabled_audits(
+                        definition.module_id, project_root=Path(root_text),
+                        audit_id=definition.audit_id, quiet=True,
+                    ))
+                check_true(
+                    f"audit_existing_source_{definition.audit_id}_{source_state}_cannot_build_or_dispatch",
+                    bool(plan.actions)
+                    and all(action.action == "BLOCKED" and action.builder_type is None
+                            for action in plan.actions)
+                    and blocked and dispatch.call_count == 0,
+                )
 
     check_true(
         "formal_audit_registry_and_user_policy_have_single_owners",
@@ -1447,6 +1514,19 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
             result={"pair_execution": pair_execution},
             manifest=None,
             config_fingerprint="synthetic",
+        )
+        unknown_arm = "unregistered_candidate_arm"
+        while unknown_arm in settings.arms:
+            unknown_arm += "_new"
+        candidate_source = replace(audit_source, result={"pair_execution": {
+            unknown_arm: next(iter(pair_execution.values())),
+        }})
+        check_true(
+            "audit_existing_pair_files_cannot_register_an_unknown_strategy_arm",
+            raises_expected(StrategyAuditSourceBlockedError, lambda:
+                load_strategy_arm_replay_sidecars(
+                    project_root, source=candidate_source, arm_id=unknown_arm,
+                )),
         )
         baseline_evidence = load_strategy_arm_replay_sidecars(
             project_root,

@@ -43,6 +43,30 @@ class ResearchIdentityReferenceTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "extra_specs"):
                 registry._validate_continuous_ranker_research_spec_attachments()
 
+    def test_one_research_id_cannot_attach_to_multiple_registered_model_profiles(self):
+        (profile_a, spec_a), (profile_b, spec_b) = list(
+            registry._CONTINUOUS_RANKER_RESEARCH_SPECS.items()
+        )[:2]
+        with patch.dict(registry._CONTINUOUS_RANKER_RESEARCH_SPECS, {
+            profile_b: replace(spec_b, model_research_id=spec_a.model_research_id),
+        }):
+            with self.assertRaisesRegex(RuntimeError, "duplicate_model_research_ids"):
+                registry._validate_continuous_ranker_research_spec_attachments()
+
+    def test_compare_summary_and_fit_coverage_audit_share_registered_models(self):
+        from config.breakout_quality import BREAKOUT_QUALITY_MODEL_TEST_PROFILES
+        from core.model_public_identity import resolve_model_reference
+        from core.research_summary import get_research_summary_model_profiles
+        from services.audit.dl_fit_sample_coverage import _inventory
+
+        expected = tuple(BREAKOUT_QUALITY_MODEL_TEST_PROFILES)
+        self.assertEqual(get_research_summary_model_profiles(), expected)
+        self.assertEqual(_inventory(), expected)
+        for identity, profile in expected:
+            with self.subTest(identity=identity):
+                self.assertIs(resolve_model_reference(identity),
+                              registry.get_continuous_ranker_research_spec(profile))
+
     def test_registered_legacy_profiles_and_exact_ids_resolve_same_owner(self):
         for profile, spec in registry._CONTINUOUS_RANKER_RESEARCH_SPECS.items():
             with self.subTest(research_id=spec.model_research_id):

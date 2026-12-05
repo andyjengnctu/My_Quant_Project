@@ -11,6 +11,14 @@
 - 純工程修補、Test Suite／synthetic、REUSE／RUN 事故、匯入路徑、相容層、選單格式、commit、ZIP／SHA 清單及過時研究待辦，**不得新增至本文件**。若 Bug 改變研究結果的有效性，只在受影響研究旁記一次有效性更正。
 - 後續每個研究只增補一筆短的結果與決策；完整巨大表格若已有正式 `result.md`／signed manifest 可只保留關鍵指標及正式工件定位，不重貼逐輪 Console。
 
+## 2026-12-05 使用者最終決策：MR-0021／MR-0022 全面正式退役
+
+使用者明確指示：「退役所有的0021/0022，接下來的比較按我剛才說的規則」。兩個永久歷史身分及全部 A／B／C／LightGBM 研究與專屬工程項目的現行狀態為 `USER_DIRECTED_RETIRED / HISTORICAL_ID_RESERVED / NO_ACTIVE_DL / NO_ACTIVE_C / NO_RESEARCH_EXECUTION / NO_TRADING`，取代先前待決、繼續開發或安裝的管理狀態；此決策來自使用者，不是從原 BLOCKED 或負結果推導。
+
+MR-0021 原六 FIT、樣本 Gate 19/20、品質 50/70 與 20 項負證據完整保留。MR-0022 原 LightGBM FIT=0、`SAMPLE_GATE_BLOCKED / QUALITY_UNTESTED_NULL` 及原缺依賴／個別停止事實不變，不改成品質 FAIL。兩研究的原 ID、plan／result／checkpoint／scores／SHA、正反結果與 ignored outputs 均不回寫、不刪除、不改裝為正式 DL；本次沒有新科學結果或 Gate 改判。
+
+未來一個正式 MR 對應一個獨立註冊 DL，訓練／比較只走既有正式 MR／相應已核准 C 與 canonical Model／Strategy Compare、SOP 及授權流程；一次性 Audit 只唯讀驗證已存在的正式 DL／策略與既有工件。2026-12-04 無 MR／C Logistic 三 FIT 及 MR-0021 六 FIT 是永久歷史事實與程序教訓，不是未來再做無 MR／C FIT／DL 對照的先例；現行規則及生命週期由 Registry 第 2、7 節與本日最終決策持有。
+
 ## 2026-12-05 MR-0022 受限容量 LightGBM：缺套件，模型比較未執行
 
 **固定研究與阻擋。** 新 treatment 為原 300×10 stock＋0050 每視窗合法正規化特徵固定攤平 3,000 維之小容量 LightGBM binary GBDT；保持原自然完整 Min/P16 broker NetPnL>0、canonical as-of Teacher、Seed42、2019／2020 年度從零完整 FIT、成熟／NULL、原 MR-0008 固定同日 Top10 與嚴格 p>0.5。MR-0021 A／B／C 六個原 checkpoint／score、逐年 sample IDs／FIT contract／Teacher／特徵逐值驗證可 REUSE，未重訓或重新推論。現有 Python 3.14.3、3.12.10 都無 `lightgbm`；依本輪使用者明確規定，不安裝或改環境，`BLOCKED_DEPENDENCY_MISSING / LIGHTGBM_NOT_RUN / STOP_NO_FOLLOWUP`。新 selection／final FIT／prediction 全部 0；LightGBM 逐年全部品質、選中容量／iterations、配對差及 uncertainty 都是 NULL／UNTESTED，不能標 FAIL 或用對照數字替代。
