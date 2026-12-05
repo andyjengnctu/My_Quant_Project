@@ -4,6 +4,18 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-05：Competing Risks Positive DL（使用者明確授權；事前契約）
+
+配號前核對 local／origin／server main=`f7169bab013ba6ce1d934ef71c7dd112cd267b67`、12/05 最終退役制度、現行 registry／config／原 teacher 與六折 manifest；全 refs 無 Competing Risks／survival 模型先例。MR-0021／0022 與 C228／C229 永久保留且不復活；文中「不配 MR-0023」是上次分類更正未配號的事實，不是既有模型占號。本輪由 Registry 新配 **MR-0023（單一獨立 DL，FIT v1）／SR-C230 Exact／SR-C231 Direct（各 Replay v1）**。
+
+唯一變數是原 MR-0007 FIT v4 自然完整 Min/P16 broker NetPnL 正負之兩事件／合法行政右設限 likelihood。保留原 300×10 stock＋0050、原 InceptionTime 兩輸出、初始化／訓練設定與 seed。事前固定全正整數交換日支撐的兩因 geometric competing risks：以原兩 logits 相對固定 survival logit=0 定義 `q,h-,h+`；事件 `(t,k)` likelihood=`q^(t-1) h_k`，合法設限 `c>=1` likelihood=`q^c`。`S(c)=q^c` 的全部尾端解析分配；完整週期 Positive=`h+/(h-+h+)=softmax(z-,z+)[+]`，不作 40／60D 截斷。此為明示 time-homogeneous、條件獨立行政設限／已確認成交納入與無永久不完成 atom 的 parametric 假說，不宣稱市場尾端已由有限資料非參數識別。固定 survival reference 消除 logit 共移的時間分布歧義。
+
+原 cache 沒有完整 fill／origin／risk-period evidence，不能直接 REUSE 為 survival supervision；新增可重用 observation／phase-source capability，由原 canonical 模擬器、原 same-seed teacher、各 phase cutoff 前資料建立及簽章。只有已合法成交、至少一個完整風險期間且 cutoff 前仍未自然結束者可作行政右設限；未成交、未成熟入場、缺資料／不明缺報維持 NULL，強平 PnL 不作事件。保留原 unique ticker-information-date 取樣；同 origin 是相關 composite-likelihood 列，記錄 origin，不冒充獨立 episodes，仍每日更新分數。
+
+使用者後續明確回覆「以往是怎麼做的現在還是」：沿用 canonical expanding 年度 Rolling／24M inner validation，各 phase 僅用其 cutoff 前已知資料；前折已成歷史者可作後折 FIT，當期／未來 OOS 與 OOS 績效不可回饋 fitting／選模。Seed42 六折、2021-01-01～2026-03-02（2026 部分年）；MR-0008 FIT v1 rank 固定。C230−C222、C231−C223 各自同 selector／seed／P16／交易條件，嚴格 p>0.5；兩 selector 共用同一 MR-0023。共用既有七項流程、canonical FIT／Model Compare／Strategy Compare／Summary，其他合法工件 REUSE。現有雙 Target Oracle 未解，不變更其契約、不執行 Oracle 或四 Seed／Trading promotion。
+
+唯一事前契約 `outputs/research/breakout_quality/experiments/competing_risks_positive_20261205/frozen_contract.json`（取得新 FIT／市場結果前凍結）固定識別假設、NULL／資訊日／origin、phase source Gate、必要 primitive invariants、原 SOP 加一次性唯讀合法先驗／Brier／CE／同日 AUC／MR-0008 Top10 >1R 贏家保留、逐折品質條件與獨立策略 RoMD／return／MDD／EV(A)／exposure／供給。source/PIT/可識別性不足即 BLOCKED；品質 FAIL 與工程 PASS 分帳，僅在正式受控契約允許時續作策略比較，否則停止；不自動下一研究。初始狀態=`CONTRACT_FROZEN / IMPLEMENTATION_PENDING / NO_NEW_FIT / NO_MARKET_RESULT / NO_TRADING`。
+
 ### 2026-12-05：使用者最終決策 — MR-0021／MR-0022 全面正式退役（現行狀態）
 
 使用者明確指示：「退役所有的0021/0022，接下來的比較按我剛才說的規則」。此為新的正式生命週期決策，優先於下列歷史「待使用者決定」、局部 FIT 可另行授權、安裝／繼續開發授權及分類更正中的舊管理敘述；**不是由 BLOCKED、負結果或無進展推論退役**。

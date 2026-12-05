@@ -371,6 +371,15 @@ def _fold_group_ids(
         "validation_start": validation_start,
         "history_start": history_start,
     }
+    from filters.breakout_quality.phase_supervision import phase_source
+    source = phase_source(bundle.group_table)
+    if source is not None:
+        ids["train_ids"] = source.legal_ids(exclusive_cutoff=validation_start, start=history_start)
+        ids["validation_ids"] = source.legal_ids(exclusive_cutoff=score_start, start=max(
+            validation_start, history_start) if history_start is not None else validation_start)
+        ids["final_ids"] = source.legal_ids(exclusive_cutoff=score_start, start=history_start)
+        for name, cutoff in (("train_ids", validation_start), ("validation_ids", score_start), ("final_ids", score_start)):
+            source.proof(ids[name], exclusive_cutoff=cutoff)
     # Evaluate price-mature rows independent of legal FIT/epoch supervision.
     evaluation_validation_ids = standard_price_validation_group_ids(
         bundle, validation_start=validation_start, score_start=score_start,
@@ -381,7 +390,7 @@ def _fold_group_ids(
         raise ValueError(f"{fold['fold_id']} train/validation group重疊")
     if np.intersect1d(ids["final_ids"], ids["score_ids"]).size:
         raise ValueError(f"{fold['fold_id']} final train/score group重疊")
-    if len(ids["final_ids"]):
+    if len(ids["final_ids"]) and source is None:
         cutoff = label_end_dates.iloc[ids["final_ids"]].max()
         if not cutoff < score_start:
             raise ValueError(

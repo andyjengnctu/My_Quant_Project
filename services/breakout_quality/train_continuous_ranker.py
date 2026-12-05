@@ -2416,7 +2416,10 @@ def _train_epoch(
                     continue
             else:
                 logits = model(xb, cb)
-                if loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
+                if training_policy.censored_likelihood is not None:
+                    loss = training_policy.censored_likelihood.loss(torch, logits, target)
+                    loss_weight = int(len(ids))
+                elif loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
                     classes = int(training_policy.categorical_class_count or 0)
                     if logits.ndim != 2 or int(logits.shape[1]) != classes:
                         raise ValueError("categorical logits width differs from training contract")
@@ -4091,6 +4094,7 @@ def _evaluate_epoch_split(
     selection_metrics_only: bool = False,
     validation_split: bool = False,
     include_pareto_metrics: bool = False,
+    phase_supervision=None,
 ) -> dict[str, Any]:
     details = {
         "conditional_metrics": None,
@@ -4111,7 +4115,23 @@ def _evaluate_epoch_split(
     metric_family = None
     family_keys = None
 
-    if target_builder in {CONTINUOUS_RANKER_TARGET_BUILDER_JOINT_MFE_D40,
+    policy = get_continuous_ranker_training_policy(profile.training_objective)
+    if policy.censored_likelihood is not None:
+        if phase_supervision is None or phase_supervision.training_target is None:
+            raise ValueError("Censored validation requires explicit as-of phase supervision")
+        logits = _predict_logits(torch, model, feature_bank, group_context, ids, **predict_common)
+        targets = phase_supervision.training_target[ids]
+        natural = targets[:, 0] >= 0
+        details["joint_quadrant_metrics"] = joint_probabilistic_metrics(
+            logits[natural], targets[natural, 0], class_count=2, positive_class=1,
+        )
+        details["joint_quadrant_metrics"]["censored_nll"] = policy.censored_likelihood.nll(logits, targets)
+        details["joint_quadrant_metrics"]["likelihood_row_count"] = int(len(ids))
+        details["joint_quadrant_metrics"]["administrative_censor_count"] = int(np.sum(~natural))
+        scores = predict_scores(torch, model, feature_bank, group_context, ids,
+                                training_objective=profile.training_objective, **predict_common)
+        metrics = split_metrics(ids[natural], group_table, raw_target, percentile_target, scores[natural])
+    elif target_builder in {CONTINUOUS_RANKER_TARGET_BUILDER_JOINT_MFE_D40,
                           CONTINUOUS_RANKER_TARGET_BUILDER_NETPNL_POSITIVE}:
         policy = get_continuous_ranker_training_policy(profile.training_objective)
         logits = _predict_logits(
@@ -4366,7 +4386,7 @@ def select_epoch(
         _phase_auxiliary_targets(group_table, train_supervision, execution_recipe)
         if evaluate_train_metrics else None
     )
-    training_target = _training_target_for_profile(
+    training_target = train_supervision.training_target if train_supervision.training_target is not None else _training_target_for_profile(
         profile, train_supervision.raw_target, train_supervision.percentile_target,
         group_table, fit_ids=train_supervision.source_ids,
     )
@@ -4400,6 +4420,7 @@ def select_epoch(
     best_primary_mfe_daily_spearman = -math.inf
     best_validation_mse = math.inf
     best_joint_ce = math.inf
+    best_censored_nll = math.inf
     best_joint_brier = math.inf
     best_validation_huber = math.inf
     best_validation_mse_raw_r = math.inf
@@ -4485,6 +4506,7 @@ def select_epoch(
             selection_metrics_only=bool(selection_metrics_only),
             validation_split=True,
             include_pareto_metrics=True,
+            phase_supervision=validation_supervision,
         )
         validation_scores = validation_evaluation["scores"]
         validation_metrics = validation_evaluation["metrics"]
@@ -4540,7 +4562,14 @@ def select_epoch(
                 raise ValueError("Pareto validation global pair concordance不可用")
 
         selection_rule = training_policy.epoch_selection_rule
-        if selection_rule == "categorical_cross_entropy_then_event_brier":
+        if selection_rule == "censored_nll_then_event_brier":
+            likelihood_nll = float(validation_joint_metrics["censored_nll"])
+            joint_brier = float(validation_joint_metrics["joint_event_brier"])
+            if not math.isfinite(likelihood_nll) or not math.isfinite(joint_brier):
+                raise ValueError("Censored validation likelihood/economic Brier missing")
+            comparison = (likelihood_nll, best_censored_nll, joint_brier, best_joint_brier, "min", "min")
+            validation_huber = validation_mse_raw_r = validation_mae = None
+        elif selection_rule == "categorical_cross_entropy_then_event_brier":
             if not validation_joint_metrics:
                 raise ValueError("categorical validation proper-scoring evidence missing")
             joint_ce = float(validation_joint_metrics["cross_entropy"])
@@ -4615,6 +4644,8 @@ def select_epoch(
             if validation_joint_metrics is not None:
                 best_joint_ce = float(validation_joint_metrics["cross_entropy"])
                 best_joint_brier = float(validation_joint_metrics["joint_event_brier"])
+                if training_policy.censored_likelihood is not None:
+                    best_censored_nll = float(validation_joint_metrics["censored_nll"])
             if validation_direct_hmhs_metrics is not None:
                 best_hmhs_pairwise_concordance = float(
                     validation_direct_hmhs_metrics["pairwise_concordance"]
@@ -4664,7 +4695,12 @@ def select_epoch(
         })
         if not compact_console:
             marker = " ★新最佳" if improved else ""
-            if loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
+            if training_policy.censored_likelihood is not None:
+                print(f"  Epoch {epoch:>3}/{int(args.epochs)} | Train censored NLL {batch_loss:.6f} "
+                      f"| Val NLL {float(validation_joint_metrics['censored_nll']):.6f} "
+                      f"| Natural-event CE {float(validation_joint_metrics['cross_entropy']):.6f} "
+                      f"| {elapsed:.1f}s{marker}")
+            elif loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
                 print(
                     f"  Epoch {epoch:>3}/{int(args.epochs)} | Train {int(training_policy.categorical_class_count)}-class CE {batch_loss:.6f} "
                     f"| Val CE {float(validation_joint_metrics['cross_entropy']):.6f} "
@@ -4788,6 +4824,8 @@ def select_epoch(
         raise ValueError("continuous model無法選出best epoch")
     result = {
         "best_epoch": int(best_epoch),
+        **({"best_validation_censored_nll": float(best_censored_nll)}
+           if training_policy.censored_likelihood is not None else {}),
         "best_validation_mean_daily_spearman": float(best_daily_spearman),
         "best_validation_conditional_safety_mean_daily_spearman": (
             float(best_daily_spearman)
@@ -4906,7 +4944,7 @@ def fit_final(
         cutoff=fit_cutoff, phase="final_refit", target_id=profile.continuous_target_id,
         target_contract=execution_recipe.target_policy.as_target_calculation_payload(),
     )
-    training_target = _training_target_for_profile(
+    training_target = final_supervision.training_target if final_supervision.training_target is not None else _training_target_for_profile(
         profile, final_supervision.raw_target, final_supervision.percentile_target,
         group_table, fit_ids=final_supervision.source_ids,
     )

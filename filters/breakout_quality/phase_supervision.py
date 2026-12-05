@@ -42,6 +42,12 @@ class PhaseSupervision:
     source_mask: np.ndarray
     raw_target: np.ndarray
     percentile_target: np.ndarray
+    training_target: np.ndarray | None = None
+
+
+def phase_source(group_table):
+    """Optional typed as-of supervision owner; no consumer infers model IDs."""
+    return group_table.attrs.get("canonical_phase_supervision_source")
 
 
 def build_phase_supervision(
@@ -64,6 +70,11 @@ def build_phase_supervision(
     a full-period finite cohort accidentally.
     """
 
+    owner = phase_source(group_table)
+    if owner is not None:
+        return owner.supervision(source_ids=source_ids, consumer_ids=consumer_ids,
+                                 cutoff=cutoff, phase=phase, target_id=target_id,
+                                 target_contract=target_contract)
     if not str(phase).strip() or not str(target_id).strip():
         raise ValueError("phase supervision requires phase and target identities")
     if not isinstance(target_contract, Mapping) or not target_contract:

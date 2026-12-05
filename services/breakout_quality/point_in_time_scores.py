@@ -510,6 +510,10 @@ def _fold_contract_payload(args, bundle, fold, ids: dict[str, Any]) -> dict[str,
     validation_ids = ids["validation_ids"]
     score_ids = ids["score_ids"]
     primary_cutoff = label_end_dates.iloc[final_ids].max()
+    from filters.breakout_quality.phase_supervision import phase_source
+    phase_owner = phase_source(bundle.group_table)
+    if phase_owner is not None:
+        primary_cutoff = pd.Timestamp(phase_owner.phase(fold["score_start"]).evidence["observed_as_of"])
     from filters.breakout_quality.joint_supervision import model_information_cutoff
     cutoff = model_information_cutoff(
         bundle.group_table, primary_cutoff=primary_cutoff,
@@ -598,7 +602,14 @@ def _fold_contract_payload(args, bundle, fold, ids: dict[str, Any]) -> dict[str,
         },
     }
 
-    fit_samples = mintrade40_fit_sample_sha256(bundle, ids['final_ids'])
+    fit_samples = mintrade40_fit_sample_sha256(bundle, ids['final_ids'], phase_cutoff=fold["score_start"])
+    if phase_owner is not None:
+        payload["source_contract"]["censored_phase_supervision"] = {
+            name: phase_owner.proof(ids[name], exclusive_cutoff=phase_cutoff)
+            for name, phase_cutoff in (("train_ids", ids["validation_start"]),
+                                      ("validation_ids", fold["score_start"]),
+                                      ("final_ids", fold["score_start"]))
+        }
     if fit_samples is not None:
         payload['source_contract']['formal_mintrade40_fit_samples_sha256'] = fit_samples
 

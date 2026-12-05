@@ -241,10 +241,11 @@ def validate_breakout_quality_point_in_time_score_builder_contract_case(_base_pa
     from .test_categorical_decision import PayoffDecisionCases, PerfectDecisionReplayParityCases
     from .test_phase_supervision import PhaseSupervisionCases, HistoricalPrefixCases
     from .test_pair_membership import EndpointPairMembershipCases
+    from .test_censored_likelihood import CensoredLikelihoodCases
     output_checks, _details = run_unittest_capability_cases(
         case_id, "synthetic_breakout_quality",
         (ScoreOutputCompletenessCases, PayoffDecisionCases, PerfectDecisionReplayParityCases,
-         PhaseSupervisionCases, HistoricalPrefixCases, EndpointPairMembershipCases),
+         PhaseSupervisionCases, HistoricalPrefixCases, EndpointPairMembershipCases, CensoredLikelihoodCases),
     )
     results.extend(output_checks)
 

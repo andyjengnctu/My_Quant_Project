@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 import math
 from functools import lru_cache
 from typing import Any, Callable
+from filters.breakout_quality.censored_likelihood import GEOMETRIC_COMPETING_RISKS
 
 
 # Continuous target identity strings are runtime contract values, not Filter implementation.
@@ -125,6 +126,7 @@ TRAINING_OBJECTIVE_DAILY_LISTWISE_RANKING = "daily_listwise_ranking"
 TRAINING_OBJECTIVE_DAILY_JOINT_MFE_D40_QUADRANT = "daily_joint_mfe_d40_quadrant_cross_entropy"
 TRAINING_OBJECTIVE_DAILY_NETPNL_PAYOFF_BINARY = "daily_netpnl_payoff_weighted_binary_cross_entropy"
 TRAINING_OBJECTIVE_DAILY_NETPNL_POSITIVE_BINARY = "daily_mintrade_netpnl_positive_binary_cross_entropy"
+TRAINING_OBJECTIVE_DAILY_CENSORED_POSITIVE = "daily_mintrade_netpnl_competing_risks_geometric"
 TRAINING_OBJECTIVE_DAILY_SCALAR_SIGN_POSITIVE_BINARY = "daily_scalar_sign_positive_binary_cross_entropy"
 
 CONTINUOUS_RANKER_TRAINER_EVENT = "event"
@@ -756,6 +758,7 @@ class ContinuousRankerTrainingPolicy:
     categorical_class_count: int | None = None
     categorical_primary_class: int | None = None
     categorical_score_columns: tuple[str, ...] = ()
+    censored_likelihood: Any | None = None
 
     def __post_init__(self) -> None:
         if self.categorical_class_count is not None:
@@ -765,7 +768,8 @@ class ContinuousRankerTrainingPolicy:
                     or len(self.categorical_score_columns) != count
                     or len(set(self.categorical_score_columns)) != count):
                 raise ValueError("invalid categorical class count/primary/score column mapping")
-            if self.score_output_policy is not None or self.loss_handler != CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
+            if self.score_output_policy is not None or (self.loss_handler != CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE
+                    and (self.censored_likelihood is None or self.loss_handler != self.censored_likelihood.loss_handler)):
                 raise ValueError("categorical probabilities require categorical cross-entropy policy")
         elif self.categorical_primary_class is not None or self.categorical_score_columns:
             raise ValueError("categorical primary/columns require class count")
@@ -934,6 +938,8 @@ class ContinuousRankerTrainingPolicy:
         These labels affect only execution dispatch. Historical profile
         ``epoch_selection_metric`` and all scientific identity fields stay as-is.
         """
+        if self.censored_likelihood is not None:
+            return self.censored_likelihood.epoch_selection_rule
         if self.loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
             return "categorical_cross_entropy_then_event_brier"
         if self.loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_RAW_R:
@@ -1857,6 +1863,16 @@ def _continuous_ranker_training_policies() -> dict[str, ContinuousRankerTraining
             profile_loss_metrics=(("netpnl_payoff_cross_entropy", "payoff_validation_cross_entropy"),),
             categorical_class_count=2, categorical_primary_class=1,
             categorical_score_columns=("payoff_mass_nonpositive", "payoff_mass_positive"),
+            epoch_loss_aggregation=CONTINUOUS_RANKER_EPOCH_LOSS_AGGREGATION_MEAN_BATCH,
+        ),
+        TRAINING_OBJECTIVE_DAILY_CENSORED_POSITIVE: ContinuousRankerTrainingPolicy(
+            batch_mode=CONTINUOUS_RANKER_BATCH_MODE_DATE_COHERENT,
+            target_builder=CONTINUOUS_RANKER_TARGET_BUILDER_NETPNL_POSITIVE,
+            loss_handler=GEOMETRIC_COMPETING_RISKS.loss_handler,
+            profile_loss_metrics=(("geometric_competing_risks_nll", "censored_validation_nll"),),
+            categorical_class_count=2, categorical_primary_class=1,
+            categorical_score_columns=("positive_p_nonpositive", "positive_p_positive"),
+            censored_likelihood=GEOMETRIC_COMPETING_RISKS,
             epoch_loss_aggregation=CONTINUOUS_RANKER_EPOCH_LOSS_AGGREGATION_MEAN_BATCH,
         ),
         TRAINING_OBJECTIVE_DAILY_NETPNL_POSITIVE_BINARY: ContinuousRankerTrainingPolicy(

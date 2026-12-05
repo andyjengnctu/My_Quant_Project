@@ -1487,8 +1487,20 @@ def build_daily_forward_fitting_identity(
     forward_fitting_cutoff: Any | None = None,
     forward_selection_ids: Any = None,
 ) -> dict[str, Any]:
+    from filters.breakout_quality.phase_supervision import phase_source
+    phase_owner = phase_source(bundle.group_table)
+    phase_cutoff = bundle.outer_policy.get("oos_start_date")
+    if phase_owner is not None:
+        forward_fitting_cutoff = phase_owner.phase(phase_cutoff).evidence["observed_as_of"]
     source = source_training_identity(bundle, fit_cutoff=forward_fitting_cutoff)
-    fit_samples = mintrade40_fit_sample_sha256(bundle, forward_selection_ids)
+    fit_samples = mintrade40_fit_sample_sha256(bundle, forward_selection_ids, phase_cutoff=phase_cutoff)
+    if phase_owner is not None:
+        validation_start = split_report["inner_validation_start_date"]
+        source["censored_phase_supervision"] = {
+            "train_ids": phase_owner.proof(phase_owner.legal_ids(exclusive_cutoff=validation_start), exclusive_cutoff=validation_start),
+            "validation_ids": phase_owner.proof(phase_owner.legal_ids(exclusive_cutoff=phase_cutoff, start=validation_start), exclusive_cutoff=phase_cutoff),
+            "final_ids": phase_owner.proof(forward_selection_ids, exclusive_cutoff=phase_cutoff),
+        }
     if fit_samples is not None:
         source['formal_mintrade40_fit_samples_sha256'] = fit_samples
     return {

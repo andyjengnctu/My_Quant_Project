@@ -100,6 +100,10 @@ def model_information_cutoff(group_table, *, primary_cutoff, exclusive_cutoff, c
     Primary teacher lineage keeps its own original maturity cutoff. This combined
     model timestamp is metadata, never a new supervision or epoch-selection boundary.
     """
+    from filters.breakout_quality.phase_supervision import phase_source
+    owner = phase_source(group_table)
+    if owner is not None:
+        return pd.Timestamp(owner.phase(exclusive_cutoff).evidence["observed_as_of"])
     primary = pd.Timestamp(primary_cutoff).normalize()
     if composition is None:
         return primary

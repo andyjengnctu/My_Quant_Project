@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import time
+from dataclasses import replace
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -61,7 +62,35 @@ def _fixture(profile):
         target_manifest={},
     )
     fold = {"fold_id": "synthetic", "score_start": "2021-01-01", "score_end": "2021-12-31"}
-    return bundle, fold, _fold_group_ids(bundle, fold, validation_months=12)
+    ids = _fold_group_ids(bundle, fold, validation_months=12)
+    if get_continuous_ranker_execution_recipe(profile.name).training_policy.censored_likelihood is not None:
+        class ObservedRiskFixture:
+            """Explicit synthetic two-interval observation source, never a market fallback."""
+            def __deepcopy__(self, memo):
+                return self
+
+            def legal_ids(self, *, exclusive_cutoff, start=None):
+                mask = (table["date"] < pd.Timestamp(exclusive_cutoff)) & (table["label_eval_end_date"] < pd.Timestamp(exclusive_cutoff))
+                if start is not None:
+                    mask &= table["date"] >= pd.Timestamp(start)
+                return np.flatnonzero(mask).astype(np.int64)
+
+            def proof(self, values, *, exclusive_cutoff):
+                if not np.isin(values, self.legal_ids(exclusive_cutoff=exclusive_cutoff)).all():
+                    raise ValueError("Synthetic risk fixture used an unavailable observation")
+                return {"selected_rows": len(values)}
+
+            def supervision(self, **kwargs):
+                plain = table.copy()
+                plain.attrs.clear()
+                result = build_phase_supervision(plain, bundle.raw_target, **kwargs)
+                target = np.full((len(raw), 2), np.nan, dtype=np.float32)
+                used = result.consumer_ids
+                target[used, 0] = (result.raw_target[used] > 0).astype(np.float32)
+                target[used, 1] = 2.
+                return replace(result, training_target=target)
+        table.attrs["canonical_phase_supervision_source"] = ObservedRiskFixture()
+    return bundle, fold, ids
 
 
 def _phase(bundle, ids, *, cutoff="2020-01-01", phase="inner_train", candidates=None):
@@ -74,6 +103,8 @@ def _phase(bundle, ids, *, cutoff="2020-01-01", phase="inner_train", candidates=
 
 
 def _targets(bundle, phase):
+    if phase.training_target is not None:
+        return phase.training_target
     return trainer._training_target_for_profile(
         bundle.profile, phase.raw_target, phase.percentile_target, bundle.group_table,
         fit_ids=phase.source_ids,
@@ -453,13 +484,17 @@ class PhaseSupervisionCases(TestCase):
                     target_builder=recipe.training_policy.target_builder, group_table=bundle.group_table,
                     raw_target=bundle.raw_target, percentile_target=phase.percentile_target,
                     **trainer._phase_auxiliary_targets(bundle.group_table, phase, recipe),
-                    raw_r_loss_name=None, raw_r_delta=None)
+                    raw_r_loss_name=None, raw_r_delta=None, phase_supervision=phase)
                 with (
                     patch.object(trainer, "_predict_logits", return_value=logits),
                     patch.object(trainer, "_training_target_for_profile", wraps=trainer._training_target_for_profile) as target,
                 ):
                     before = trainer._evaluate_epoch_split(torch, None, None, None, used, **kwargs)
-                    np.testing.assert_array_equal(target.call_args.kwargs["fit_ids"], used)
+                    if recipe.training_policy.censored_likelihood is not None:
+                        np.testing.assert_array_equal(phase.consumer_ids, used)
+                        self.assertTrue(np.isnan(phase.training_target[~np.isin(np.arange(len(bundle.raw_target)), used)]).all())
+                    else:
+                        np.testing.assert_array_equal(target.call_args.kwargs["fit_ids"], used)
                     bundle.raw_target[:9] = np.linspace(-1e10, 1e10, 9)
                     after = trainer._evaluate_epoch_split(torch, None, None, None, used, **kwargs)
                 self.assertEqual(before["joint_quadrant_metrics"], after["joint_quadrant_metrics"])
@@ -467,6 +502,12 @@ class PhaseSupervisionCases(TestCase):
     def test_ordinal_and_binary_controls_preserve_loss_gradient_and_validation(self):
         import torch
         for profile, recipe in _profiles():
+            if recipe.training_policy.censored_likelihood is not None:
+                # Its duration likelihood intentionally differs from the old CE.
+                # Verify that scalar CE labels cannot silently replace risk evidence.
+                with self.assertRaises(ValueError):
+                    recipe.training_policy.censored_likelihood.loss(torch, torch.zeros(2, 2), torch.zeros(2))
+                continue
             if recipe.pairwise_reduction != "equal_pair_weight" and recipe.training_policy.categorical_class_count is None:
                 continue
             with self.subTest(profile=profile.name):

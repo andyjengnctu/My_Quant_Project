@@ -48,7 +48,7 @@ def is_formal_min_realized_target_contract(contract: Any) -> bool:
             and trade_path_fit_capability(contract) is not None)
 
 
-def mintrade40_fit_sample_sha256(bundle: Any, ordered_group_ids: Any) -> str | None:
+def mintrade40_fit_sample_sha256(bundle: Any, ordered_group_ids: Any, *, phase_cutoff=None) -> str | None:
     """Bind the actual ordered FIT cohort/labels; never the later score rows.
 
     Extending future teacher periods must not force a refit if earlier FIT rows
@@ -56,6 +56,12 @@ def mintrade40_fit_sample_sha256(bundle: Any, ordered_group_ids: Any) -> str | N
     maturity, or ticker/position truth MUST invalidate weight reuse even if an
     upstream teacher signature was accidentally left unchanged.
     """
+    from filters.breakout_quality.phase_supervision import phase_source
+    source = phase_source(bundle.group_table)
+    if source is not None:
+        if phase_cutoff is None:
+            raise ValueError("Censored FIT identity requires explicit exclusive phase cutoff")
+        return source.proof(ordered_group_ids, exclusive_cutoff=phase_cutoff)["ordered_risk_sha256"]
     contract = dict(dict(bundle.target_manifest or {}).get('target_contract') or {})
     if not is_formal_min_realized_target_contract(contract):
         return None

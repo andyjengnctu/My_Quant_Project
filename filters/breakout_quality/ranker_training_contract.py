@@ -687,6 +687,21 @@ def _base_training_semantics(profile) -> dict[str, Any]:
         # date-coherent batching, not inherit the historical shuffled MSE label.
         # Only these new semantics are added; old profile payloads are unchanged.
         policy = recipe.training_policy
+        if policy.censored_likelihood is not None:
+            return _extended_semantics(
+                batching="whole_date_pack_no_date_split",
+                joint_categorical_contract={
+                    "target_builder": str(policy.target_builder),
+                    "target_class_count": int(policy.categorical_class_count),
+                    "class_score_columns": list(policy.categorical_score_columns),
+                    "joint_event_class": int(policy.categorical_primary_class),
+                    "loss": str(policy.loss_handler),
+                    "epoch_selection": str(policy.epoch_selection_rule),
+                    "model_score": "proper_full_cycle_positive_probability_exact_infinite_tail",
+                    "target_source": "canonical_confirmed_fill_asof_natural_event_or_administrative_right_censor",
+                    "likelihood": policy.censored_likelihood.contract(),
+                },
+            )
         return _extended_semantics(
             batching=str(policy.batch_mode),
             joint_categorical_contract={

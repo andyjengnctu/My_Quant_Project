@@ -433,6 +433,12 @@ RESEARCH_SUMMARY_ROWS = (
                                   'daily_universal_shared_full_d40_safety_hs_conditional_mfe_full_list_ndcg_pairwise')},)},
     # Mixed supervised sources have no approved dual-Target perfect-score binding.
     # The existing non-Oracle projection leaves Oracle metrics unavailable.
+    {'bindings': ({'arm_id': 'C230',
+                   'rank_model': ('MR-13CX', 'daily_universal_terminal_mae_gated_t40_probabilistic_pairwise'),
+                   'positive_model': ('MR-0023', 'daily_universal_formal_mintrade_competing_risks_positive_v1')},)},
+    {'bindings': ({'arm_id': 'C231',
+                   'rank_model': ('MR-13CX', 'daily_universal_terminal_mae_gated_t40_probabilistic_pairwise'),
+                   'positive_model': ('MR-0023', 'daily_universal_formal_mintrade_competing_risks_positive_v1')},)},
     {'bindings': ({'arm_id': 'C222',
                    'rank_model': ('MR-13CX', 'daily_universal_terminal_mae_gated_t40_probabilistic_pairwise'),
                    'positive_model': ('MR-13CP', 'daily_universal_formal_mintrade_fullcycle_netpnl_positive_binary')},)},

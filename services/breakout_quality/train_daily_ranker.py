@@ -1015,6 +1015,8 @@ def run(args) -> int:
     percentile_target = np.full(bundle.raw_target.shape, np.nan, dtype=np.float32)
     selection_mask = np.zeros(bundle.raw_target.shape, dtype=bool)
     selection_mask[split.selection_ids] = True
+    if execution_recipe.training_policy.censored_likelihood is not None:
+        selection_mask &= np.isfinite(bundle.raw_target)
     selection_percentiles = ranker_api.build_daily_percentile_targets(
         bundle.raw_target, selection_mask, bundle.group_table["date"]
     )

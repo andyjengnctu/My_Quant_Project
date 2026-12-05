@@ -232,6 +232,7 @@ def compute_counterfactual_trade40_batch(
     signal_state_reset_date: str | pd.Timestamp | None = None,
     episode_keys_out: dict[int, str] | None = None,
     episode_keys_only: bool = False,
+    observations_out: dict[int, tuple[str, Any]] | None = None,
 ) -> CounterfactualTrade40Batch:
     """One Min path for 40/60/any H and full-cycle; cutoff is an exit deadline.
 
@@ -432,6 +433,8 @@ def compute_counterfactual_trade40_batch(
             active_signal_cache_resolver=active_signal_cache_for_date,
             prepared_inputs=prepared_inputs,
         )
+        if observations_out is not None:
+            observations_out[int(position)] = (f"{ticker}|{origin_day.date()}", observation)
         # The *deadline* and the date a label is actually known are different.
         # A natural stop/indicator exit resolves the full-cycle or H-day label
         # immediately; it must not be recorded as maturing at the later H /

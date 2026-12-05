@@ -113,8 +113,8 @@ BREAKOUT_QUALITY_WORKFLOW_EXPERIMENT_PROFILE = "daily_universal_no_time_full_lis
 # the same per-seed formal Min ROOS execution truth being compared by Oracle.
 # AI: Restore CJ after DT retirement; new pair research stopped at PIT Audit correction.
 BREAKOUT_QUALITY_MODEL_RESEARCH_MODEL_PROFILE = (
-    "MR-13CJ",
-    "daily_universal_terminal_mae_gated_t40_full_list_ndcg_pairwise",
+    "MR-0023",
+    "daily_universal_formal_mintrade_competing_risks_positive_v1",
 )
 # Compatibility alias for call sites that only need the executable profile slug.
 BREAKOUT_QUALITY_MODEL_RESEARCH_EXPERIMENT_PROFILE = (

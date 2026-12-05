@@ -2287,6 +2287,13 @@ def load_daily_universal_ranker_data(
             target_builder=compute_daily_opportunity_target_batch,
             target_contract_builder=_build_daily_target_contract,
         )
+    if execution_recipe.training_policy.censored_likelihood is not None:
+        owner = execution_recipe.training_policy.censored_likelihood.bind(
+            project_root=project_root, frames=tuple(samples.frames), group_table=group_table,
+            teacher=target_teacher, exchange_calendar=exchange_calendar,
+        )
+        group_table.attrs["canonical_phase_supervision_source"] = owner
+        daily_summary["censored_likelihood"] = owner.capability.contract()
     # ``events`` is retained only for the shared bundle interface; one row now equals one
     # stock-day rather than a breakout event.
     return ContinuousRankerDataBundle(
@@ -2417,6 +2424,14 @@ def build_daily_ranker_split(bundle: ContinuousRankerDataBundle, *, inner_valida
     validation_ids = ids(validation_mask)
     selection_ids = ids(selection_mask)
     oos_ids = ids(oos_mask)
+    from filters.breakout_quality.phase_supervision import phase_source
+    owner = phase_source(bundle.group_table)
+    if owner is not None:
+        inner_train_ids = owner.legal_ids(exclusive_cutoff=validation_start, start=selection_start)
+        validation_ids = owner.legal_ids(exclusive_cutoff=oos_start, start=validation_start)
+        selection_ids = owner.legal_ids(exclusive_cutoff=oos_start, start=selection_start)
+        for values, cutoff in ((inner_train_ids, validation_start), (validation_ids, oos_start), (selection_ids, oos_start)):
+            owner.proof(values, exclusive_cutoff=cutoff)
     for name, values in (
         ("inner_train", inner_train_ids),
         ("validation", validation_ids),
