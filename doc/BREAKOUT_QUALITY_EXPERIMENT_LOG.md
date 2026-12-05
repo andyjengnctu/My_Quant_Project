@@ -6246,3 +6246,16 @@ Exact固定−每日平均RoMD=-0.573895（1/4 Seed為正），原Gate−固定=
 **驗證、缺項與識別界線。** 新64條共79,872個決策日，同狀態m／hash不符、狀態異動及PIT違反皆0；逐單qty／預留資金／execution與Round-Trip權益對回。原raw cash欄名為TWD但數值實為milli，保留原檔並核對canonical normalized companion；新trace明列兩單位。原native episode ID／完整原生決策trace仍缺，僅REUSE有完整已發布路徑parity支持的重建trace；本輪必要trace齊備。固定優先序不等於原Gate episode持續性；不同政策路徑的m／候選／cash／holding不固定，三政策差額包括其後續中介路徑，不能歸為純個股或原持續性的因果份額。四Seed共用市場、8 draws變異粗、迭代OOS及Q01/current-vintage/quote-adjacency／強平限制均保留。Exact與Direct獨立同等重要，不選較佳Selector、Seed或draw。
 
 **結案。** `FIXED_64_STABLE_PRIORITY_COMPLETE / CONTROLS_REUSED / BOUNDED_DYNAMIC_POLICY_EVIDENCE / PURE_STOCK_AND_ORIGINAL_PERSISTENCE_CAUSE_NOT_IDENTIFIED / STOP_NO_FOLLOWUP / NO_TRADING`。完整三政策六指標、逐Seed／draw／年度／分歧／成交／可花現金及缺項見 `outputs/research/breakout_quality/experiments/mr0007_crossday_persistence_20261204/scientific_result.json`，SHA256=`22e368a2c51cb9c5888982ae0c8eb43d1e14f7b9a34c2ea90f920d9d345d79e4`；同目錄人讀report、CSV與trace為本機ignored outputs，交接提供實測內容而不宣稱Chat可直接讀取。完成即停止，不啟動下一輪或Trading promotion。
+
+
+## 2026-12-05 MR-0021／0022：追加歷史分類更正與一次性原證據核驗
+
+**分類與工程。** 正式 MR=單一獨立 DL，實際先例為 MR-0017／C218–C219（e042ad95）、MR-0018／C220–C221（fbe7fe77）、MR-0020／C226–C227（dd1b54e4）；CP conditioned on CX 是無新配號只讀 Audit，2026-12-04 固定 Logistic 則為曾明確授權 3 FIT 的無新 MR／C 局部探針，不能因 evidence 路徑稱 read-only。MR-0021 A/B/C 與 MR-0022 LightGBM 原配正式 MR 分類有誤，兩號永久歷史占號；原段落、frozen plan/result/模型/原 SHA 完整保留，無正式 DL／Model Compare／Forward／Rolling／Robustness／C／Summary runtime eligibility，不配 MR-0023 或 C。撤回 79fb5a0c 無正式 caller 的 development CLI／binding／inspection、初始化及樹 helper／trainer 擴充與 dedicated tests；正式 roster／報表不變，不建立第三種工作流。
+
+**Windows 真實只讀驗收。** 原 99 研究檔案、122 非程式科學來源及 75＋22 manifest entries 核對；六 checkpoint 實讀、C Encoder／BN bitwise 不變、parent／selection provenance、四種 ordered ID／canonical fold contract、原 666,879 機率值對回。CE／Brier／AUC／AP／同日 NetPnL pair 委派原 canonical metric owners，1,440 項 parity PASS，無重訓／inference。2019 inner/validation/final=26,307/24,961/52,494；2020=39,993/15,613/59,986；合法 train-prior=0.37686211757534194/0.37463741539692597。
+
+**原研究正反結果。** MR-0021 sample19/20、quality50/70；20 項失敗完整保留。Global pooled A/B/C Brier=0.315942/0.279158/0.243195、CE=1.150197/1.061395/0.849933；C 優於 A/B 的 proper scores，但兩年 Global/Breakout 均未勝合法 train-prior，2020 Breakout C 同日 AUC/NetPnL pair=0.430569/0.431380。2020 Global Top10 >1R winners 3<10；2020 cutoff 前不可用3,843與未成交／缺標籤維持NULL。原20/84-session區間及所有正反經濟證據只讀REUSE，完整表見新核驗報告，不當正式OOS。
+
+**MR-0022 合法停止。** 本輪已授權 isolate-only 安裝與原計畫合法 FIT；但 frozen sample_gate.failure 明文不足時「no ... new FIT」，已知3<10阻擋，不能以 known_sample_limitation 的保留可用測量文字豁免。現行狀態 BLOCKED_INSUFFICIENT_PAIRED_EVIDENCE；不建venv／不安裝，LightGBM selection/final/prediction=0，capacity/iterations/native train-validation-CPU receipt/outcomes/quality/uncertainty全NULL。保留原dependency-blocked結果原件，不宣稱native成功或品質FAIL；無2021+／策略／四Seed／Optimizer／Oracle市場研究／Trading／下一研究。
+
+**唯一新增只讀核驗證據。** `outputs/audit/breakout_quality/one_time/mr0021_mr0022_classification_verification_20261205/result.json`，SHA256=`888b106fc489dc8dd78b44e66312d94fc1e504efb74f4f640f811378d69912a1`；同目錄 `report.md` 包含2019/2020/pooled四cohort五arm完整proper scoring／同日辨識、Top10正反、20品質負項及原不確定性區間。此為本機ignored evidence，原ChatGPT交接另附實際內容；工程formal PASS不等於Model Gate PASS。原study ID／bytes沒有retroactive修改。

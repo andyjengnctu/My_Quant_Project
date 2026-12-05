@@ -4,6 +4,18 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-05：歷史分類更正（使用者最新明確指示；優先於下列 MR-0021／0022 舊管理推論）
+
+正式 MR 對應**一個獨立可註冊訓練的 DL 模型**，不是研究主題、對照矩陣或局部診斷。實際先例為 MR-0017 初始提交 `e042ad956d84b54b8909ab608ab5235b56fc7922`（獨立 DL、C218／C219、Summary）、MR-0018 `fbe7fe7726a4bc3c7a683bf6fe8ba138d079cba7`（獨立 DL、C220／C221）及 MR-0020 `dd1b54e492a0369a5529898342468dca892d6566`（獨立多任務 DL、C226／C227）。後續只在使用者明確退役決策範圍移除接線；MR-0020 的兩個 C 退役並未撤銷模型身分。
+
+MR-0021 的 A／B／C 是同一局部更新機制的三個實驗臂；MR-0022 的 LightGBM 是局部可學習性探針。原先配置正式 MR 的分類有誤。**兩個已用編號永久歷史占號、不得重用**；原研究 ID、frozen plan／result bytes、六個真實 FIT、來源憑證及原 SHA 不改寫、不改名、不重新訓練。追加分類更正不假裝過去未配號，也不把原訓練說成 read-only。兩者不具正式 DL、Model Compare／Forward／Rolling／Robustness、C 策略或 Summary runtime eligibility；不新配 MR-0023 或 C。原來未接入正式 roster，這次也不將它們硬塞入再退役。
+
+原有無編號一次性 CP conditioned on CX（2026-12-03）是只讀既有分數／交易證據。Registry 第 7 節「Audit 固定 read-only」保持有效；2026-12-04 `positive_learnability_pre2021_20261204` 的 frozen-plan 局部 Logistic 診斷已有三次真 FIT、無新增 MR／C 的操作先例。該歷史結果雖保存於 `outputs/audit/.../one_time/`，FIT 事實不能據路徑宣稱 read-only，也不表示此先例修改了 Audit 契約。此次既有 A／B／C 證據核驗本身為 read-only Audit；任何局部探針 FIT 仍須獨立明確授權並通過原 frozen-plan Gate，不能從 Audit 身分取得 FIT 權限，亦不新增第三種註冊 namespace 或常駐研究流程。
+
+`79fb5a0c698b63ea006d87e3be1c663841d5dc21` 所建 development CLI／bindings／專屬 inspection 及無現役 caller 的初始化／樹訓練 helper，依引用檢查按 C13 實際移除，撤回相應 trainer 接線與 dedicated tests；保留其 Git 歷史、原科學證據及有效的私人筆記交付保護。`doc/RESEARCH_MODEL_DEVELOPMENT.md` 更正為歷史分類說明，不再是正式 MR 的替代研究入口。正式 15-model／策略／選單／Compare／Summary／report contracts 不變。
+
+MR-0022 本輪已取得「原計畫合法範圍內執行」與 isolate-only 依賴安裝授權，故不能再將缺乏安裝授權當現行 blocker；但原 `sample_gate.failure` 明文要求不足樣本時不得 new FIT，且既知 2020 Global Top10 >1R winners=3<10。嚴格沿用此停止條件：不建立 venv、不安裝、不啟動 learner；原四容量、Seed42、PIT／Teacher／maturity／預算不變，candidate 品質、selected capacity／iterations／uncertainty 仍 NULL。`known_sample_limitation_before_new_results` 的保留可用測量文字不構成繞過明確 no-new-FIT 的授權。此為合法 sample BLOCKED，並非品質 FAIL，也不是 Model Gate PASS。實際只讀核驗、正反證據與新證據 SHA 追加於唯一 Experiment Log；原段落完整保留為當時處置事實。
+
 ### 2026-12-05：MR-0022 受限容量 LightGBM vs. MR-0021（本輪限定授權）
 
 配號前已核對本機與 GitHub main=`761d2dc40cd6062e68bae16979cd4ec5ecfd8608`、本 Registry／唯一 Experiment Log、現行 config、canonical FIT／Teacher／maturity owner 與既有 pre-2021 工件，最高永久 numeric MR 為 MR-0021。保留 **MR-0022** 作此次隔離模型研究 identity；唯一新 treatment 為受限容量 LightGBM 二元機率模型，將原 stock＋0050、每視窗合法正規化的 300×10 特徵依原時間／channel 順序攤平為 3,000 維。原 Min/P16 canonical as-of Teacher、自然完整週期 broker NetPnL>0、Seed42、2019／2020 年度 from-scratch、sample／資訊日／成熟／NULL 契約不變；MR-0021 A／B／C 依真實原工件驗證 REUSE，不建立等效新 FIT。既有 flatten Logistic 及 9C／9D／9E frozen probes 不具有相同非線性樹學習器 treatment；沒有相同已完成 LightGBM 對照。

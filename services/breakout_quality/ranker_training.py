@@ -8,9 +8,6 @@ its private helpers or inject the trainer module as an implementation object.
 
 from __future__ import annotations
 
-from services.breakout_quality.binary_tree_training import fit_binary_tree
-from services.breakout_quality.fitting_initialization import FittingInitialization
-
 from filters.breakout_quality.safety_primary_target import build_safety_primary_targets
 from filters.breakout_quality.joint_mfe_d40 import build_joint_mfe_d40_quadrants, joint_probabilistic_metrics
 
@@ -58,8 +55,6 @@ from services.breakout_quality.train_continuous_ranker import (
 )
 
 __all__ = [
-    "fit_binary_tree",
-    "FittingInitialization",
     "CONDITIONAL_MFE_SAFETY_TRAINING_CONTRACT",
     "LISTWISE_TRAINING_CONTRACT",
     "PAIRWISE_TRAINING_CONTRACT",

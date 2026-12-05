@@ -824,7 +824,6 @@ def _new_model_and_optimizer(
     context_count: int,
     args,
     plan,
-    initialization=None,
 ):
     seed_torch(torch, seed=int(args.seed), plan=plan)
     model = build_model(
@@ -832,8 +831,6 @@ def _new_model_and_optimizer(
         context_count=context_count,
         architecture=str(args.model_architecture),
     ).to(plan.device)
-    if initialization is not None:
-        initialization.apply(torch, model)
     optimizer = torch.optim.Adam(
         [parameter for parameter in model.parameters() if parameter.requires_grad],
         lr=float(args.lr),
@@ -857,7 +854,6 @@ def _initialize_ranker_fitting_stage(
     args,
     plan,
     stage: str,
-    initialization=None,
 ):
     """Initialize the current model fitting stage and preserve its return schema."""
     model, optimizer = _new_model_and_optimizer(
@@ -866,7 +862,6 @@ def _initialize_ranker_fitting_stage(
         context_count=int(group_context.shape[1]),
         args=args,
         plan=plan,
-        **({"initialization": initialization} if initialization is not None else {}),
     )
     grad_scaler = build_grad_scaler(torch, plan)
     return model, optimizer, grad_scaler, None
@@ -4347,7 +4342,6 @@ def select_epoch(
     information_cutoff: str | None = None,
     inner_cutoff: str,
     fit_cutoff: str,
-    initialization=None,
 ) -> dict[str, Any]:
     profile = get_breakout_quality_experiment_profile(args.experiment_profile)
     research_spec = get_continuous_ranker_research_spec(str(args.experiment_profile))
@@ -4395,7 +4389,6 @@ def select_epoch(
         args=args,
         plan=plan,
         stage="inner_train_epoch_selection",
-        **({"initialization": initialization} if initialization is not None else {}),
     )
     from services.breakout_quality.alternating_tasks import prepare_alternating_stage
     prepare_alternating_stage(
@@ -4884,9 +4877,6 @@ def select_epoch(
         "completed_epochs": int(len(history)),
         "history": history,
     }
-    if initialization is not None:
-        from services.breakout_quality.fitting_initialization import verify_fitting_initialization
-        result["fitting_initialization"] = verify_fitting_initialization(torch, model)
     return result
 
 
@@ -4905,7 +4895,6 @@ def fit_final(
     progress_callback=None,
     epoch_selection: dict | None = None,
     fit_cutoff: str,
-    initialization=None,
 ):
     profile = get_breakout_quality_experiment_profile(args.experiment_profile)
     research_spec = get_continuous_ranker_research_spec(str(args.experiment_profile))
@@ -4940,7 +4929,6 @@ def fit_final(
         args=args,
         plan=plan,
         stage="full_selection_final_refit",
-        **({"initialization": initialization} if initialization is not None else {}),
     )
     from services.breakout_quality.alternating_tasks import prepare_alternating_stage
     prepare_alternating_stage(
@@ -4980,9 +4968,6 @@ def fit_final(
                         **({"joint_training": model._joint_last_epoch} if hasattr(model, "_joint_last_epoch") else {})})
         if not compact_console:
             print(f"  Epoch {epoch:>3}/{int(epochs)} | Batch Loss {loss:.6f} | {elapsed:.1f}s")
-    if initialization is not None:
-        from services.breakout_quality.fitting_initialization import verify_fitting_initialization
-        model._fitting_initialization_receipt = verify_fitting_initialization(torch, model)
     return model.eval(), history
 
 

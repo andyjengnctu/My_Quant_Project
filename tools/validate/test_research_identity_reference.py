@@ -9,6 +9,40 @@ from core import breakout_quality_registry as registry
 
 
 class ResearchIdentityReferenceTests(unittest.TestCase):
+    def test_formal_comparison_entries_resolve_one_registered_dl_model(self):
+        from config.breakout_quality import (
+            BREAKOUT_QUALITY_MODEL_ARCHITECTURE,
+            BREAKOUT_QUALITY_MODEL_TEST_PROFILES,
+        )
+        from core.model_public_identity import resolve_model_reference
+        from filters.breakout_quality.models.architectures import get_architecture_descriptor
+
+        identities = []
+        for identity, profile_name in BREAKOUT_QUALITY_MODEL_TEST_PROFILES:
+            with self.subTest(identity=identity):
+                spec = resolve_model_reference(identity)
+                profile = registry.get_breakout_quality_experiment_profile(profile_name)
+                self.assertEqual(spec.profile_name, profile_name)
+                self.assertIs(spec, registry.get_continuous_ranker_research_spec(profile_name))
+                architecture = get_architecture_descriptor(
+                    profile.model_architecture or BREAKOUT_QUALITY_MODEL_ARCHITECTURE
+                )
+                self.assertTrue(architecture.active)
+                self.assertTrue(architecture.runtime_builder_key)
+                identities.append(spec.model_research_id)
+        self.assertEqual(len(identities), len(set(identities)))
+
+    def test_study_metadata_without_a_model_profile_is_not_a_registration(self):
+        original = next(iter(registry._CONTINUOUS_RANKER_RESEARCH_SPECS.values()))
+        with self.assertRaisesRegex(ValueError, "未知profile"):
+            replace(original, profile_name="unregistered_local_probe",
+                    model_research_id="MR-9999")
+        study = replace(original, model_research_id="MR-9999")
+        with patch.dict(registry._CONTINUOUS_RANKER_RESEARCH_SPECS,
+                        {"unregistered_local_probe": study}):
+            with self.assertRaisesRegex(RuntimeError, "extra_specs"):
+                registry._validate_continuous_ranker_research_spec_attachments()
+
     def test_registered_legacy_profiles_and_exact_ids_resolve_same_owner(self):
         for profile, spec in registry._CONTINUOUS_RANKER_RESEARCH_SPECS.items():
             with self.subTest(research_id=spec.model_research_id):
