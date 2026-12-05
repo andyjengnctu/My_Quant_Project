@@ -4542,6 +4542,7 @@ def select_epoch(
                 **train_auxiliaries,
                 raw_r_loss_name=raw_r_loss_name,
                 raw_r_delta=raw_r_delta,
+                phase_supervision=train_supervision,
             )["metrics"]
         else:
             train_metrics = {
