@@ -48,6 +48,15 @@ class DistributionalSurvivalCases(TestCase):
             with self.assertRaises(ValueError):
                 capability.loss(torch,torch.zeros(1,5),torch.tensor(target),scale=2000.)
 
+    def test_heavy_duration_moment_retains_tail_and_converges_within_bound(self):
+        inv=lambda v:np.log(np.expm1(v-.0001))
+        output=np.array([[4.031,inv(1.766),-.9375,1.68,inv(1.359)]])
+        ordinary,proof=expected_money(output,2500.,return_diagnostics=True)
+        tighter,reference=expected_money(output,2500.,tolerance=1e-6,return_diagnostics=True)
+        self.assertLessEqual(abs(ordinary[0]-tighter[0]),proof['duration_integration_error_bound_twd']+reference['duration_integration_error_bound_twd'])
+        self.assertGreater(proof['maximum_residual_absolute_moment_share'],.5)
+        self.assertLess(proof['maximum_integration_boundary'],1048576)
+
     def test_signed_domain_is_explicit_and_historical_models_stay_bounded(self):
         from filters.breakout_quality.ranking_score_store import validate_continuous_ranker_score_values
         validate_continuous_ranker_score_values([-10000.,0.,10000.],experiment_profile='daily_universal_formal_mintrade_lognormal_asinh_v1',column='model_score',label='test')

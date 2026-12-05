@@ -48,7 +48,9 @@ class ExactMoneyRiskSource:
                 and proof.get('teacher_asof_sha256') == teacher_digest
                 and proof.get('exclusive_cutoff') == key):
                 matches.append((path,index))
-        if len(matches) != 1:
+        if len(matches) > 1:
+            raise ValueError('Ambiguous canonical risk-source indexes; no arbitrary provenance selection')
+        if not matches:
             # This delegates missing-source work to the original canonical observer.
             self.legacy.phase(boundary)
             return self._after_build(boundary)
