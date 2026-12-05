@@ -71,6 +71,7 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
         if not np.isfinite(cp + cn).all():
             raise FloatingPointError("Nonrepresentable finite expected-money coefficients")
         moment = np.zeros((2, end-start))
+        active = np.arange(start,end)
         lower = 0
         boundary = 64
         while True:
@@ -90,8 +91,11 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
                     moment[j] += np.sum(mass * np.exp(r[:, None] * np.log(t)[None, :]), axis=1)
             tails, widths = [], []
             for r in (bb, -bb):
-                logtail = r*mm + .5*r*r*ss*ss + log_ndtr((mm+r*ss*ss-math.log(boundary))/ss)
-                tail = np.exp(logtail)
+                logB = math.log(boundary)
+                def power_tail(power):
+                    return np.exp(power*mm+.5*power*power*ss*ss
+                        + log_ndtr((mm+power*ss*ss-logB)/ss))
+                tail = power_tail(r)
                 factor = np.expm1(r * math.log1p(1/boundary))
                 tails.append(tail * (1 + factor/2))
                 # A derivative bound is much tighter when a tilted lognormal
@@ -101,19 +105,47 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
                     + log_ndtr((mm+r1*ss*ss-math.log(boundary))/ss))
                     * np.exp(np.maximum(r-1,0)*math.log1p(1/boundary)))
                 width = np.minimum(tail*np.abs(factor),derivative)
-                # Center the tighter one-sided bracket around the latent tail.
-                tails[-1] = tail + np.sign(r)*width/2
+                lo = tail+np.minimum(np.sign(r)*width,0)
+                hi = tail+np.maximum(np.sign(r)*width,0)
+                # Certified smooth-tail acceleration. Write eta=ceil(U)-U.
+                # Expand (U+eta)^r through eta². Periodic Bernoulli integration
+                # gives integral (eta-.5)g = g(B)/12 + remainder, bounded by
+                # max|B3|/6 * TV(g'), max|B3|=sqrt(3)/36. The eta² term uses
+                # its exact mean 1/3 and periodic-primitive bound 2/(9sqrt(3)).
+                # The third Taylor remainder uses E[U^(r-3);U>B].
+                def derivative_value(logu, A):
+                    return np.abs(r)*np.exp((r-3)*logu-.5*((logu-mm)/ss)**2)*np.abs(A)/(ss*math.sqrt(2*math.pi))
+                A = r-2-(logB-mm)/(ss*ss)
+                variation_prime = derivative_value(logB,A)
+                for rootA in ((1+np.sqrt(1+4/(ss*ss)))/2,(1-np.sqrt(1+4/(ss*ss)))/2):
+                    critical = mm+ss*ss*(r-2-rootA)
+                    variation_prime += np.where(critical>logB,2*derivative_value(critical,rootA),0)
+                signed_gB = r*np.exp((r-2)*logB-.5*((logB-mm)/ss)**2)/(ss*math.sqrt(2*math.pi))
+                c2 = r*(r-1)/2
+                g2B = np.abs(c2)*np.exp((r-3)*logB-.5*((logB-mm)/ss)**2)/(ss*math.sqrt(2*math.pi))
+                mode2 = mm+(r-3)*ss*ss
+                peak2 = np.abs(c2)*np.exp((r-3)*mode2-.5*((mode2-mm)/ss)**2)/(ss*math.sqrt(2*math.pi))
+                variation2 = np.where(mode2>logB,2*peak2-g2B,g2B)
+                remainder = (math.sqrt(3)/216*variation_prime + 2/(9*math.sqrt(3))*variation2
+                    + np.abs(r*(r-1)*(r-2)/6)*np.exp(np.maximum(r-3,0)*math.log1p(1/boundary))*power_tail(r-3))
+                center = tail+r/2*power_tail(r-1)+r*(r-1)/6*power_tail(r-2)+signed_gB/12
+                lo,hi = np.maximum(lo,center-remainder),np.minimum(hi,center+remainder)
+                # A sub-ulp intersection gap is covered by the arithmetic budget.
+                width = np.maximum(hi-lo,0)
+                tails[-1] = (lo+hi)/2
                 widths.append(width)
             error = (cp*widths[0]+cn*widths[1])/2
             mean = cp*(moment[0]+tails[0])-cn*(moment[1]+tails[1])
             # Roundoff is reported separately; reject catastrophic cancellation.
             roundoff = 64*np.finfo(float).eps*(cp*(moment[0]+tails[0])+cn*(moment[1]+tails[1]))
-            if np.all(error <= tolerance) and np.all(roundoff <= .0001):
-                scores[start:end] = mean
-                max_error = max(max_error, float(np.max(error + roundoff, initial=0)))
+            finished = (error <= tolerance) & (roundoff <= .0001)
+            if finished.any():
+                scores[active[finished]] = mean[finished]
+                max_error = max(max_error, float(np.max((error + roundoff)[finished], initial=0)))
                 max_boundary = max(max_boundary, boundary)
                 share = (cp*np.abs(tails[0])+cn*np.abs(tails[1])) / np.maximum(cp*moment[0]+cn*moment[1]+cp*np.abs(tails[0])+cn*np.abs(tails[1]), 1e-300)
-                max_tail_share = max(max_tail_share, float(np.max(share, initial=0)))
+                max_tail_share = max(max_tail_share, float(np.max(share[finished], initial=0)))
+            if finished.all():
                 break
             if boundary >= 1048576:
                 raise FloatingPointError("Expected-money integration cannot certify milli-TWD precision; "
@@ -121,6 +153,11 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
                     f"muT={mm.min():.4g}..{mm.max():.4g}, sigmaT={ss.min():.4g}..{ss.max():.4g}, "
                     f"alpha={aa.min():.4g}..{aa.max():.4g}, beta={bb.min():.4g}..{bb.max():.4g}, sigmaY={yy.min():.4g}..{yy.max():.4g}")
             lower, boundary = boundary, boundary*2
+            if finished.any():
+                keep=~finished
+                active=active[keep]
+                mm,ss,aa,bb,yy,cp,cn=(x[keep] for x in (mm,ss,aa,bb,yy,cp,cn))
+                moment=moment[:,keep]
     if not np.isfinite(scores).all():
         raise FloatingPointError("Expected-money score must be finite signed TWD")
     diagnostics = {"duration_integration_error_bound_twd": max_error,
