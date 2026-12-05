@@ -249,6 +249,25 @@ AUDIT_MODULES: dict[str, dict[str, Any]] = {
     "breakout_quality": {
         "enabled": True,
         "audits": {
+            "competing_risks_positive_20261205": {
+                "enabled": True,
+                "audit_type": "competing_risks_positive_study",
+                "description": "事前凍結 Seed42 Competing Risks Positive 的一次性唯讀品質分析",
+                "source": {
+                    "control_profile": "daily_universal_formal_mintrade_fullcycle_netpnl_positive_binary",
+                    "treatment_profile": "daily_universal_formal_mintrade_competing_risks_positive_v1",
+                    "original_study": "outputs/research/breakout_quality/experiments/mr0007_frozen2021_vs_rolling_20261205",
+                    "outcomes": "outputs/research/breakout_quality/experiments/mr0007_frozen2021_vs_rolling_20261205/analysis_stock_days.csv.gz",
+                    "outcomes_sha256": "0502decb12428478e66c391795ed519907f037dbc045eb9227e3a318d5bc570b",
+                    "study_output": "outputs/research/breakout_quality/experiments/competing_risks_positive_20261205",
+                    "frozen_contract": "outputs/research/breakout_quality/experiments/competing_risks_positive_20261205/frozen_contract.json",
+                    "frozen_contract_sha256": "d08dca65cc1ea8a2d26afcfc14d8564a9d70eec724c6ffdc0eabe459d671eb21",
+                    "protected_inputs": "outputs/research/breakout_quality/experiments/competing_risks_positive_20261205/protected_inputs_before.json",
+                },
+                "dimensions": {},
+                "outcomes": {},
+                "output_subdir": "breakout_quality/experiments/competing_risks_positive_20261205",
+            },
         },
     },
 }

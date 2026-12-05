@@ -60,6 +60,13 @@ class AuditMethodEntry:
 
 
 AUDIT_METHOD_CATALOG: dict[str, AuditMethodEntry] = {
+    "competing_risks_positive_study": AuditMethodEntry(
+        method_id="competing_risks_positive_study",
+        menu_label="Competing Risks Positive 一次性分析",
+        description="僅讀取已發布的同 Seed/PIT、原始自然淨利與風險來源 evidence",
+        order=45,
+        one_time_only=True,
+    ),
     "opportunity_selection_attribution": AuditMethodEntry(
         method_id="opportunity_selection_attribution",
         menu_label="Opportunity／Selection Attribution",
@@ -110,6 +117,17 @@ def get_audit_method(method_id: str) -> AuditMethodEntry:
 
 
 AUDIT_CATALOG: dict[str, AuditCatalogEntry] = {
+    "competing_risks_positive_study": AuditCatalogEntry(
+        audit_type="competing_risks_positive_study",
+        domain="breakout_quality",
+        module="services.audit.competing_risks_positive_study",
+        mode="formal",
+        description="One-time frozen-plan read-only competing-risks Positive comparison",
+        read_only=True,
+        method_id="competing_risks_positive_study",
+        status_function="collect_status",
+        run_function="run_formal_audit",
+    ),
     # Only genuinely supported diagnostic commands belong here.  Canonical
     # Dataset/Target/PIT builders live in services/ and are not research Audits.
     "point_in_time_scores": AuditCatalogEntry(
