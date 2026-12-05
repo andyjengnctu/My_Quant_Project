@@ -4,6 +4,16 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-05：MR-0022 受限容量 LightGBM vs. MR-0021（本輪限定授權）
+
+配號前已核對本機與 GitHub main=`761d2dc40cd6062e68bae16979cd4ec5ecfd8608`、本 Registry／唯一 Experiment Log、現行 config、canonical FIT／Teacher／maturity owner 與既有 pre-2021 工件，最高永久 numeric MR 為 MR-0021。保留 **MR-0022** 作此次隔離模型研究 identity；唯一新 treatment 為受限容量 LightGBM 二元機率模型，將原 stock＋0050、每視窗合法正規化的 300×10 特徵依原時間／channel 順序攤平為 3,000 維。原 Min/P16 canonical as-of Teacher、自然完整週期 broker NetPnL>0、Seed42、2019／2020 年度 from-scratch、sample／資訊日／成熟／NULL 契約不變；MR-0021 A／B／C 依真實原工件驗證 REUSE，不建立等效新 FIT。既有 flatten Logistic 及 9C／9D／9E frozen probes 不具有相同非線性樹學習器 treatment；沒有相同已完成 LightGBM 對照。
+
+唯一計畫 owner 為 `outputs/research/breakout_quality/experiments/mr0022_lightgbm_pre2021_20261205/frozen_plan.json`；取得任何新測試結果前固定四組小容量候選、合法 inner-validation CE／Brier 選模、early stopping／完整 refit、計算預算、逐年機率與同日辨識、原 MR-0008 固定 Top10、20／84-session 配對 uncertainty、樣本 Gate 與停止條件。2020 Global Top10 既知僅 3 個 >1R 自然成熟贏家，最低 10 不放寬；樣本不足 BLOCKED 與品質 FAIL 分帳，不以勝過弱模型或僅校準改善冒充成功。沒有新增正式 runtime profile／architecture／DL source／SR／Target／Trading binding，不改原 MR-0007 FIT v4、MR-0008 FIT v1 或原策略。
+
+初步環境核查：現有 Python 3.14.3 與 3.12.10 均無 `lightgbm`。依使用者明確的缺套件即 BLOCKED 契約，不安裝、升降版或替換學習器；初始狀態=`PLAN_FREEZE_PENDING / DEPENDENCY_MISSING / FIT_NOT_STARTED / NO_2021_PLUS / NO_STRATEGY / NO_FOLLOWUP`。必要來源核驗、計畫封存及結案交接仍完成；未執行的 LightGBM outcome／選模／uncertainty 保持 NULL。專屬檢查 implementation 結案按 C13 退役，保留全部科學證據與永久 ID。
+
+**結案：`PLAN_FROZEN / SOURCE_AND_PIT_PREFLIGHT_PASS / BLOCKED_DEPENDENCY_MISSING / LIGHTGBM_NOT_RUN / QUALITY_UNTESTED_NULL / NO_2021_PLUS / NO_STRATEGY / STOP_NO_FOLLOWUP`。** 計畫 SHA256=`b3bcde569df91eae8133f01d0c9441721a52bb4dcab452687566c2c96f36dc28`；唯一 `scientific_result.json` SHA256=`c5409fd646a7047da0d9004823663349267a67882efdccce87911ae362187a9f`。四組容量候選、最多 8 次 selection／2 次 final／每次最多 400 iterations、合法 CE→Brier→固定候選順序、30-round early stopping、完整 from-scratch final 與 20／84-session uncertainty 已凍結，實際全部未執行。六個 MR-0021 checkpoint／原 score 檔與 666,879 個機率值完全對回，ordered sample IDs／年度 canonical FIT contract／原 Teacher／300,000 feature values parity 通過；918 個來源與既有工件 SHA 不變。2020 Global Top10 的既知贏家不足另記 sample BLOCKED（19/20），不冒稱新模型品質 FAIL。沒有新的 LightGBM 科學正反結果；原 A／B／C 與兩常數數值僅為明示來源的 REUSE 背景。此為啟動前阻擋結案，不是已完成 A/B/C/LightGBM 模型比較，也未驗證該 LightGBM 配方有效或無效。
+
 ### 2026-12-05：MR-0021 歷史時間前推更新範圍對照（本輪限定授權）
 
 配號前核對 Registry／唯一 Experiment Log、現行 config／FIT owner、全 refs 相關訓練契約與原工件；永久 numeric MR 已用至 MR-0020。保留 **MR-0021** 作本次隔離模型研究 identity，沒有正式 runtime profile、DL source、SR、Target、architecture 或 Trading binding。唯一 scientific contract owner 為 `outputs/research/breakout_quality/experiments/mr0021_update_scope_pre2021_20261205/frozen_plan.json`；研究程式只消費該契約並委派既有 canonical trainer，不變更 MR-0007 FIT v4／MR-0008 FIT v1 或 C222／C223。

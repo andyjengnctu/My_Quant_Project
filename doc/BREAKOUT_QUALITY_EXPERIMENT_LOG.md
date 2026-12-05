@@ -11,6 +11,14 @@
 - 純工程修補、Test Suite／synthetic、REUSE／RUN 事故、匯入路徑、相容層、選單格式、commit、ZIP／SHA 清單及過時研究待辦，**不得新增至本文件**。若 Bug 改變研究結果的有效性，只在受影響研究旁記一次有效性更正。
 - 後續每個研究只增補一筆短的結果與決策；完整巨大表格若已有正式 `result.md`／signed manifest 可只保留關鍵指標及正式工件定位，不重貼逐輪 Console。
 
+## 2026-12-05 MR-0022 受限容量 LightGBM：缺套件，模型比較未執行
+
+**固定研究與阻擋。** 新 treatment 為原 300×10 stock＋0050 每視窗合法正規化特徵固定攤平 3,000 維之小容量 LightGBM binary GBDT；保持原自然完整 Min/P16 broker NetPnL>0、canonical as-of Teacher、Seed42、2019／2020 年度從零完整 FIT、成熟／NULL、原 MR-0008 固定同日 Top10 與嚴格 p>0.5。MR-0021 A／B／C 六個原 checkpoint／score、逐年 sample IDs／FIT contract／Teacher／特徵逐值驗證可 REUSE，未重訓或重新推論。現有 Python 3.14.3、3.12.10 都無 `lightgbm`；依本輪使用者明確規定，不安裝或改環境，`BLOCKED_DEPENDENCY_MISSING / LIGHTGBM_NOT_RUN / STOP_NO_FOLLOWUP`。新 selection／final FIT／prediction 全部 0；LightGBM 逐年全部品質、選中容量／iterations、配對差及 uncertainty 都是 NULL／UNTESTED，不能標 FAIL 或用對照數字替代。
+
+**可重用背景，並非本輪 LightGBM 結果。** 原 MR-0021 Global 2019 A／B／C／合法 FIT 先驗 Brier=`0.361128/0.305631/0.256898/0.246260`，2020=`0.229570/0.228555/0.217002/0.205154`；C 的 Global 同日 AUC=`0.491620/0.494246`、2020 Breakout 同日 AUC／NetPnL pair=`0.430569/0.431380`。這些既有正反結果不構成 LightGBM 的比較或新科學證據。原共同可評分股票日 222,293；自然成熟 Global=`13,172/6,891`、Breakout=`1,170/1,105`，其餘 202,230 列 outcome 保持 NULL。原 Global Top10 2020 >1R 贏家只有 3 筆，最低 10 不放寬；19/20 樣本 Gate 的既知 BLOCKED 與本次缺套件分開，LightGBM 品質無法檢驗。原 487 個 sessions、1,267 個 coarse shared-exit episodes、p95跨度83.7／最大254與20／84-session配對區間僅按原來源 REUSE；本輪新 LightGBM uncertainty=NULL。
+
+**證據與限制。** 唯一結果 `outputs/research/breakout_quality/experiments/mr0022_lightgbm_pre2021_20261205/scientific_result.json`，SHA256=`c5409fd646a7047da0d9004823663349267a67882efdccce87911ae362187a9f`；同目錄 frozen_plan SHA256=`b3bcde569df91eae8133f01d0c9441721a52bb4dcab452687566c2c96f36dc28`、四組容量／選模／完整-fit／Gate／stop、環境／PIT／Teacher／來源與原對照數字保留。無新 2021+ fit／inference／compute fitting／selection、策略 Replay、四 Seed、Optimizer、Oracle、市場研究或 Trading；沒有下一輪。未執行不支持否定原特徵或 Target 可學習性，亦不支持採納任何新模型。2019／2020 仍為反覆使用的迭代研究 OOS，非 untouched holdout；本機 ignored 證據不隨 GitHub 同步，完整關鍵數字及 NULL 狀態直接交回原 ChatGPT。
+
 ## 2026-12-05 MR-0021 歷史更新範圍：相對弱控制機率誤差改善，完整Gate未通過
 
 **固定對照與合法性。** 僅本輪授權的pre-2021模型研究。三臂A年度from-scratch、B同起點全模型warm-start、C凍結原supervised InceptionTime Encoder／BN、只逐年更新原二元Head；Seed42、原MR-0007 FIT v4主要設定、stock＋0050 300×10、自然完整P16 broker NetPnL>0／categorical binary CE、2019／2020年度更新。唯一frozen_plan SHA256=`a44743d5820c4f5267bb2e659ae4f0f491aa8414fa28234ce350eb7562f9f3a6`。初始checkpoint是前輪獨立pre-2017 MR-0007（cutoff2016-12-29，SHA256=`1cb5c4eb89aabe00978fa3a7c8a403cd8e9ee7e9f9199afc4a085d3ac428e42e`），不是2021 final。canonical FIT owner／原2014–2020 Teacher與成熟cutoff驗證通過，沒有新Optimizer／Teacher。9C／9D／9E與全凍結／歷史horizon研究不具相同受監督起點的全更新對照。
