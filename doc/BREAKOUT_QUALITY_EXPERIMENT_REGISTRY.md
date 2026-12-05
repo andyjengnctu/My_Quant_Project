@@ -4,9 +4,9 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
-### 2026-12-05：Lognormal–Asinh Distributional Survival Ranking 正式授權與 pre-FIT 凍結
+### 2026-12-05／06：Lognormal–Asinh Distributional Survival Ranking 正式研究完成
 
-使用者後續明確授權合理科學／工程決策及 Seed42 六折 Rolling 正式研究，解除下列歷史 pre-FIT BLOCKED。查核 main `e1324b75b4c7e55c74dc12b1b9c210a6dded0c73` 與全部歷史 ID 後首次配置：**MR-0024**、**ARCH-inception_time_parametric5_v1**、**PROFILE-daily_universal_formal_mintrade_lognormal_asinh_v1**、**DL-CONT0024-ROLL / CONT0024_ROLL**、**SR-C232 Exact / SR-C233 Direct**。狀態 `AUTHORIZED_SEED42_ROLLING / PRE_FIT_CONTRACT_FROZEN / RESULTS_PENDING / NO_TRADING`。控制 MR-0006／CO FIT v2，C232 對 C123、C233 對 C124。C230／C231 仍退役，MR-0023 保留且不作分數依賴。
+使用者後續明確授權合理科學／工程決策及 Seed42 六折 Rolling 正式研究，解除下列歷史 pre-FIT BLOCKED。查核 main `e1324b75b4c7e55c74dc12b1b9c210a6dded0c73` 與全部歷史 ID 後首次配置：**MR-0024**、**ARCH-inception_time_parametric5_v1**、**PROFILE-daily_universal_formal_mintrade_lognormal_asinh_v1**、**DL-CONT0024-ROLL / CONT0024_ROLL**、**SR-C232 Exact / SR-C233 Direct**，FIT v1／兩臂 Replay v1。現行狀態 `SEED42_SIX_FOLDS_COMPLETE / MODEL_GATE_FAIL / CONTROLLED_STRATEGY_COMPARE_COMPLETE / NO_PROMOTION / NO_TRADING`，取代事前 `RESULTS_PENDING`。控制 MR-0006／CO FIT v2，C232 對 C123、C233 對 C124；兩策略均完成實測，沒有因品質 FAIL 隱去策略結果。原生 Gate 與兩策略整體 RoMD／Return／MDD 未勝控制，正反量化證據及限制由 Experiment Log 本研究項目持有。正式模型、策略及共用能力保留；結果不自行推導退役或 promotion。C230／C231 仍退役，MR-0023 保留且不作分數依賴。
 
 單一 InceptionTime backbone／300×10 原輸入，五個實數輸出為 muT、sigmaT 正尺度參數、alpha、beta、sigmaY 正尺度參數；architecture 只表示輸出拓撲，profile 才定義 objective。`U~Lognormal(muT,sigmaT²), T=ceil(U)`；全部正整數支撐。`asinh(Y*/s)|T ~ Normal(alpha+beta log(T),sigmaY²)`；以原 canonical integer milli-TWD 最近金額 cell 的機率質量觀測。自然完成 `p(T=t)*q(K=k|t)`；confirmed-fill 合法行政設限 `P(U>c)`，不給金額。未成交、未成熟、缺風險區間及強平維持原 NULL；原 stock-day／origin composite likelihood 不另加權。原 canonical 風險觀測來源、Teacher、accounting 直接驗 SHA／ordered proof 沿用，新的 consumer 保留 float64 可逆 integer-milli，不經舊 float32 金額轉接。
 
@@ -15,6 +15,8 @@
 唯一 score 為 `E[canonical observed NetPnL|X,fill]`，以 `s exp(sigmaY²/2)/2 * {exp(alpha)E[ceil(U)^beta]-exp(-alpha)E[ceil(U)^(-beta)]}` 計算；latent-to-observed rounding 誤差 ≤ .0005 TWD。整數有限和＋完整 analytic lognormal power／derivative／periodic Bernoulli–Taylor tail interval，不截去尾端，tail 誤差 ≤ .0004 TWD。數值工程修正保留完整期望：極大預測的 float64 arithmetic 不能靠增加積分點改善，故另逐批回報 `64 eps ×（正負 first-moment 絕對貢獻和）` 的保守浮點誤差預算；總 absolute bound 為 rounding＋tail＋浮點預算，並明列超過 .001 TWD 的筆數，不能宣稱所有極大預測皆有 milli 絕對精度。普通預測以 .001 TWD 為預算；非有限 score 或 tail 無法控制即報錯，不 clipping。修正沒有使用 OOS、沒有變更 likelihood／distribution／主映射或參數限制。signed finite TWD，無 gate／負值排除／額外 transform。Exact 保持 K/R0，Direct 原排序與 tie-break；Exact cardinal spacing 效應須與排序能力分帳。
 
 事前接受並檢驗 conditional noninformative censoring、confirmed-fill inclusion、complete-quote selection、prefill transport、eventual natural completion 與不可達負尾端之統計近似。資料不可能證明這些假說。分布診斷固定：joint/event/censor NLL、時間與金額 PIT／校準（完成事件須註明 selection conditional）、參數範圍、完整尾端 moment contribution／數值誤差、不可達負尾端機率及期望影響；沿用原生 Model Gate／Global-Breakout SOP，加上 continuous Spearman／concordance／NDCG／Top-K／實際 NetPnL／validation-OOS／逐折漂移。診斷不以 OOS 調分布或門檻；品質 FAIL 與工程 PASS 分帳，完成且合法的 FAIL 可依既有受控 Strategy Compare 契約作 C232/C233 實測。四 Seed、Oracle semantic changes／market Oracle、Trading promotion 未授權。
+
+自然期間及設限沿用原 source 的完整相鄰 exchange-session 風險區間數：`#calendar[fill,end]-1`，兩端及中間 quote 必須齊全，零完整區間入場仍 NULL。所有成功 checkpoint 及 PIT scores 只依合法當期 train／inner-validation 建立，OOS 診斷不回饋選模。完整 frozen contract、六折 manifest／parameter NPZ／signed scores、Standard Model Compare、兩組 Strategy Compare 及 Summary 已落於既有七工作流程；唯一完整實測 `outputs/research/breakout_quality/experiments/distributional_survival_ranking_20261205/formal_seed42/scientific_result.json`，完整中文交接同目錄 `research_report_zh_TW.txt`。本輪計算完成即停止，不自動啟動下一研究。
 
 ### 2026-12-05：C230／C231 使用者明確退役；歷史 pre-FIT 契約阻塞（已由後續明確授權解除）
 

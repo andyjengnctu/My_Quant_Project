@@ -11,6 +11,25 @@
 - 純工程修補、Test Suite／synthetic、REUSE／RUN 事故、匯入路徑、相容層、選單格式、commit、ZIP／SHA 清單及過時研究待辦，**不得新增至本文件**。若 Bug 改變研究結果的有效性，只在受影響研究旁記一次有效性更正。
 - 後續每個研究只增補一筆短的結果與決策；完整巨大表格若已有正式 `result.md`／signed manifest 可只保留關鍵指標及正式工件定位，不重貼逐輪 Console。
 
+## 2026-12-05／06 MR-0024 Lognormal–Asinh：品質 Gate FAIL，Exact／Direct 整體皆未勝 CO
+
+**固定契約與已完成範圍。** 使用者後續明確授權解除原 pre-FIT BLOCKED，正式單一 MR-0024 FIT v1／C232 Exact 對 C123／C233 Direct 對 C124，兩臂共享同一 DL；控制 MR-0006 CO FIT v2，原 stock＋0050 300×10 InceptionTime、same-seed Min/P16 Teacher、完整 Broker NetPnL、Broker-Cash／費稅／交易規則固定。唯一主方案 `U~Lognormal, T=ceil(U)`、`asinh(Y*/s)|T~Normal(alpha+beta log T,sigmaY²)`，自然完成用時間質量×精確 integer-milli cell 質量，合法設限僅 survival，完整無限尾端；唯一 signed-TWD score 為條件於 canonical fill 的完整週期期望 NetPnL 之有界誤差計算，無 Positive gate／MR-0023 分數／人工融合。事前數值參數化與假說依 Registry，本次未以 OOS 調整。Seed42 六折 FIT／630,589 PIT scores 完成，coverage=100%；新 Exact／Direct 已依正式 completed-quality-FAIL 可受控 replay 契約各完成實測。
+
+**逐折與可比較性。** 2021～partial2026 inner／validation／final 列數依序 `52,158/23,378/75,559`、`65,001/21,663/86,877`、`75,559/18,921/94,733`、`86,877/30,527/117,653`、`94,733/41,360/136,158`、`117,653/26,530/144,495`；選定 epoch=`2/1/1/1/1/1`，proper inner-validation daily rho=`.115047/.027715/.059572/.097620/.037107/.052456`。原 CO final 自然列 `72,959/86,443/95,170/115,474/136,351/144,337`；新 final 增合法 admin censor `3,552/1,451/587/3,213/874/1,259`，另因缺完整 quote/risk interval 排除原 CO 列 `952/1,017/1,024/1,034/1,067/1,101`。不宣稱只改 likelihood 的同 cohort 因果比較；final-refit 的 Validation scores 有訓練重疊，不能當獨立 validation。
+
+**模型品質正反證據。** 原生 Gate 共同 N=72,249，CO→新 global rho=`.039302→−.005430`、daily rho=`.042648→.033307`，正 rho 年=`3/6→5/6`、正 top-bottom spread 年皆 `3/6`，**兩者原生 Gate 均 FAIL**。Standard SOP 共同 40D price-evaluation eligible Global N=68,770，CO→新 daily rho=`.049304→.040869`、pooled rho=`.040935→−.000879`、pair concordance=`.509044→.509275`；Breakout N=10,202，依序 `.027810→.045823`、`.039557→−.003750`、`.508831→.510900`。Global Top10 1,145 競爭日 NDCG=`.581963→.584823`，實際平均 NetPnL=`2,133.76→2,084.42 TWD`、對同日候選 Lift=`293.08→243.74 TWD`；Breakout 309 競爭日 NDCG=`.622777→.636369`，Top10 NetPnL=`4,044.13→3,615.33`、Lift=`243.48→−185.33 TWD`。Breakout 排序部分改善與更多正 rho 年保留，但不等於前端經濟或 pooled 品質改善。
+
+**分布與尾端。** 六折 OOS natural／censor=`11,314/0`、`7,672/0`、`23,167/0`、`18,281/0`、`7,865/635`、`1,568/1,573`；以研究終點2026-03-02觀察，不人工40/60D截斷。nominal95%金額區間實際coverage=`.721761/.829901/.710364/.825611/.854927/.937500`，2021–2025明顯undercoverage，2026有自然成熟選擇／高設限比例，較低joint NLL不能視為最佳。2022預測score中位35,163.48、最大49,314,205.48 TWD，正score≥1子集之超過train最長duration尾端貢獻／score上界中位=.411209；完整期望對外推尾端敏感。接受的不可達負尾近似仍存在，2021最大不可達loss機率約.00931970，latent負尾期望保守下界最負−296.06 TWD，沒有截去。全部630,589實際分數的rounding＋tail＋浮點誤差預算<.000901 TWD，超過.001者0；有限數值精度不證明尾端市場正確。
+
+| 同 selector／Seed42／P16 | RoMD control→new | Return % | MDD % | EV(A) R | 勝率 % | Payoff | Mean exposure % | Trades | Mean orderable / supply-gap days |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Exact C123→C232 | 10.579591→5.598785 | 134.960653→90.109396 | 12.756598→16.094356 | .690993→.753082 | 40.175953→38.872404 | 3.497848→3.077376 | 91.415483→91.512038 | 341→337 | 78.771635/29→74.657853/40 |
+| Direct C124→C233 | 4.129720→3.190984 | 83.440641→71.987408 | 20.204813→22.559528 | .478109→.406350 | 36.450839→36.895674 | 3.105570→2.958832 | 77.286957→82.036668 | 417→393 | 72.448718/33→65.287660/40 |
+
+**年度與現金帳。** 2021～partial2026 return %：C123=`14.650256/2.230457/64.599913/5.132666/8.415621/6.851511`，C232=`11.015021/−3.580748/54.112016/6.919041/2.767749/4.884105`；C124=`16.787443/−6.730260/62.040400/1.295398/−5.244632/8.278393`，C233=`2.282750/.518633/28.723131/8.885835/14.415411/4.312217`。Exact EV(A)改善但平均cash贏單 `17,153.45→14,066.44`、平均成交初始風險 `7,183.13→6,540.52 TWD`，mean R不代表cash return。所有結算PnL對回equity−1m；按ticker＋實際入場日＋訊號日配對，Exact共同130／控制獨有211／新獨有207，PnL差=`−22,095.47+539,830.01−966,247.11=−448,512.57 TWD`；Direct共同67／控制獨有350／新獨有326，差=`2,698.93+760,722.85−877,954.11=−114,532.33`。這是政策路徑對帳，不隔離ranking／size／exit因果。新兩臂負score實際買入104／92筆；Exact K/R0需保全862日、違反0，控制790日、違反0。Exact cardinal spacing會改變可行basket，不能把全部策略差異當成排序能力變化。
+
+**判讀與停止。** `MODEL_GATE_FAIL / CONTROLLED_STRATEGY_COMPARE_COMPLETE / NO_PROMOTION`；兩主比較的RoMD、Return與MDD皆不支持替代CO，部分排序／年度／Exact mean R正面證據照實保留。單Seed、迭代研究OOS、同origin相依、confirmed-fill／complete-quote選擇及prefill transport／設限獨立／無永久不完成atom／完整尾端均有限制。沒有四Seed、Oracle語意或市場研究、Trading promotion或自動下一輪；建議先在合法pre-2021診斷此固定期望映射的tail／校準／transport失配，再提出單一新假說，本輪不執行。MR-0024及兩策略保留正式研究身分，C230／C231維持退役、MR-0023及歷史結果保留。完整數字／六折／SOP／分布／NULL／來源由 `outputs/research/breakout_quality/experiments/distributional_survival_ranking_20261205/formal_seed42/scientific_result.json` 持有，SHA256=`f4403d48410e7056b0a719935bda51e17ec6649203a926d249a4d64e95cd499d`；同目錄 `research_report_zh_TW.txt` 為完整中文交接，不把本機ignored工件當成GitHub已可讀。
+
 ## 2026-12-05 C230／C231 退役與新 Ranking 的 pre-FIT 可識別性前檢
 
 使用者明確退役 C230／C231 current strategies，永久 SR IDs、原 Replay v1、MR-0023 模型 FIT v1 與完整歷史正反結果／工件保留；原 Model Gate 與 RoMD 不改判。新 Distributional Survival Ranking 的預定控制為 MR-0006／MR-13CO FIT v2、同 selector 的 C123 Exact／C124 Direct，共用一個新 DL，沒有 Positive gate 或人工多模型融合。
