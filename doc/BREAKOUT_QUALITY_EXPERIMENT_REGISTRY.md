@@ -4,6 +4,18 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-05：MR-0021 歷史時間前推更新範圍對照（本輪限定授權）
+
+配號前核對 Registry／唯一 Experiment Log、現行 config／FIT owner、全 refs 相關訓練契約與原工件；永久 numeric MR 已用至 MR-0020。保留 **MR-0021** 作本次隔離模型研究 identity，沒有正式 runtime profile、DL source、SR、Target、architecture 或 Trading binding。唯一 scientific contract owner 為 `outputs/research/breakout_quality/experiments/mr0021_update_scope_pre2021_20261205/frozen_plan.json`；研究程式只消費該契約並委派既有 canonical trainer，不變更 MR-0007 FIT v4／MR-0008 FIT v1 或 C222／C223。
+
+比較 Seed42 的年度 from-scratch 全模型、同起點 rolling 全模型 warm-start、同起點凍結 InceptionTime Encoder 與全部 BN buffers／只更新原 2-logit Head；2019／2020 兩年度、12-month 更新、原 stock＋0050 300×10、成熟 P16 NetPnL>0 categorical binary CE 與原主要訓練設定。起點 REUSE 前輪獨立 pre-2017 MR-0007 checkpoint（資訊截止 2016-12-29），不是含 2019／2020 的原 2021 final checkpoint。初始 Head 與 Encoder 張量完全相同；後續兩臂權重因 treatment 自然分歧。只消費 pre-2021 canonical 歷史 Teacher 與原自然成熟真值，不讀未來參數補歷史。
+
+24 個月 inner-validation 與逐年 final warm-start 直接相接會污染下一折 validation：本輪事前固定各年度 selection 均從同一 pre-2017 base 重啟；final 更新則從各臂上一年度 final 權重接續（首年同一 base），每階段 Adam 重置。兩臂使用相同 sample IDs／更新日／選模公式／主要超參數；selection 與 final 起點不同是明列限制，不宣稱與 from-scratch 完全等價。base 形成與研究更新日程分開：研究更新日為 2019-01-01／2020-01-01，並非聲稱 2017～2018 已有年度更新。
+
+先凍結設計、比較矩陣、PIT／provenance／gradient／BN gate、最低資料條件與機率及前端辨識 Model Gate，再執行。2019／2020 新結果不得改任何設定；完整兩年或遇合法性／工程／必要母體不足即停止，保留 null 與 BLOCKED。即使 Model Gate GO，也沒有 2021+ FIT／模型研究、策略 Replay、四 Seed、Optimizer、Oracle、promotion 或下一輪授權。9C／9D／9E 的外部／自監督 frozen probes、原 2021 全凍結與歷史更新策略不是本次同受監督起點的全更新／Head-only controlled contrast。初始狀態=`PLAN_FREEZE_PENDING / PREFLIGHT_PENDING / HISTORICAL_FIT_AUTHORIZED / NO_2021_PLUS / NO_STRATEGY / RESEARCH_ONLY`；結案保留全部原工件與科學結果，專屬 executable／helper／test 按 C13 實際退役。
+
+MR-0021 事前計畫已固定，SHA256=`a44743d5820c4f5267bb2e659ae4f0f491aa8414fa28234ce350eb7562f9f3a6`；canonical FIT owner 接受 base／rank 原 checkpoint，pre-2021 Teacher REUSE、300,000 feature values parity、同初始張量／Head-only gradient／BN freeze preflight PASS。狀態更新=`PLAN_FROZEN / PREFLIGHT_PASS / FORMAL_PENDING / HISTORICAL_FIT_NOT_STARTED`；未取得任何本輪模型比較結果。
+
 ### 2026-12-05：MR-0007 固定原 2021 checkpoint vs 年度 Rolling Refit
 
 使用者只授權隔離一次性 `mr0007_frozen2021_vs_rolling_20261205`，不新增正式 MR／SR／DL／Target 或常駐入口。唯一 treatment 為原 MR-0007／MR-13CP FIT v4 第一個 2021 PIT fold checkpoint（Seed42，SHA256=`cde9c715f103db6e45f1e1356e7b5aa3e14dd387506ff2358d7bc9d4bd119b74`）的權重與 BatchNorm buffers 保持不更新，使用原 300×10 stock＋0050 canonical features 做後續合法 forward inference；控制是同 Seed／資訊日／股票／原完整自然成熟 P16 真值的年度 Rolling。原 checkpoint 是 2026-11-29 正式產生的歷史 2021 PIT fold，不宣稱 2021 年當時實際已上線。必須先驗證原 pre-2021 FIT cohort／來源／normalization／版本、整個 2021 原推論逐 float32 一致；缺件、不同權重或未授權依賴即 BLOCKED，絕不補訓或以 final-refit validation_scores 充當 OOF。
