@@ -17,6 +17,7 @@ import math
 from functools import lru_cache
 from typing import Any, Callable
 from core.censored_likelihood import GEOMETRIC_COMPETING_RISKS
+from core.distributional_survival import LOGNORMAL_ASINH
 
 
 # Continuous target identity strings are runtime contract values, not Filter implementation.
@@ -794,6 +795,7 @@ class ContinuousRankerTrainingPolicy:
         }:
             raise ValueError(f"不支援的continuous-ranker auxiliary target bundle: {self.auxiliary_target_bundle!r}")
         if self.score_transform not in {
+            "expected_signed_twd",
             CONTINUOUS_RANKER_SCORE_TRANSFORM_PROBABILITY,
             CONTINUOUS_RANKER_SCORE_TRANSFORM_MARGIN_R,
             CONTINUOUS_RANKER_SCORE_TRANSFORM_PAIRWISE_WIN,
@@ -1873,6 +1875,15 @@ def _continuous_ranker_training_policies() -> dict[str, ContinuousRankerTraining
             categorical_class_count=2, categorical_primary_class=1,
             categorical_score_columns=("payoff_mass_nonpositive", "payoff_mass_positive"),
             epoch_loss_aggregation=CONTINUOUS_RANKER_EPOCH_LOSS_AGGREGATION_MEAN_BATCH,
+        ),
+        "daily_distributional_survival_ranking": ContinuousRankerTrainingPolicy(
+            batch_mode=CONTINUOUS_RANKER_BATCH_MODE_DATE_COHERENT,
+            target_builder=CONTINUOUS_RANKER_TARGET_BUILDER_PERCENTILE,
+            loss_handler=LOGNORMAL_ASINH.loss_handler,
+            profile_loss_metrics=(("lognormal_asinh_joint_nll", "mean_daily_spearman"),),
+            censored_likelihood=LOGNORMAL_ASINH,
+            score_transform="expected_signed_twd",
+            epoch_loss_aggregation=CONTINUOUS_RANKER_EPOCH_LOSS_AGGREGATION_WEIGHTED,
         ),
         TRAINING_OBJECTIVE_DAILY_CENSORED_POSITIVE: ContinuousRankerTrainingPolicy(
             batch_mode=CONTINUOUS_RANKER_BATCH_MODE_DATE_COHERENT,

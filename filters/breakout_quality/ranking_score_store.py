@@ -197,7 +197,7 @@ def validate_continuous_ranker_score_values(
             str(profile.training_objective)
         )
         is_signed_primary = (
-            training_policy.score_transform == CONTINUOUS_RANKER_SCORE_TRANSFORM_MARGIN_R
+            training_policy.score_transform in {CONTINUOUS_RANKER_SCORE_TRANSFORM_MARGIN_R, "expected_signed_twd"}
         )
     if not is_signed_primary and bool(((scores < 0.0) | (scores > 1.0)).any()):
         raise ValueError(f"{label}超出[0,1]")

@@ -107,7 +107,7 @@ class CensoredLikelihoodCases(TestCase):
         for profile in SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES:
             recipe = get_continuous_ranker_execution_recipe(profile)
             policy = recipe.training_policy
-            if policy.censored_likelihood is not None:
+            if policy.censored_likelihood is not None and policy.is_binary_sign_model:
                 found += 1
                 self.assertEqual(policy.categorical_class_count, 2)
                 self.assertEqual(policy.categorical_primary_class, 1)

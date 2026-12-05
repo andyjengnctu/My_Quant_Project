@@ -682,6 +682,12 @@ def _base_training_semantics(profile) -> dict[str, Any]:
             raw_r_regression_contract=contract,
         )
 
+    capability = recipe.training_policy.censored_likelihood
+    if capability is not None and hasattr(capability, "predict"):
+        return _extended_semantics(
+            batching="whole_date_pack_no_date_split",
+            distributional_survival_contract=capability.contract(),
+        )
     if recipe.training_policy.categorical_class_count is not None:
         # The new categorical capability must describe its actual supervision and
         # date-coherent batching, not inherit the historical shuffled MSE label.

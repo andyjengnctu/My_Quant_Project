@@ -1,0 +1,59 @@
+"""Numerical/PIT/domain invariants of the reusable joint distribution capability."""
+from unittest import TestCase, main
+import math
+import numpy as np
+
+from core.distributional_survival import LOGNORMAL_ASINH as capability, expected_money, normal_log_cell
+
+
+class DistributionalSurvivalCases(TestCase):
+    def test_narrow_and_extreme_normal_cells_against_high_precision(self):
+        import torch
+        import mpmath as mp
+        mp.mp.dps=90
+        for m,w in [(0.,1e-12),(8.,1e-8),(-40.,1e-6),(0.,3.),(20.,.2)]:
+            # Integrating the local density avoids subtractive reference error.
+            mm,ww=mp.mpf(m),mp.mpf(w)
+            reference=mp.log(mp.quad(lambda x: mp.exp(-x*x/2)/mp.sqrt(2*mp.pi),[mm-ww/2,mm+ww/2]))
+            actual=normal_log_cell(torch,torch.tensor([m],dtype=torch.float64),torch.tensor([w],dtype=torch.float64)).item()
+            self.assertAlmostEqual(actual,float(reference),places=8)
+
+    def test_event_money_gradients_and_censor_no_money_gradient(self):
+        import torch
+        v=torch.tensor([[3.,.5,.2,.1,.5],[3.,.5,.2,.1,.5]],dtype=torch.float64,requires_grad=True)
+        target=torch.tensor([[1.,10.,1234567.],[-1.,35.,float('nan')]],dtype=torch.float64)
+        self.assertTrue(torch.autograd.gradcheck(lambda x: capability.loss(torch,x,target,scale=2000.),(v,),eps=1e-5,atol=1e-5))
+        capability.loss(torch,v,target,scale=2000.).backward()
+        np.testing.assert_array_equal(v.grad[1,2:].numpy(),[0.,0.,0.])
+        self.assertTrue(torch.isfinite(v.grad).all())
+
+    def test_duration_moments_complete_tail_signed_mean_and_precision(self):
+        from scipy.special import ndtr
+        for beta in [-.8,0.,.8]:
+            output=np.array([[3.,.5,.2,beta,.5]])
+            actual,proof=expected_money(output,2000.,return_diagnostics=True)
+            t=np.arange(1,100001,dtype=float)
+            st=np.logaddexp(0,.5)+.0001
+            pmf=ndtr((np.log(t)-3)/st)-ndtr((np.log(np.maximum(t-1,1))-3)/st)
+            pmf[0]=ndtr(-3/st)
+            truth=2000.*np.exp(.5*st*st)*np.sum(pmf*np.sinh(.2+beta*np.log(t)))
+            self.assertLessEqual(abs(actual[0]-truth),proof['duration_integration_error_bound_twd']+1e-6)
+        values=expected_money(np.array([[3.,.5,.2,.1,.5],[3.,.5,-.2,-.1,.5]]),2000.)
+        self.assertGreater(values[0],0);self.assertLess(values[1],0)
+        self.assertAlmostEqual(values[0],-values[1],places=8)
+
+    def test_invalid_targets_are_not_imputed(self):
+        import torch
+        for target in [[[1.,0.,1.]],[[1.,2.5,1.]],[[1.,3.,float('nan')]],[[1.,3.,.5]],[[float('nan'),3.,1.]],[[2.,3.,1.]]]:
+            with self.assertRaises(ValueError):
+                capability.loss(torch,torch.zeros(1,5),torch.tensor(target),scale=2000.)
+
+    def test_signed_domain_is_explicit_and_historical_models_stay_bounded(self):
+        from filters.breakout_quality.ranking_score_store import validate_continuous_ranker_score_values
+        validate_continuous_ranker_score_values([-10000.,0.,10000.],experiment_profile='daily_universal_formal_mintrade_lognormal_asinh_v1',column='model_score',label='test')
+        with self.assertRaises(ValueError):
+            validate_continuous_ranker_score_values([-1.],experiment_profile='daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise',column='model_score',label='test')
+
+
+if __name__=='__main__':
+    main(verbosity=2)

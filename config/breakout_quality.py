@@ -114,8 +114,8 @@ BREAKOUT_QUALITY_WORKFLOW_EXPERIMENT_PROFILE = "daily_universal_no_time_full_lis
 # AI: Keep MR-0023 registered after its strategy retirement; select the authorized
 # CO control while the new distributional-ranking contract remains unresolved.
 BREAKOUT_QUALITY_MODEL_RESEARCH_MODEL_PROFILE = (
-    "MR-13CO",
-    "daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise",
+    "MR-0024",
+    "daily_universal_formal_mintrade_lognormal_asinh_v1",
 )
 # Compatibility alias for call sites that only need the executable profile slug.
 BREAKOUT_QUALITY_MODEL_RESEARCH_EXPERIMENT_PROFILE = (

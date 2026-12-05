@@ -1634,7 +1634,7 @@ def _iter_device_training_batches(
                 np.asarray(group_context[ids], dtype=np.float32)
             ).to(plan.device)
             target = torch.from_numpy(
-                np.asarray(percentile_target[ids], dtype=np.float32)
+                np.asarray(percentile_target[ids])
             ).to(plan.device)
             yield ids, xb, cb, target
         return
@@ -1653,7 +1653,7 @@ def _iter_device_training_batches(
             np.asarray(group_context[ids], dtype=np.float32)
         ).pin_memory()
         target_cpu = torch.from_numpy(
-            np.asarray(percentile_target[ids], dtype=np.float32)
+            np.asarray(percentile_target[ids])
         ).pin_memory()
         with torch.cuda.stream(copy_stream):
             xb = features_cpu.to(plan.device, non_blocking=True)
@@ -2417,7 +2417,9 @@ def _train_epoch(
             else:
                 logits = model(xb, cb)
                 if training_policy.censored_likelihood is not None:
-                    loss = training_policy.censored_likelihood.loss(torch, logits, target)
+                    capability = training_policy.censored_likelihood
+                    loss = (capability.model_loss(torch, model, logits, target)
+                            if hasattr(capability, "model_loss") else capability.loss(torch, logits, target))
                     loss_weight = int(len(ids))
                 elif loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
                     classes = int(training_policy.categorical_class_count or 0)
@@ -2774,6 +2776,16 @@ def _pass_probability(logits: np.ndarray) -> np.ndarray:
     return (exp[:, LABEL_PASS] / exp.sum(axis=1)).astype(np.float32)
 
 
+def predict_distribution_parameters(torch, model, feature_bank, group_context, group_ids, *,
+                                    batch_size, plan, training_objective, group_dates=None):
+    """Public untransformed distribution outputs for registered report capabilities."""
+    policy = get_continuous_ranker_training_policy(training_objective)
+    if policy.censored_likelihood is None or not hasattr(policy.censored_likelihood, "diagnostics"):
+        raise ValueError("No parametric distribution report capability")
+    return _predict_logits(torch, model, feature_bank, group_context, group_ids,
+                           batch_size=batch_size, plan=plan, group_dates=group_dates, relational=True)
+
+
 def predict_scores(
     torch,
     model,
@@ -2817,6 +2829,9 @@ def predict_scores(
         torch, model, feature_bank, group_context, group_ids,
         batch_size=int(batch_size), plan=plan, group_dates=group_dates, relational=True,
     )
+    capability = training_policy.censored_likelihood
+    if capability is not None and hasattr(capability, "predict"):
+        return capability.predict(model, logits)
     if training_policy.categorical_class_count is not None:
         if logits.ndim != 2 or int(logits.shape[1]) != int(training_policy.categorical_class_count):
             raise ValueError("categorical inference logits width differs from training contract")
@@ -4107,6 +4122,7 @@ def _evaluate_epoch_split(
         "direct_hmhs_metrics": None,
         "pareto_metrics": None,
         "joint_quadrant_metrics": None,
+        "distribution_metrics": None,
         "selection_only": False,
     }
     predict_common = dict(batch_size=int(args.evaluation_batch_size), plan=plan)
@@ -4122,12 +4138,16 @@ def _evaluate_epoch_split(
         logits = _predict_logits(torch, model, feature_bank, group_context, ids, **predict_common)
         targets = phase_supervision.training_target[ids]
         natural = targets[:, 0] >= 0
-        details["joint_quadrant_metrics"] = joint_probabilistic_metrics(
-            logits[natural], targets[natural, 0], class_count=2, positive_class=1,
-        )
-        details["joint_quadrant_metrics"]["censored_nll"] = policy.censored_likelihood.nll(logits, targets)
-        details["joint_quadrant_metrics"]["likelihood_row_count"] = int(len(ids))
-        details["joint_quadrant_metrics"]["administrative_censor_count"] = int(np.sum(~natural))
+        capability = policy.censored_likelihood
+        if hasattr(capability, "diagnostics"):
+            details["distribution_metrics"] = capability.diagnostics(model, logits, targets)
+        else:
+            details["joint_quadrant_metrics"] = joint_probabilistic_metrics(
+                logits[natural], targets[natural, 0], class_count=2, positive_class=1,
+            )
+            details["joint_quadrant_metrics"]["censored_nll"] = capability.nll(logits, targets)
+            details["joint_quadrant_metrics"]["likelihood_row_count"] = int(len(ids))
+            details["joint_quadrant_metrics"]["administrative_censor_count"] = int(np.sum(~natural))
         scores = predict_scores(torch, model, feature_bank, group_context, ids,
                                 training_objective=profile.training_objective, **predict_common)
         metrics = split_metrics(ids[natural], group_table, raw_target, percentile_target, scores[natural])
@@ -4410,6 +4430,8 @@ def select_epoch(
         plan=plan,
         stage="inner_train_epoch_selection",
     )
+    if training_policy.censored_likelihood is not None and hasattr(training_policy.censored_likelihood, "prepare_stage"):
+        training_policy.censored_likelihood.prepare_stage(torch, model, train_supervision)
     from services.breakout_quality.alternating_tasks import prepare_alternating_stage
     prepare_alternating_stage(
         model, group_table, train_ids, recipe=execution_recipe, cutoff=inner_cutoff,
@@ -4686,6 +4708,8 @@ def select_epoch(
             "inner_validation_direct_hmhs_metrics": validation_direct_hmhs_metrics,
             "inner_validation_pareto_metrics": validation_pareto_metrics,
             "inner_validation_joint_quadrant_metrics": validation_joint_metrics,
+            **({"inner_validation_distribution_metrics": validation_evaluation["distribution_metrics"]}
+               if validation_evaluation.get("distribution_metrics") is not None else {}),
             "validation_metric_detail": (
                 "selection_only"
                 if validation_used_selection_only_metrics
@@ -4696,7 +4720,10 @@ def select_epoch(
         })
         if not compact_console:
             marker = " ★新最佳" if improved else ""
-            if training_policy.censored_likelihood is not None:
+            if training_policy.censored_likelihood is not None and hasattr(training_policy.censored_likelihood, "diagnostics"):
+                print(f"  Epoch {epoch:>3}/{int(args.epochs)} | Train joint NLL {batch_loss:.6f} "
+                      f"| Val daily Spearman {float(daily_spearman):.6f} | {elapsed:.1f}s{marker}")
+            elif training_policy.censored_likelihood is not None:
                 print(f"  Epoch {epoch:>3}/{int(args.epochs)} | Train censored NLL {batch_loss:.6f} "
                       f"| Val NLL {float(validation_joint_metrics['censored_nll']):.6f} "
                       f"| Natural-event CE {float(validation_joint_metrics['cross_entropy']):.6f} "
@@ -4826,7 +4853,7 @@ def select_epoch(
     result = {
         "best_epoch": int(best_epoch),
         **({"best_validation_censored_nll": float(best_censored_nll)}
-           if training_policy.censored_likelihood is not None else {}),
+           if training_policy.censored_likelihood is not None and not hasattr(training_policy.censored_likelihood, "diagnostics") else {}),
         "best_validation_mean_daily_spearman": float(best_daily_spearman),
         "best_validation_conditional_safety_mean_daily_spearman": (
             float(best_daily_spearman)
@@ -4969,6 +4996,8 @@ def fit_final(
         plan=plan,
         stage="full_selection_final_refit",
     )
+    if training_policy.censored_likelihood is not None and hasattr(training_policy.censored_likelihood, "prepare_stage"):
+        training_policy.censored_likelihood.prepare_stage(torch, model, final_supervision)
     from services.breakout_quality.alternating_tasks import prepare_alternating_stage
     prepare_alternating_stage(
         model, group_table, final_ids, recipe=execution_recipe, cutoff=fit_cutoff,

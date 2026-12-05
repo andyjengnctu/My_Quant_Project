@@ -1,0 +1,241 @@
+"""Parametric joint integer-duration / integer-money survival capability.
+
+No model identity, trading rule or fitted constant belongs in this owner.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+import numpy as np
+
+
+def normal_log_cell(torch, midpoint, width):
+    """Stable differentiable normal interval mass, including sub-ulp CDF cells.
+
+    For narrow cells use 16-point positive Gauss-Legendre integration. If
+    A=|midpoint|h+h²/2 <= .01 its relative error is bounded by
+    2 exp(2A) A**16/16! (integrating the degree-15 exponential expansion).
+    Wider cells use log-CDF subtraction on the appropriate tail.
+    """
+    m, w = midpoint.double(), width.double()
+    if torch.any(~torch.isfinite(m) | ~torch.isfinite(w) | (w <= 0)):
+        raise FloatingPointError("Nonfinite or nonpositive normal observation cell")
+    h = w / 2
+    narrow = m.abs() * h + h.square() / 2 <= .01
+    result = torch.empty_like(m)
+    if narrow.any():
+        nodes, weights = np.polynomial.legendre.leggauss(16)
+        x = torch.as_tensor(nodes, device=m.device, dtype=torch.float64)
+        logw = torch.as_tensor(np.log(weights / 2), device=m.device, dtype=torch.float64)
+        mm, hh = m[narrow, None], h[narrow, None]
+        result[narrow] = (w[narrow].log() - .5 * m[narrow].square()
+                          - .5 * math.log(2 * math.pi)
+                          + torch.logsumexp(logw - mm * hh * x - .5 * (hh * x).square(), dim=1))
+    if (~narrow).any():
+        mm, hh = m[~narrow], h[~narrow]
+        # Reflection selects the lower normal tail to avoid subtracting two 1s.
+        lo, hi = -mm.abs() - hh, -mm.abs() + hh
+        a, b = torch.special.log_ndtr(hi), torch.special.log_ndtr(lo)
+        result[~narrow] = a + torch.log(-torch.expm1(b - a))
+    return result
+
+
+def parameters(torch, output):
+    if output.ndim != 2 or output.shape[1] != 5:
+        raise ValueError("Joint distribution needs five real parameters, not categorical logits")
+    v = output.double()
+    return v[:, 0], torch.nn.functional.softplus(v[:, 1]) + 1e-4, v[:, 2], v[:, 3], torch.nn.functional.softplus(v[:, 4]) + 1e-4
+
+
+def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
+    """Full ceil-lognormal power moments with certified residual-tail brackets.
+
+    This is an integration boundary, never a duration/target truncation. The
+    residual has its analytic lognormal power moment, bracketed using
+    U <= ceil(U) <= (1+1/B)U for U>B. Monetary rounding adds at most .0005 TWD.
+    """
+    from scipy.special import ndtr, log_ndtr
+    v = np.asarray(output, dtype=np.float64)
+    mu, st, a, b, sy = (v[:, 0], np.logaddexp(0, v[:, 1]) + 1e-4,
+                         v[:, 2], v[:, 3], np.logaddexp(0, v[:, 4]) + 1e-4)
+    scale = float(scale)
+    if not np.isfinite(v).all() or not math.isfinite(scale) or scale <= 0:
+        raise FloatingPointError("Invalid distribution parameters/phase scale")
+    scores = np.empty(len(v), dtype=np.float64)
+    max_error, max_boundary, max_tail_share = 0., 0, 0.
+    for start in range(0, len(v), 128):
+        end = min(start + 128, len(v))
+        mm, ss, aa, bb, yy = (x[start:end] for x in (mu, st, a, b, sy))
+        coeff = scale / 2 * np.exp(.5 * yy ** 2)
+        cp, cn = coeff * np.exp(aa), coeff * np.exp(-aa)
+        if not np.isfinite(cp + cn).all():
+            raise FloatingPointError("Nonrepresentable finite expected-money coefficients")
+        moment = np.zeros((2, end-start))
+        lower = 0
+        boundary = 64
+        while True:
+            # Block the integration axis; no allocation grows with the tail.
+            for left in range(lower + 1, boundary + 1, 256):
+                t = np.arange(left, min(left+256, boundary+1), dtype=np.float64)
+                zhi = (np.log(t)[None, :] - mm[:, None]) / ss[:, None]
+                zlo = (np.log(np.maximum(t-1, 1))[None, :] - mm[:, None]) / ss[:, None]
+                zlo[:, t == 1] = -np.inf
+                # CDF difference on the nearer tail.
+                negative = zhi <= 0
+                positive = zlo >= 0
+                mass = ndtr(zhi) - ndtr(zlo)
+                mass[negative] = np.exp(log_ndtr(zhi[negative])) * (-np.expm1(log_ndtr(zlo[negative])-log_ndtr(zhi[negative])))
+                mass[positive] = np.exp(log_ndtr(-zlo[positive])) * (-np.expm1(log_ndtr(-zhi[positive])-log_ndtr(-zlo[positive])))
+                for j, r in enumerate((bb, -bb)):
+                    moment[j] += np.sum(mass * np.exp(r[:, None] * np.log(t)[None, :]), axis=1)
+            tails, widths = [], []
+            for r in (bb, -bb):
+                logtail = r*mm + .5*r*r*ss*ss + log_ndtr((mm+r*ss*ss-math.log(boundary))/ss)
+                tail = np.exp(logtail)
+                factor = np.expm1(r * math.log1p(1/boundary))
+                tails.append(tail * (1 + factor/2))
+                widths.append(tail * np.abs(factor))
+            error = (cp*widths[0]+cn*widths[1])/2
+            mean = cp*(moment[0]+tails[0])-cn*(moment[1]+tails[1])
+            # Roundoff is reported separately; reject catastrophic cancellation.
+            roundoff = 64*np.finfo(float).eps*(cp*(moment[0]+tails[0])+cn*(moment[1]+tails[1]))
+            if np.all(error <= tolerance) and np.all(roundoff <= .0001):
+                scores[start:end] = mean
+                max_error = max(max_error, float(np.max(error + roundoff, initial=0)))
+                max_boundary = max(max_boundary, boundary)
+                share = (cp*np.abs(tails[0])+cn*np.abs(tails[1])) / np.maximum(cp*moment[0]+cn*moment[1]+cp*np.abs(tails[0])+cn*np.abs(tails[1]), 1e-300)
+                max_tail_share = max(max_tail_share, float(np.max(share, initial=0)))
+                break
+            if boundary >= 1048576:
+                raise FloatingPointError("Expected-money integration cannot certify milli-TWD precision")
+            lower, boundary = boundary, boundary*2
+    if not np.isfinite(scores).all():
+        raise FloatingPointError("Expected-money score must be finite signed TWD")
+    diagnostics = {"duration_integration_error_bound_twd": max_error,
+                   "observed_money_rounding_error_bound_twd": .0005,
+                   "maximum_integration_boundary": max_boundary,
+                   "maximum_residual_absolute_moment_share": max_tail_share}
+    return (scores, diagnostics) if return_diagnostics else scores
+
+
+@dataclass(frozen=True)
+class LognormalAsinh:
+    loss_handler: str = "censored_likelihood"
+    epoch_selection_rule: str = "daily_spearman_then_percentile_mse"
+    phase_source_factory: tuple = ("services.breakout_quality.distributional_trade_path_source", "ExactMoneyRiskSource")
+    score_transform: str = "expected_signed_twd"
+    source_profile: str = "daily_universal_formal_mintrade_competing_risks_positive_v1"
+    target_dtype: str = "float64"
+
+    def contract(self):
+        return {"distribution": "ceil_lognormal_conditional_asinh_normal_integer_money_v1",
+                "parameter_order": ["mu_T", "softplus_sigma_T", "alpha", "beta", "softplus_sigma_Y"],
+                "sigma_floor": .0001, "t0": 1, "duration_support": "all_positive_integers",
+                "money_unit": "integer_milli_TWD", "money_cell": "nearest_milli_half_open_cell",
+                "scale": "phase_train_median_nonzero_absolute_natural_netpnl_TWD_no_fallback",
+                "event_mass": "P(ceil(U)=t)*P(k-.5<=1000*s*sinh(Z)<k+.5|t)",
+                "censor_mass": "P(U>c)_only", "tail": "complete_untruncated_time_and_money_support",
+                "score": "E[observed_Broker_NetPnL|X,canonical_fill]",
+                "score_approximation": {"duration_tail_absolute_tolerance_TWD": .0004,
+                                        "floating_roundoff_budget_TWD": .0001,
+                                        "monetary_rounding_bound_TWD": .0005},
+                "epoch_selection": self.epoch_selection_rule,
+                "sampling": "original_stock_information_day_composite_likelihood_no_origin_reweighting",
+                "assumptions": ["conditional_noninformative_administrative_censoring", "confirmed_fill_inclusion",
+                                "complete_quote_selection", "transport_to_prefill_candidates", "eventual_natural_completion",
+                                "unbounded_negative_asinh_tail_is_statistical_approximation"],
+                "risk_support_minimum": 20}
+
+    def prepare_stage(self, torch, model, supervision):
+        ids = supervision.source_ids
+        target = supervision.training_target[ids]
+        natural = target[:, 0] >= 0
+        money = target[natural, 2] / 1000
+        nonzero = np.abs(money[money != 0])
+        if not len(nonzero) or not np.isfinite(nonzero).all():
+            raise ValueError("No lawful nonzero phase-train NetPnL scale")
+        s = float(np.median(nonzero))
+        model.distribution_scale.fill_(s)
+        lt = np.log(target[natural, 1])
+        z = np.arcsinh(money/s)
+        inv = lambda x: math.log(math.expm1(x-.0001))
+        bias = [float(np.median(lt)), inv(max(.25,float(np.std(lt)))), float(np.median(z)), 0., inv(max(.25,float(np.std(z))))]
+        with torch.no_grad():
+            model.classifier.weight.mul_(.01)
+            model.classifier.bias.copy_(torch.tensor(bias, dtype=model.classifier.bias.dtype, device=model.classifier.bias.device))
+
+    def model_loss(self, torch, model, output, targets):
+        return self.loss(torch, output, targets, scale=model.distribution_scale)
+
+    def log_likelihood(self, torch, output, targets, *, scale):
+        mu, st, a, b, sy = parameters(torch, output)
+        target = targets.double()
+        cause, duration = target[:, 0], target[:, 1]
+        if torch.any(~torch.isfinite(cause) | ~((cause == -1) | (cause == 0) | (cause == 1))):
+            raise ValueError("NULL/unknown natural-event provenance cannot enter likelihood")
+        if torch.any(torch.isfinite(target[cause == -1, 2])):
+            raise ValueError("Administrative censor cannot carry a NetPnL label")
+        if torch.any(~torch.isfinite(duration) | (duration < 1) | (duration != duration.round())):
+            raise ValueError("Illegal event/censor integer risk duration")
+        natural = cause >= 0
+        ll = torch.empty_like(mu)
+        ll[~natural] = torch.special.log_ndtr((mu[~natural]-duration[~natural].log())/st[~natural])
+        if natural.any():
+            t, sig = duration[natural], st[natural]
+            one = t == 1
+            time = torch.empty_like(t)
+            time[one] = torch.special.log_ndtr(-mu[natural][one]/sig[one])
+            other = ~one
+            midpoint = ((t[other].log()+torch.log(t[other]-1))/2-mu[natural][other])/sig[other]
+            width = torch.log1p(1/(t[other]-1))/sig[other]
+            time[other] = normal_log_cell(torch, midpoint, width)
+            milli = target[natural, 2]
+            if torch.any(~torch.isfinite(milli) | (milli != milli.round())):
+                raise ValueError("Natural money observation must be exact integer milli-TWD")
+            y = milli/1000
+            s = torch.as_tensor(scale, dtype=torch.float64, device=y.device)
+            high, low = (y+.0005)/s, (y-.0005)/s
+            ah, al = torch.asinh(high), torch.asinh(low)
+            dz = ah-al
+            same = (high*low) > 0
+            # Hyperbolic subtraction identity avoids cancellation for large |Y|.
+            dz[same] = torch.asinh((.001/s)*(2*y[same]/s)/(high[same]*torch.hypot(torch.ones_like(low[same]),low[same])+low[same]*torch.hypot(torch.ones_like(high[same]),high[same])))
+            location = a[natural]+b[natural]*t.log()
+            amount = normal_log_cell(torch, ((ah+al)/2-location)/sy[natural], dz/sy[natural])
+            ll[natural] = time+amount
+        if torch.any(~torch.isfinite(ll)):
+            raise FloatingPointError("Nonfinite proper joint log likelihood")
+        return ll
+
+    def loss(self, torch, output, targets, *, scale):
+        return -self.log_likelihood(torch, output, targets, scale=scale).mean()
+
+    def predict(self, model, output):
+        return expected_money(output, float(model.distribution_scale.detach().cpu()))
+
+    def diagnostics(self, model, output, targets):
+        import torch
+        from scipy.special import ndtr
+        scale = float(model.distribution_scale.detach().cpu())
+        with torch.no_grad():
+            ll = self.log_likelihood(torch, torch.as_tensor(output), torch.as_tensor(targets), scale=scale).numpy()
+        natural = targets[:, 0] >= 0
+        mu, st, a, b, sy = parameters(torch, torch.as_tensor(output))
+        mu, st, a, b, sy = (v.numpy() for v in (mu, st, a, b, sy))
+        t = targets[:, 1]
+        pit_hi = ndtr((np.log(t[natural])-mu[natural])/st[natural])
+        pit_lo = ndtr((np.log(np.maximum(t[natural]-1,1))-mu[natural])/st[natural]); pit_lo[t[natural]==1]=0
+        z = np.arcsinh(targets[natural,2]/1000/scale)
+        yp = ndtr((z-a[natural]-b[natural]*np.log(t[natural]))/sy[natural])
+        _, numerical = expected_money(output, scale, return_diagnostics=True)
+        return {"joint_nll": float(-ll.mean()), "natural_joint_nll": float(-ll[natural].mean()),
+                "censor_nll": float(-ll[~natural].mean()) if (~natural).any() else None,
+                "likelihood_row_count": len(t), "natural_event_count": int(natural.sum()),
+                "administrative_censor_count": int((~natural).sum()), "scale_TWD": scale,
+                "natural_duration_midPIT_mean_selection_conditional": float(np.mean((pit_hi+pit_lo)/2)),
+                "natural_money_PIT_deciles_selection_conditional": np.histogram(yp,bins=np.linspace(0,1,11))[0].tolist(),
+                "sigma_T_range": [float(st.min()),float(st.max())], "sigma_Y_range": [float(sy.min()),float(sy.max())],
+                "beta_range": [float(b.min()),float(b.max())], **numerical}
+
+
+LOGNORMAL_ASINH = LognormalAsinh()

@@ -4,7 +4,19 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
-### 2026-12-05：C230／C231 使用者明確退役；Distributional Survival Ranking 停在 pre-FIT 契約阻塞
+### 2026-12-05：Lognormal–Asinh Distributional Survival Ranking 正式授權與 pre-FIT 凍結
+
+使用者後續明確授權合理科學／工程決策及 Seed42 六折 Rolling 正式研究，解除下列歷史 pre-FIT BLOCKED。查核 main `e1324b75b4c7e55c74dc12b1b9c210a6dded0c73` 與全部歷史 ID 後首次配置：**MR-0024**、**ARCH-inception_time_parametric5_v1**、**PROFILE-daily_universal_formal_mintrade_lognormal_asinh_v1**、**DL-CONT0024-ROLL / CONT0024_ROLL**、**SR-C232 Exact / SR-C233 Direct**。狀態 `AUTHORIZED_SEED42_ROLLING / PRE_FIT_CONTRACT_FROZEN / RESULTS_PENDING / NO_TRADING`。控制 MR-0006／CO FIT v2，C232 對 C123、C233 對 C124。C230／C231 仍退役，MR-0023 保留且不作分數依賴。
+
+單一 InceptionTime backbone／300×10 原輸入，五個實數輸出為 muT、sigmaT 正尺度參數、alpha、beta、sigmaY 正尺度參數；architecture 只表示輸出拓撲，profile 才定義 objective。`U~Lognormal(muT,sigmaT²), T=ceil(U)`；全部正整數支撐。`asinh(Y*/s)|T ~ Normal(alpha+beta log(T),sigmaY²)`；以原 canonical integer milli-TWD 最近金額 cell 的機率質量觀測。自然完成 `p(T=t)*q(K=k|t)`；confirmed-fill 合法行政設限 `P(U>c)`，不給金額。未成交、未成熟、缺風險區間及強平維持原 NULL；原 stock-day／origin composite likelihood 不另加權。原 canonical 風險觀測來源、Teacher、accounting 直接驗 SHA／ordered proof 沿用，新的 consumer 保留 float64 可逆 integer-milli，不經舊 float32 金額轉接。
+
+`s` 為各階段合法 train 自然完成之非零絕對 NetPnL 中位數；validation 沿用 inner-train，final 由 final-train 重算，無值即禁止 FIT。正尺度 `softplus(raw)+1e-4`；head weight 原 seeded 初始化乘 .01，bias 使用 phase-train median log(T)、median asinh(Y/s)、beta=0，兩個 sigma 為相應 train SD、初始化下限 .25。沒有額外 task loss 權重。其餘 CO Adam／lr／batch／clip／patience／max epoch／seed／PIT／expanding annual Rolling／24M validation 固定，epoch selection 仍 **Validation Mean Daily Spearman**（同分 percentile MSE）。
+
+唯一 score 為 `E[canonical observed NetPnL|X,fill]`，以 `s exp(sigmaY²/2)/2 * {exp(alpha)E[ceil(U)^beta]-exp(-alpha)E[ceil(U)^(-beta)]}` 計算；latent-to-observed rounding 誤差 ≤ .0005 TWD。整數時間有限和＋analytic lognormal power-tail bracket，不截去尾端；tail 數值誤差 ≤ .0004 TWD、保守浮點預算 ≤ .0001 TWD，總預算 ≤ .001 TWD，非有限或無法保證即報錯，不 clipping。signed finite TWD，無 gate／負值排除／額外 transform。Exact 保持 K/R0，Direct 原排序與 tie-break；Exact cardinal spacing 效應須與排序能力分帳。
+
+事前接受並檢驗 conditional noninformative censoring、confirmed-fill inclusion、complete-quote selection、prefill transport、eventual natural completion 與不可達負尾端之統計近似。資料不可能證明這些假說。分布診斷固定：joint/event/censor NLL、時間與金額 PIT／校準（完成事件須註明 selection conditional）、參數範圍、完整尾端 moment contribution／數值誤差、不可達負尾端機率及期望影響；沿用原生 Model Gate／Global-Breakout SOP，加上 continuous Spearman／concordance／NDCG／Top-K／實際 NetPnL／validation-OOS／逐折漂移。診斷不以 OOS 調分布或門檻；品質 FAIL 與工程 PASS 分帳，完成且合法的 FAIL 可依既有受控 Strategy Compare 契約作 C232/C233 實測。四 Seed、Oracle semantic changes／market Oracle、Trading promotion 未授權。
+
+### 2026-12-05：C230／C231 使用者明確退役；歷史 pre-FIT 契約阻塞（已由後續明確授權解除）
 
 使用者本輪明確授權退役 **SR-C230 Exact／SR-C231 Direct 的 current strategy arms**。現行狀態為 `USER_DIRECTED_RETIRED / REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_CURRENT_STRATEGY_EXECUTION / NO_TRADING`，取代下列原研究完成時仍保留策略接線的管理狀態。兩個永久 SR ID、原 Replay v1 定義、完整科學正反結果與原 SHA 保留；不刪舊工件。實際移除 Summary roster bindings、runtime arm declarations、兩項 Compare contrasts 及其唯一 consumer 已退役的 `CONT0023_ROLL` strategy-source registration，不留 inactive stub。無其他專屬 strategy implementation／tests；共用 Positive admission、Exact／Direct、broker accounting 與 censored-observation capability 仍由現役流程或模型使用，保留不改語意。
 

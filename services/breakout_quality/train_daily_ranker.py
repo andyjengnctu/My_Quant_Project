@@ -1366,7 +1366,8 @@ def run(args) -> int:
             forward_scores = ranker_api.predict_scores(
                 torch, model, bundle.feature_bank, bundle.group_context, forward_score_ids, **common
             )
-    score_by_group = np.full(len(bundle.group_table), np.nan, dtype=np.float32)
+    score_dtype = np.float64 if training_policy.score_transform == "expected_signed_twd" else np.float32
+    score_by_group = np.full(len(bundle.group_table), np.nan, dtype=score_dtype)
     score_by_group[forward_score_ids] = forward_scores
     oos_scores = score_by_group[split.oos_ids]
     if direct_hmhs_only:
@@ -1933,6 +1934,25 @@ def run(args) -> int:
         project_root=PROJECT_ROOT,
         allow_stale_source=bool(args.allow_stale_source),
     )
+    distribution_evaluation = {}
+    capability = training_policy.censored_likelihood
+    if capability is not None and hasattr(capability, "diagnostics"):
+        # Outputs are published for held-out distribution diagnostics only after
+        # epoch selection and final refit. No OOS labels enter this operation.
+        for scope, ids in (("validation", split.validation_ids), ("forward_oos", forward_score_ids)):
+            output = ranker_api.predict_distribution_parameters(
+                torch, model, bundle.feature_bank, bundle.group_context, ids,
+                batch_size=int(args.evaluation_batch_size), plan=plan,
+                training_objective=bundle.profile.training_objective, group_dates=bundle.group_table["date"],
+            )
+            destination = output_dir / f"distribution_parameters_{scope}.npz"
+            np.savez_compressed(destination, output=output, scale_TWD=float(model.distribution_scale.detach().cpu()),
+                ticker=bundle.group_table.iloc[ids]["ticker"].astype(str).to_numpy(dtype=str),
+                date=pd.to_datetime(bundle.group_table.iloc[ids]["date"]).to_numpy(dtype="datetime64[D]"))
+            distribution_evaluation[scope] = {"parameters_path": str(published_forward_path(destination)),
+                "parameters_sha256": __import__("hashlib").sha256(destination.read_bytes()).hexdigest(),
+                "row_count": len(ids), "contract": capability.contract(),
+                "evaluation_role": "post_fit_only_no_epoch_or_distribution_selection"}
     payload = {
         "schema_version": ranker_api.RANKER_SCHEMA_VERSION + 1,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -1940,6 +1960,7 @@ def run(args) -> int:
         "phase": research_spec.phase,
         "model_research_id": research_spec.model_research_id,
         "score_semantic_id": execution_recipe.score_semantic_id,
+        **({"distribution_evaluation": distribution_evaluation} if distribution_evaluation else {}),
         "status": "RESULT_AVAILABLE_PENDING_REVIEW",
         "filter_id": str(args.filter_id),
         "model_architecture": str(args.model_architecture),
@@ -1952,6 +1973,9 @@ def run(args) -> int:
             "training_label_scope": bundle.profile.training_label_scope,
             "target": target_id,
             "model_score": (
+                "conditional_expected_fullcycle_Broker_NetPnL_signed_TWD"
+                if training_policy.score_transform == "expected_signed_twd"
+                else
                 "p_high_mfe_and_low_full_horizon_mae"
                 if training_policy.categorical_class_count is not None
                 else "predicted_r_two_logit_margin"
