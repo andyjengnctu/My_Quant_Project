@@ -10,7 +10,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from filters.breakout_quality.censored_likelihood import GEOMETRIC_COMPETING_RISKS as capability
+from core.censored_likelihood import GEOMETRIC_COMPETING_RISKS as capability
 from services.breakout_quality.censored_trade_path_source import _stock_risk_records
 
 

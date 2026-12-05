@@ -14,6 +14,9 @@ import numpy as np
 class GeometricCompetingRisks:
     loss_handler: str = "censored_likelihood"
     epoch_selection_rule: str = "censored_nll_then_event_brier"
+    phase_source_factory: tuple[str, str] = (
+        "services.breakout_quality.censored_trade_path_source", "CensoredTradePathSource",
+    )
 
     def contract(self):
         return {
@@ -32,10 +35,6 @@ class GeometricCompetingRisks:
                             "no_permanent_noncompletion_atom_in_modeled_population"],
             "sampling": "original_unique_stock_day_correlated_origin_composite_likelihood",
         }
-
-    def bind(self, **kwargs):
-        from services.breakout_quality.censored_trade_path_source import CensoredTradePathSource
-        return CensoredTradePathSource(capability=self, **kwargs)
 
     def loss(self, torch, logits, targets):
         if logits.ndim != 2 or logits.shape[1] != 2 or targets.shape != (len(logits), 2):

@@ -1148,7 +1148,7 @@ def _validate_strategy_comparison_arm_runtime(settings: StrategyComparisonSettin
                         or options.get("primary_score_column") != POSITIVE_P_CLASS_COLUMN
                         or options.get("positive_score_column") != POSITIVE_P_CLASS_COLUMN
                         or options.get("positive_probability_threshold") != POSITIVE_PROBABILITY_THRESHOLD
-                        or policy.loss_handler != "categorical_cross_entropy"
+                        or not policy.is_binary_sign_model
                         or policy.categorical_class_count != 2
                         or policy.categorical_primary_class != 1
                         or policy.uses_pairwise_loss
@@ -1184,8 +1184,7 @@ def _validate_strategy_comparison_arm_runtime(settings: StrategyComparisonSettin
                     or rank_profile.training_sample_scope != positive_profile.training_sample_scope
                     or ranking.target_builder != "scalar_pairwise"
                     or not ranking.uses_pairwise_loss
-                    or classification.target_builder != "netpnl_positive_binary"
-                    or classification.loss_handler != "categorical_cross_entropy"
+                    or not classification.is_binary_sign_model
                     or rank_profile.score_calibration is not None
                     or positive_profile.score_calibration is not None
                     or classification.categorical_class_count != 2

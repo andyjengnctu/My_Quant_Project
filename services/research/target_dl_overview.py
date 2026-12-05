@@ -377,8 +377,7 @@ def _is_positive_classification(profile: str, target_id: str) -> bool:
         return False
     policy = get_continuous_ranker_execution_recipe(profile).training_policy
     return bool(
-        policy.target_builder == "netpnl_positive_binary"
-        and policy.loss_handler == "categorical_cross_entropy"
+        policy.is_binary_sign_model
         and not policy.uses_pairwise_loss
         and policy.categorical_class_count == 2
         and policy.categorical_primary_class == 1

@@ -1364,6 +1364,7 @@ def load_daily_universal_ranker_data(
     target_materializer=None,
     target_teacher=None,
     target_lineage: dict[str, Any] | None = None,
+    phase_source_factory=None,
     feature_price_source: dict[str, Any] | None = None,
     feature_trade_count_source: dict[str, Any] | None = None,
     project_root: str | Path = PROJECT_ROOT,
@@ -2288,7 +2289,9 @@ def load_daily_universal_ranker_data(
             target_contract_builder=_build_daily_target_contract,
         )
     if execution_recipe.training_policy.censored_likelihood is not None:
-        owner = execution_recipe.training_policy.censored_likelihood.bind(
+        if phase_source_factory is None:
+            raise ValueError("Censored likelihood requires its canonical declared phase-source factory")
+        owner = phase_source_factory(
             project_root=project_root, frames=tuple(samples.frames), group_table=group_table,
             teacher=target_teacher, exchange_calendar=exchange_calendar,
         )

@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 import math
 from functools import lru_cache
 from typing import Any, Callable
-from filters.breakout_quality.censored_likelihood import GEOMETRIC_COMPETING_RISKS
+from core.censored_likelihood import GEOMETRIC_COMPETING_RISKS
 
 
 # Continuous target identity strings are runtime contract values, not Filter implementation.
@@ -759,6 +759,15 @@ class ContinuousRankerTrainingPolicy:
     categorical_primary_class: int | None = None
     categorical_score_columns: tuple[str, ...] = ()
     censored_likelihood: Any | None = None
+
+    @property
+    def is_binary_sign_model(self) -> bool:
+        """Supervision/score compatibility comes from this owner, not a CE whitelist."""
+        return (self.target_builder == CONTINUOUS_RANKER_TARGET_BUILDER_NETPNL_POSITIVE
+                and self.categorical_class_count == 2 and self.categorical_primary_class == 1
+                and (self.loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE
+                     or (self.censored_likelihood is not None
+                         and self.loss_handler == self.censored_likelihood.loss_handler)))
 
     def __post_init__(self) -> None:
         if self.categorical_class_count is not None:

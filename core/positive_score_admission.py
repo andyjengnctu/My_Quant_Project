@@ -135,8 +135,7 @@ def perfect_positive_arms_equivalent(arm: Mapping[str, Any], reference: Mapping[
         recipe = resolve_recipe(source["experiment_profile"])
         policy = recipe.training_policy
         if (recipe.continuous_target_id != target_id
-                or policy.target_builder != "netpnl_positive_binary"
-                or policy.loss_handler != "categorical_cross_entropy"
+                or not policy.is_binary_sign_model
                 or policy.categorical_class_count != 2 or policy.categorical_primary_class != 1
                 or policy.uses_pairwise_loss):
             return False
