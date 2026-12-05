@@ -40,14 +40,19 @@ def normal_log_cell(torch, midpoint, width):
     return result
 
 
-def parameters(torch, output):
+def parameters(torch, output, locations=(0.,0.)):
     if output.ndim != 2 or output.shape[1] != 5:
         raise ValueError("Joint distribution needs five real parameters, not categorical logits")
     v = output.double()
-    return v[:, 0], torch.nn.functional.softplus(v[:, 1]) + 1e-4, v[:, 2], v[:, 3], torch.nn.functional.softplus(v[:, 4]) + 1e-4
+    # A smooth onto-R link damps extreme feature extrapolation without clipping
+    # parameters, durations, money, tails or the expectation score. For finite
+    # float32 network outputs its range is +/-5.19, keeping log moments finite.
+    z = torch.asinh(torch.asinh(v))
+    center = torch.as_tensor(locations,dtype=torch.float64,device=v.device)
+    return center[0]+z[:,0], torch.nn.functional.softplus(z[:,1])+1e-4, center[1]+z[:,2], z[:,3], torch.nn.functional.softplus(z[:,4])+1e-4
 
 
-def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
+def expected_money(output, scale, *, locations=(0.,0.), tolerance=.0004, return_diagnostics=False):
     """Full ceil-lognormal power moments with certified residual-tail brackets.
 
     This is an integration boundary, never a duration/target truncation. The
@@ -56,8 +61,9 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
     """
     from scipy.special import ndtr, log_ndtr
     v = np.asarray(output, dtype=np.float64)
-    mu, st, a, b, sy = (v[:, 0], np.logaddexp(0, v[:, 1]) + 1e-4,
-                         v[:, 2], v[:, 3], np.logaddexp(0, v[:, 4]) + 1e-4)
+    z = np.arcsinh(np.arcsinh(v))
+    mu, st, a, b, sy = (float(locations[0])+z[:,0], np.logaddexp(0,z[:,1])+1e-4,
+                         float(locations[1])+z[:,2],z[:,3],np.logaddexp(0,z[:,4])+1e-4)
     scale = float(scale)
     if not np.isfinite(v).all() or not math.isfinite(scale) or scale <= 0:
         raise FloatingPointError("Invalid distribution parameters/phase scale")
@@ -120,12 +126,13 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
                 variation_prime = derivative_value(logB,A)
                 for rootA in ((1+np.sqrt(1+4/(ss*ss)))/2,(1-np.sqrt(1+4/(ss*ss)))/2):
                     critical = mm+ss*ss*(r-2-rootA)
-                    variation_prime += np.where(critical>logB,2*derivative_value(critical,rootA),0)
+                    variation_prime += np.where(critical>logB,2*derivative_value(np.maximum(critical,logB),rootA),0)
                 signed_gB = r*np.exp((r-2)*logB-.5*((logB-mm)/ss)**2)/(ss*math.sqrt(2*math.pi))
                 c2 = r*(r-1)/2
                 g2B = np.abs(c2)*np.exp((r-3)*logB-.5*((logB-mm)/ss)**2)/(ss*math.sqrt(2*math.pi))
                 mode2 = mm+(r-3)*ss*ss
-                peak2 = np.abs(c2)*np.exp((r-3)*mode2-.5*((mode2-mm)/ss)**2)/(ss*math.sqrt(2*math.pi))
+                safe_mode2=np.maximum(mode2,logB)
+                peak2 = np.abs(c2)*np.exp((r-3)*safe_mode2-.5*((safe_mode2-mm)/ss)**2)/(ss*math.sqrt(2*math.pi))
                 variation2 = np.where(mode2>logB,2*peak2-g2B,g2B)
                 remainder = (math.sqrt(3)/216*variation_prime + 2/(9*math.sqrt(3))*variation2
                     + np.abs(r*(r-1)*(r-2)/6)*np.exp(np.maximum(r-3,0)*math.log1p(1/boundary))*power_tail(r-3))
@@ -142,7 +149,7 @@ def expected_money(output, scale, *, tolerance=.0004, return_diagnostics=False):
             # Refining B reduces integration error, not IEEE arithmetic error.
             # Keep extreme finite predictions and report their absolute error
             # budget explicitly; never turn this into a score clip or a gate.
-            finished = error <= tolerance
+            finished = error <= np.maximum(tolerance,roundoff)
             if finished.any():
                 scores[active[finished]] = mean[finished]
                 max_error = max(max_error, float(np.max((error + roundoff)[finished], initial=0)))
@@ -189,14 +196,16 @@ class LognormalAsinh:
 
     def contract(self):
         return {"distribution": "ceil_lognormal_conditional_asinh_normal_integer_money_v1",
-                "parameter_order": ["mu_T", "softplus_sigma_T", "alpha", "beta", "softplus_sigma_Y"],
+                "parameter_order": ["raw_mu_T_deviation", "raw_sigma_T", "raw_alpha_deviation", "raw_beta", "raw_sigma_Y"],
+                "parameter_link": "h(raw)=asinh(asinh(raw)); muT=train_median_logT+h(raw0), sigmaT=softplus(h(raw1))+.0001; alpha=train_median_asinhY_over_s+h(raw2), beta=h(raw3), sigmaY=softplus(h(raw4))+.0001; no parameter or forecast clipping",
                 "sigma_floor": .0001, "t0": 1, "duration_support": "all_positive_integers",
+                "initialization": "same_seed_trunk; head_weights_times_.01; train_median_logT_and_asinhY_over_s_location_buffers; zero_location_deviations_and_beta; train_SD_sigma_initialization_only_clamped_to_[.25,2]_then_inverse_link; no_fitted_parameter_cap",
                 "money_unit": "integer_milli_TWD", "money_cell": "nearest_milli_half_open_cell",
                 "scale": "phase_train_median_nonzero_absolute_natural_netpnl_TWD_no_fallback",
                 "event_mass": "P(ceil(U)=t)*P(k-.5<=1000*s*sinh(Z)<k+.5|t)",
                 "censor_mass": "P(U>c)_only", "tail": "complete_untruncated_time_and_money_support",
                 "score": "E[observed_Broker_NetPnL|X,canonical_fill]",
-                "score_approximation": {"duration_tail_absolute_tolerance_TWD": .0004,
+                "score_approximation": {"duration_tail_tolerance_TWD": "max(.0004,reported_float64_arithmetic_budget)",
                                         "floating_roundoff_budget": "64*float64_epsilon*(positive_plus_negative_first_moment); reported_per_run_not_reduced_by_more_tail_terms",
                                         "monetary_rounding_bound_TWD": .0005,
                                         "total_absolute_error_bound": ".0005_money_rounding + certified_duration_tail_error + reported_floating_budget; extreme_finite_forecasts_retained_and_precision_exceedance_reported",
@@ -220,17 +229,18 @@ class LognormalAsinh:
         model.distribution_scale.fill_(s)
         lt = np.log(target[natural, 1])
         z = np.arcsinh(money/s)
-        inv = lambda x: math.log(math.expm1(x-.0001))
-        bias = [float(np.median(lt)), inv(max(.25,float(np.std(lt)))), float(np.median(z)), 0., inv(max(.25,float(np.std(z))))]
+        inv = lambda x: math.sinh(math.sinh(math.log(math.expm1(x-.0001))))
+        model.distribution_centers.copy_(torch.tensor([float(np.median(lt)),float(np.median(z))],dtype=torch.float64,device=model.distribution_centers.device))
+        bias = [0., inv(min(2.,max(.25,float(np.std(lt))))), 0., 0., inv(min(2.,max(.25,float(np.std(z)))))]
         with torch.no_grad():
             model.classifier.weight.mul_(.01)
             model.classifier.bias.copy_(torch.tensor(bias, dtype=model.classifier.bias.dtype, device=model.classifier.bias.device))
 
     def model_loss(self, torch, model, output, targets):
-        return self.loss(torch, output, targets, scale=model.distribution_scale)
+        return self.loss(torch, output, targets, scale=model.distribution_scale, locations=model.distribution_centers)
 
-    def log_likelihood(self, torch, output, targets, *, scale):
-        mu, st, a, b, sy = parameters(torch, output)
+    def log_likelihood(self, torch, output, targets, *, scale, locations=(0.,0.)):
+        mu, st, a, b, sy = parameters(torch, output,locations)
         if targets.ndim != 2 or tuple(targets.shape) != (len(output),3):
             raise ValueError("Joint observation requires [natural_cause_or_censor,duration,integer_milli_or_NULL]")
         target = targets.double()
@@ -271,31 +281,32 @@ class LognormalAsinh:
             raise FloatingPointError("Nonfinite proper joint log likelihood")
         return ll
 
-    def loss(self, torch, output, targets, *, scale=None):
-        return -self.log_likelihood(torch, output, targets, scale=scale).mean()
+    def loss(self, torch, output, targets, *, scale=None, locations=(0.,0.)):
+        return -self.log_likelihood(torch, output, targets, scale=scale,locations=locations).mean()
 
     def predict(self, model, output):
-        return expected_money(output, float(model.distribution_scale.detach().cpu()))
+        return expected_money(output, float(model.distribution_scale.detach().cpu()),locations=model.distribution_centers.detach().cpu().numpy())
 
     def diagnostics(self, model, output, targets):
         import torch
         from scipy.special import ndtr
         scale = float(model.distribution_scale.detach().cpu())
+        locations=model.distribution_centers.detach().cpu().numpy()
         with torch.no_grad():
-            ll = self.log_likelihood(torch, torch.as_tensor(output), torch.as_tensor(targets), scale=scale).numpy()
+            ll = self.log_likelihood(torch, torch.as_tensor(output), torch.as_tensor(targets), scale=scale,locations=locations).numpy()
         natural = targets[:, 0] >= 0
-        mu, st, a, b, sy = parameters(torch, torch.as_tensor(output))
+        mu, st, a, b, sy = parameters(torch, torch.as_tensor(output),locations)
         mu, st, a, b, sy = (v.numpy() for v in (mu, st, a, b, sy))
         t = targets[:, 1]
         pit_hi = ndtr((np.log(t[natural])-mu[natural])/st[natural])
         pit_lo = ndtr((np.log(np.maximum(t[natural]-1,1))-mu[natural])/st[natural]); pit_lo[t[natural]==1]=0
         z = np.arcsinh(targets[natural,2]/1000/scale)
         yp = ndtr((z-a[natural]-b[natural]*np.log(t[natural]))/sy[natural])
-        _, numerical = expected_money(output, scale, return_diagnostics=True)
+        _, numerical = expected_money(output, scale, locations=locations,return_diagnostics=True)
         return {"joint_nll": float(-ll.mean()), "natural_joint_nll": float(-ll[natural].mean()),
                 "censor_nll": float(-ll[~natural].mean()) if (~natural).any() else None,
                 "likelihood_row_count": len(t), "natural_event_count": int(natural.sum()),
-                "administrative_censor_count": int((~natural).sum()), "scale_TWD": scale,
+                "administrative_censor_count": int((~natural).sum()), "scale_TWD": scale,"train_location_centers":locations.tolist(),
                 "natural_duration_midPIT_mean_selection_conditional": float(np.mean((pit_hi+pit_lo)/2)),
                 "natural_money_PIT_deciles_selection_conditional": np.histogram(yp,bins=np.linspace(0,1,11))[0].tolist(),
                 "sigma_T_range": [float(st.min()),float(st.max())], "sigma_Y_range": [float(sy.min()),float(sy.max())],

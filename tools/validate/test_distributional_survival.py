@@ -33,10 +33,11 @@ class DistributionalSurvivalCases(TestCase):
             output=np.array([[3.,.5,.2,beta,.5]])
             actual,proof=expected_money(output,2000.,return_diagnostics=True)
             t=np.arange(1,100001,dtype=float)
-            st=np.logaddexp(0,.5)+.0001
-            pmf=ndtr((np.log(t)-3)/st)-ndtr((np.log(np.maximum(t-1,1))-3)/st)
-            pmf[0]=ndtr(-3/st)
-            truth=2000.*np.exp(.5*st*st)*np.sum(pmf*np.sinh(.2+beta*np.log(t)))
+            h=lambda x:np.arcsinh(np.arcsinh(x))
+            st=np.logaddexp(0,h(.5))+.0001;mu=h(3.)
+            pmf=ndtr((np.log(t)-mu)/st)-ndtr((np.log(np.maximum(t-1,1))-mu)/st)
+            pmf[0]=ndtr(-mu/st)
+            truth=2000.*np.exp(.5*st*st)*np.sum(pmf*np.sinh(h(.2)+h(beta)*np.log(t)))
             self.assertLessEqual(abs(actual[0]-truth),proof['duration_integration_error_bound_twd']+1e-6)
         values=expected_money(np.array([[3.,.5,.2,.1,.5],[3.,.5,-.2,-.1,.5]]),2000.)
         self.assertGreater(values[0],0);self.assertLess(values[1],0)
@@ -49,13 +50,22 @@ class DistributionalSurvivalCases(TestCase):
                 capability.loss(torch,torch.zeros(1,5),torch.tensor(target),scale=2000.)
 
     def test_heavy_duration_moment_retains_tail_and_converges_within_bound(self):
-        inv=lambda v:np.log(np.expm1(v-.0001))
-        output=np.array([[4.031,inv(1.766),-.9375,1.68,inv(1.359)]])
-        ordinary,proof=expected_money(output,2500.,return_diagnostics=True)
-        tighter,reference=expected_money(output,2500.,tolerance=1e-6,return_diagnostics=True)
+        invh=lambda v:np.sinh(np.sinh(v))
+        inv=lambda v:invh(np.log(np.expm1(v-.0001)))
+        output=np.array([[0.,inv(1.766),0.,invh(1.68),inv(1.359)]])
+        ordinary,proof=expected_money(output,2500.,locations=(4.031,-.9375),return_diagnostics=True)
+        tighter,reference=expected_money(output,2500.,locations=(4.031,-.9375),tolerance=1e-6,return_diagnostics=True)
         self.assertLessEqual(abs(ordinary[0]-tighter[0]),proof['combined_numeric_error_budget_twd']+reference['combined_numeric_error_budget_twd'])
         self.assertGreater(proof['maximum_residual_absolute_moment_share'],.5)
         self.assertLess(proof['maximum_integration_boundary'],1048576)
+
+    def test_all_finite_float32_parameter_corners_keep_finite_signed_expectation(self):
+        import itertools
+        extreme=float(np.finfo(np.float32).max)
+        output=np.array(list(itertools.product((-extreme,extreme),repeat=5)))
+        value,proof=expected_money(output,1e6,locations=(8.,.8),return_diagnostics=True)
+        self.assertTrue(np.isfinite(value).all())
+        self.assertTrue((value<0).any() and (value>0).any())
 
     def test_signed_domain_is_explicit_and_historical_models_stay_bounded(self):
         from filters.breakout_quality.ranking_score_store import validate_continuous_ranker_score_values

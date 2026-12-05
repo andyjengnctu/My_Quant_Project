@@ -266,6 +266,7 @@ class PhaseSupervisionCases(TestCase):
                         if hasattr(policy.censored_likelihood, "parameter_width"):
                             lawful = np.abs(phase.raw_target[used]); lawful = lawful[lawful != 0]
                             model.register_buffer("distribution_scale", torch.tensor(float(np.median(lawful)),dtype=torch.float64))
+                            model.register_buffer("distribution_centers",torch.zeros(2,dtype=torch.float64))
                         optimizer = torch.optim.SGD(model.parameters(), lr=.05)
                         loss = trainer._train_epoch(
                             torch, model, optimizer, features,

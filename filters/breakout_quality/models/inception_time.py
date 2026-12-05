@@ -103,6 +103,7 @@ def build_inception_time(nn, torch, *, feature_count: int, context_count: int, s
             from filters.breakout_quality.models.architectures import architecture_has_capability
             if architecture_has_capability(spec.architecture, "phase_distribution_scale"):
                 self.register_buffer("distribution_scale", torch.tensor(float("nan"), dtype=torch.float64))
+                self.register_buffer("distribution_centers", torch.full((2,),float("nan"),dtype=torch.float64))
             self.raw_safety_classifier = nn.Linear(module_output_channels, 2) if use_shared_safety_mfe else None
             self.raw_mfe_classifier = nn.Linear(module_output_channels, 2) if use_shared_safety_mfe else None
             # Declared extra heads are created after legacy tensors, preserving their seeds.

@@ -1793,6 +1793,7 @@ def _train_fold(
             )
             destination = fold_dir / f"distribution_parameters_{scope}.npz"
             np.savez_compressed(destination, output=output, scale_TWD=float(model.distribution_scale.detach().cpu()),
+                locations=model.distribution_centers.detach().cpu().numpy(),
                 ticker=bundle.group_table.iloc[report_ids]["ticker"].astype(str).to_numpy(dtype=str),
                 date=pd.to_datetime(bundle.group_table.iloc[report_ids]["date"]).to_numpy(dtype="datetime64[D]"))
             distribution_artifacts[f"distribution_parameters_{scope}"] = build_file_manifest(destination)
