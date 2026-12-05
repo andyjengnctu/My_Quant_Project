@@ -19,6 +19,8 @@ def _resolve_output_width(output_head: str | None, model=None) -> int:
     declared = getattr(model, "declared_output_head_widths", {})
     if output_head in declared:
         return int(declared[output_head])
+    if output_head in (None, "primary") and hasattr(model, "default_output_width"):
+        return int(model.default_output_width)
     return BREAKOUT_QUALITY_OUTPUT_SCHEMA.width_for(output_head)
 
 
