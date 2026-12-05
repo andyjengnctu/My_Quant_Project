@@ -1,5 +1,7 @@
-先給持倉續抱／出場模型的具體設計，說明訓練樣本、inputs、Target 計算、出場時點與如何避免前視；沿用 Research 比較 Exact／Direct，保留原 CO 與 C106，先不要實作。
-在summary選單加一個rolling驗證，只跑模型+策略rolling+summary，不跑robutenss
+possitive filter 改成爆發力filter，過濾掉不太會動的股票，避免資金被長期佔住
+將positive fileter以0008 pair方式改善
+將netpnl 以0008 pair方式改善
+
 - bug
     - 0050 cannot be selected by any DL
 
