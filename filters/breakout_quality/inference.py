@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import copy
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
+from contextlib import contextmanager
+import threading
 from typing import Any
 
 import numpy as np
@@ -79,10 +81,49 @@ def forward_breakout_quality_model(
     return model(feature_tensor, context_tensor)
 
 
+_inference_prefetch_local = threading.local()
+
+
+@contextmanager
+def cuda_inference_prefetch_session():
+    """Bound repeated inference staging resources to one caller-owned scope.
+
+    A training epoch may request thousands of complete-date predictions. Reuse
+    one worker and copy stream per device within that scope so CUDA's per-stream
+    pinned-host cache stays bounded. Jobs, batches, compute stream, model and
+    result order are unchanged. Ordinary standalone inference still tears down
+    its worker on return, and all scoped workers drain on success or failure.
+    """
+    previous = getattr(_inference_prefetch_local, "resources", None)
+    if previous is not None:
+        yield
+        return
+    resources = {}
+    _inference_prefetch_local.resources = resources
+    try:
+        yield
+    finally:
+        try:
+            for executor, stream in resources.values():
+                executor.shutdown(wait=True, cancel_futures=True)
+                stream.synchronize()
+        finally:
+            del _inference_prefetch_local.resources
+
+
 def _iter_prefetched_cuda_inputs(torch, jobs, materialize, device):
     """Stage one following batch without changing inference jobs or model order."""
 
-    copy_stream = torch.cuda.Stream(device=device)
+    resources = getattr(_inference_prefetch_local, "resources", None)
+    key = (id(torch), str(device))
+    owned = resources is None
+    if owned or key not in resources:
+        copy_stream = torch.cuda.Stream(device=device)
+        executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="breakout-quality-cuda-inputs")
+        if not owned:
+            resources[key] = (executor, copy_stream)
+    else:
+        executor, copy_stream = resources[key]
     compute_stream = torch.cuda.current_stream(device=device)
 
     def stage(positions):
@@ -99,9 +140,7 @@ def _iter_prefetched_cuda_inputs(torch, jobs, materialize, device):
                 ready.record(copy_stream)
         return positions, feature_tensor, context_tensor, ready, (feature_host, context_host)
 
-    with ThreadPoolExecutor(
-        max_workers=1, thread_name_prefix="breakout-quality-cuda-inputs"
-    ) as executor:
+    try:
         pending = executor.submit(stage, jobs[0])
         try:
             for index in range(len(jobs)):
@@ -118,8 +157,11 @@ def _iter_prefetched_cuda_inputs(torch, jobs, materialize, device):
         finally:
             # Drain the one outstanding host job before releasing staging data
             # if a caller's forward or a later materialization raises.
-            executor.shutdown(wait=True, cancel_futures=True)
+            wait((pending,))
             copy_stream.synchronize()
+    finally:
+        if owned:
+            executor.shutdown(wait=True, cancel_futures=True)
 
 
 def strict_parallel_batched_logits(

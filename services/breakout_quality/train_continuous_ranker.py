@@ -200,7 +200,7 @@ from filters.breakout_quality.contract import (
     LABEL_PASS,
     LABEL_REJECT,
 )
-from filters.breakout_quality.inference import strict_parallel_batched_logits
+from filters.breakout_quality.inference import strict_parallel_batched_logits, cuda_inference_prefetch_session
 from filters.breakout_quality.same_date_relations import (
     build_previous_relation_date_indices,
     normalize_relation_date_key,
@@ -866,6 +866,7 @@ def _initialize_ranker_fitting_stage(
     return model, optimizer, grad_scaler, None
 
 
+@cuda_inference_prefetch_session()
 def _train_ranker_fitting_epoch(
     torch,
     model,

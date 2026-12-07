@@ -111,6 +111,38 @@ class CudaInferencePrefetchTest(unittest.TestCase):
                 self.run_inference(True)
         self.assertFalse(any(thread.name.startswith("breakout-quality-cuda-inputs") for thread in threading.enumerate()))
 
+    def test_repeated_predictions_share_bounded_resources_and_exact_bytes(self):
+        expected = self.run_inference(False)
+        rng = torch.cuda.get_rng_state().clone()
+        state = {k:v.clone() for k,v in self.model.state_dict().items()}
+        with inference.cuda_inference_prefetch_session():
+            self.assertFalse(inference._inference_prefetch_local.resources)
+            actual = self.run_inference(True)
+            resources = tuple(inference._inference_prefetch_local.resources.values())
+            self.assertEqual(len(resources),1)
+            for _ in range(40):
+                self.assertEqual(self.run_inference(True).tobytes(),expected.tobytes())
+                self.assertEqual(tuple(inference._inference_prefetch_local.resources.values()),resources)
+            self.assertEqual(actual.tobytes(),expected.tobytes())
+            self.assertEqual(sum(t.name.startswith('breakout-quality-cuda-inputs') for t in threading.enumerate()),1)
+        self.assertFalse(any(t.name.startswith('breakout-quality-cuda-inputs') for t in threading.enumerate()))
+        self.assertTrue(torch.equal(rng,torch.cuda.get_rng_state()))
+        for k,v in state.items():
+            self.assertTrue(torch.equal(v,self.model.state_dict()[k]))
+
+    def test_scoped_failure_drains_and_nested_scope_preserves_owner(self):
+        with inference.cuda_inference_prefetch_session():
+            self.run_inference(True)
+            resources = inference._inference_prefetch_local.resources
+            with inference.cuda_inference_prefetch_session():
+                self.assertIs(inference._inference_prefetch_local.resources,resources)
+                self.assertEqual(self.run_inference(True).tobytes(),self.run_inference(False).tobytes())
+        with self.assertRaisesRegex(RuntimeError,'forward failed'):
+            with inference.cuda_inference_prefetch_session():
+                with patch.object(self.model,'forward',side_effect=RuntimeError('forward failed')):
+                    self.run_inference(True)
+        self.assertFalse(any(t.name.startswith('breakout-quality-cuda-inputs') for t in threading.enumerate()))
+
 
 @unittest.skipUnless(torch is not None, "PyTorch is required for inference equivalence")
 class CpuInferencePrefetchFallbackTest(unittest.TestCase):
