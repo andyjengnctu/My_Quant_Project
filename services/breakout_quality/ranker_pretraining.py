@@ -6,7 +6,7 @@ remain the ordinary ranker APIs. No retired encoder recipe is reactivated.
 """
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from pathlib import Path
 import json
@@ -19,10 +19,47 @@ import pandas as pd
 from core.file_integrity import canonical_json_sha256, compute_file_sha256, exclusive_file_lock
 from core.breakout_quality_runtime import FULL_MODEL_RANK_PRETRAINING_CONTRACT
 from filters.breakout_quality.workflow_io import PROJECT_ROOT
+from filters.breakout_quality.ranker_initialization import state_sha256, apply_pretraining_state
 
 CONTRACT = FULL_MODEL_RANK_PRETRAINING_CONTRACT
 _BUNDLES: dict[tuple, Any] = {}
 _PLANS: dict[tuple, tuple] = {}
+_SOURCE_SECONDS: dict[int, float] = {}
+
+
+@dataclass(frozen=True)
+class RankerPretrainingProvider:
+    """Resolved stage dependency supplied by the canonical data composition root."""
+    profile: Any
+    project_root: Path
+    filter_id: str
+    architecture: str
+    seed: int
+
+    def _validate(self, args):
+        if (args.filter_id != self.filter_id or args.model_architecture != self.architecture
+                or int(args.seed) != self.seed):
+            raise ValueError("Pretraining provider differs from the downstream fitting identity")
+
+    def source_contract(self, *, args, exclusive_cutoff):
+        self._validate(args)
+        return pretraining_source_contract(profile=self.profile, args=args,
+            exclusive_cutoff=exclusive_cutoff, project_root=self.project_root)
+
+    def resolve(self, torch, *, args, plan, exclusive_cutoff):
+        self._validate(args)
+        return resolve_pretraining_checkpoint(torch, profile=self.profile, args=args, plan=plan,
+            exclusive_cutoff=exclusive_cutoff, project_root=self.project_root)
+
+
+def bind_pretraining_provider(bundle, *, project_root, filter_id, model_architecture, seed):
+    """Bind at a composition root; lower FIT/metric owners only consume the provider."""
+    if getattr(bundle.profile, "full_model_pretraining_target_id", None) is None:
+        return bundle
+    if type(seed) is not int or seed <= 0:
+        raise ValueError("Pretraining needs the explicit downstream seed")
+    return replace(bundle, initialization_provider=RankerPretrainingProvider(
+        bundle.profile, Path(project_root).resolve(), str(filter_id), str(model_architecture), seed))
 
 
 def source_stage_profile(profile):
@@ -48,6 +85,7 @@ def _source_bundle(profile, args, root):
     key = (str(root), profile.name, stage.continuous_target_id,
            args.filter_id, args.model_architecture, int(args.seed))
     if key not in _BUNDLES:
+        started = time.perf_counter()
         from filters.breakout_quality.daily_ranker_data import load_daily_universal_ranker_data
         from services.breakout_quality.trade_path_target_source import loader_kwargs_for_trade_path
         kwargs = loader_kwargs_for_trade_path(experiment_profile=stage,
@@ -57,6 +95,7 @@ def _source_bundle(profile, args, root):
             experiment_profile=profile.name, stage_profile=stage,
             preload_feature_bank=False, allow_stale_source=False,
             project_root=root, **kwargs)
+        _SOURCE_SECONDS[id(_BUNDLES[key])] = time.perf_counter() - started
     return _BUNDLES[key]
 
 
@@ -129,20 +168,12 @@ def pretraining_plan(*, profile, args, exclusive_cutoff, project_root=PROJECT_RO
     return result
 
 
-def pretraining_source_contract(*, profile, args, exclusive_cutoff):
-    planned = pretraining_plan(profile=profile, args=args, exclusive_cutoff=exclusive_cutoff)
+def pretraining_source_contract(*, profile, args, exclusive_cutoff, project_root=PROJECT_ROOT):
+    planned = pretraining_plan(profile=profile, args=args, exclusive_cutoff=exclusive_cutoff,
+                              project_root=project_root)
     if planned is None:
         return None
     return {"fitting_identity": planned[3], **planned[2]}
-
-
-def state_sha256(torch, state):
-    digest = sha256()
-    for key, value in sorted(state.items()):
-        tensor = value.detach().cpu().contiguous()
-        digest.update(f"{key}:{tensor.dtype}:{tuple(tensor.shape)}\n".encode())
-        digest.update(tensor.reshape(-1).view(torch.uint8).numpy().tobytes())
-    return digest.hexdigest()
 
 
 def _load_verified(torch, folder, identity, payload):
@@ -163,13 +194,14 @@ def _load_verified(torch, folder, identity, payload):
             "path": model_path}
 
 
-def resolve_pretraining_checkpoint(torch, *, profile, args, plan, exclusive_cutoff):
-    planned = pretraining_plan(profile=profile, args=args, exclusive_cutoff=exclusive_cutoff)
+def resolve_pretraining_checkpoint(torch, *, profile, args, plan, exclusive_cutoff, project_root=PROJECT_ROOT):
+    planned = pretraining_plan(profile=profile, args=args, exclusive_cutoff=exclusive_cutoff,
+                              project_root=project_root)
     if planned is None:
         return None
     bundle, ids, payload, identity = planned
     from filters.breakout_quality.paths import resolve_filter_model_dir
-    folder = resolve_filter_model_dir(PROJECT_ROOT, args.filter_id,
+    folder = resolve_filter_model_dir(project_root, args.filter_id,
         args.model_architecture, profile.name) / "pretraining" / identity
     folder.mkdir(parents=True, exist_ok=True)
     with exclusive_file_lock(folder.parent / (identity + ".lock")):
@@ -205,6 +237,7 @@ def resolve_pretraining_checkpoint(torch, *, profile, args, plan, exclusive_cuto
             "state_sha256": state_sha256(torch, state), "epoch_selection": epoch_selection,
             "selected_epoch": int(epoch_selection["best_epoch"]),
             "final_refit_history": history, "elapsed_seconds": time.perf_counter()-started,
+            "shared_source_preparation_seconds": _SOURCE_SECONDS[id(bundle)],
             "torch_execution": plan.as_manifest_payload()}
         staged_manifest = folder / "manifest.json.pending"
         staged_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
@@ -214,29 +247,3 @@ def resolve_pretraining_checkpoint(torch, *, profile, args, plan, exclusive_cuto
               f"epoch={manifest['selected_epoch']} | elapsed={manifest['elapsed_seconds']:.1f}s", flush=True)
         return _load_verified(torch, folder, identity, payload)
 
-
-def apply_pretraining_state(torch, model, optimizer, initialization, *, stage):
-    """Restore the complete state and witness fresh optimizer/all-layer updates."""
-    if initialization is None:
-        return None
-    state = initialization["state"]
-    model.load_state_dict(state, strict=True)
-    actual = model.state_dict()
-    if (set(actual) != set(state)
-            or not all(torch.equal(actual[key].detach().cpu(), value) for key, value in state.items())
-            or len(optimizer.state) != 0
-            or not all(p.requires_grad for p in model.parameters())):
-        raise RuntimeError("Full-model tensor/BN transfer, Adam reset or trainability failed")
-    optimized = {id(p) for group in optimizer.param_groups for p in group["params"]}
-    if optimized != {id(p) for p in model.parameters()}:
-        raise RuntimeError("Full-model optimizer omits a trainable parameter")
-    manifest = initialization["manifest"]
-    return {"contract": CONTRACT, "stage": stage,
-        "exclusive_cutoff": manifest["contract"]["exclusive_cutoff"],
-        "fitting_identity": manifest["fitting_identity"],
-        "checkpoint_sha256": manifest["checkpoint_sha256"],
-        "state_sha256": state_sha256(torch, actual),
-        "all_tensors_equal": True, "BN_buffers_equal": True,
-        "optimizer_state_entries": 0, "all_layers_trainable": True,
-        "parameter_tensors": len(list(model.parameters())),
-        "buffer_tensors": len(list(model.buffers()))}

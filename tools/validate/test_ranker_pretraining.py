@@ -127,3 +127,22 @@ class FullModelRankInitializationCases(TestCase):
             with self.assertRaises(RuntimeError):
                 capability._load_verified(self.torch,folder,'fixture',{})
 
+    def test_declared_source_requires_resolved_provider(self):
+        from filters.breakout_quality.ranker_initialization import initialization_source_contract
+        bundle=SimpleNamespace(profile=self.profile,initialization_provider=None)
+        with self.assertRaises(ValueError):
+            initialization_source_contract(bundle,args=None,exclusive_cutoff='2019-01-01')
+
+    def test_composition_root_binds_parent_identity_without_changing_data(self):
+        from filters.breakout_quality.continuous_ranker_data import ContinuousRankerDataBundle
+        bundle=ContinuousRankerDataBundle({},pd.DataFrame(),np.empty(0),np.empty((0,300,10)),
+            np.empty(0),pd.DataFrame(),np.empty((0,0)),np.empty(0),np.empty(0),{}, {},self.profile,None)
+        bound=capability.bind_pretraining_provider(bundle,project_root=Path.cwd(),
+            filter_id='fixture',model_architecture='inception_time_v1',seed=42)
+        self.assertIs(bound.raw_target,bundle.raw_target)
+        self.assertIs(bound.feature_bank,bundle.feature_bank)
+        self.assertIs(bound.initialization_provider.profile,self.profile)
+        with self.assertRaises(ValueError):
+            bound.initialization_provider._validate(SimpleNamespace(filter_id='fixture',
+                model_architecture='inception_time_v1',seed=43))
+

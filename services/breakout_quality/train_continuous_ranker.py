@@ -853,16 +853,10 @@ def _initialize_ranker_fitting_stage(
     args,
     plan,
     stage: str,
-    initialization_cutoff=None,
+    initialization=None,
 ):
     """Initialize the current model fitting stage and preserve its return schema."""
-    from services.breakout_quality.ranker_pretraining import (
-        resolve_pretraining_checkpoint, apply_pretraining_state,
-    )
-    initialization = resolve_pretraining_checkpoint(
-        torch, profile=profile, args=args, plan=plan,
-        exclusive_cutoff=initialization_cutoff,
-    )
+    from filters.breakout_quality.ranker_initialization import apply_pretraining_state
     model, optimizer = _new_model_and_optimizer(
         torch,
         feature_count=int(feature_bank.shape[2]),
@@ -4337,6 +4331,7 @@ def select_epoch(
     inner_cutoff: str,
     fit_cutoff: str,
     stage_profile=None,
+    initialization_provider=None,
 ) -> dict[str, Any]:
     profile = stage_profile or get_breakout_quality_experiment_profile(args.experiment_profile)
     research_spec = get_continuous_ranker_research_spec(str(args.experiment_profile))
@@ -4374,6 +4369,12 @@ def select_epoch(
         fit_ids=train_ids,
     )
     raw_r_loss_name, raw_r_delta = _raw_r_loss_options(profile, training_policy)
+    prepared_initialization = None
+    if getattr(profile, "full_model_pretraining_target_id", None) is not None:
+        if initialization_provider is None:
+            raise ValueError("Full-model initialization requires its canonical source provider")
+        prepared_initialization = initialization_provider.resolve(
+            torch, args=args, plan=plan, exclusive_cutoff=inner_cutoff)
     model, optimizer, grad_scaler, initialization = _initialize_ranker_fitting_stage(
         torch,
         feature_bank,
@@ -4384,7 +4385,7 @@ def select_epoch(
         args=args,
         plan=plan,
         stage="inner_train_epoch_selection",
-        initialization_cutoff=inner_cutoff,
+        initialization=prepared_initialization,
     )
     best_epoch = 0
     best_daily_spearman = -math.inf
@@ -4894,6 +4895,7 @@ def fit_final(
     epoch_selection: dict | None = None,
     fit_cutoff: str,
     stage_profile=None,
+    initialization_provider=None,
 ):
     profile = stage_profile or get_breakout_quality_experiment_profile(args.experiment_profile)
     research_spec = get_continuous_ranker_research_spec(str(args.experiment_profile))
@@ -4918,11 +4920,12 @@ def fit_final(
         fit_ids=final_ids,
     )
     raw_r_loss_name, raw_r_delta = _raw_r_loss_options(profile, training_policy)
-    initialization_cutoff = None
+    prepared_initialization = None
     if profile.full_model_pretraining_target_id is not None:
-        if not epoch_selection or not epoch_selection.get("full_model_initialization"):
+        if initialization_provider is None or not epoch_selection or not epoch_selection.get("full_model_initialization"):
             raise ValueError("Full-model refit requires its inner-selection initialization witness")
-        initialization_cutoff = epoch_selection["full_model_initialization"]["exclusive_cutoff"]
+        prepared_initialization = initialization_provider.resolve(torch, args=args, plan=plan,
+            exclusive_cutoff=epoch_selection["full_model_initialization"]["exclusive_cutoff"])
     model, optimizer, grad_scaler, initialization = _initialize_ranker_fitting_stage(
         torch,
         feature_bank,
@@ -4933,7 +4936,7 @@ def fit_final(
         args=args,
         plan=plan,
         stage="full_selection_final_refit",
-        initialization_cutoff=initialization_cutoff,
+        initialization=prepared_initialization,
     )
     if initialization is not None:
         if initialization["checkpoint_sha256"] != epoch_selection["full_model_initialization"]["checkpoint_sha256"]:
