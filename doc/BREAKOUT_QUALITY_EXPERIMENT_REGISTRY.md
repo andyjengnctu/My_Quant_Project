@@ -4,6 +4,8 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+協作與交付方式統一依 `doc/PROJECT_SETTINGS.md` B20；下文「交回原 Chat／獨立讀回／ACK」等敘述保留為當時的交接紀錄，不構成當輪交接或等待要求。
+
 ### 2026-12-08：C234／C235／MR-0025 正式退役；新加權研究在科學契約前停止
 
 使用者明確退役 **SR-C234 Exact／SR-C235 Direct 與獨立 MR-0025 DL 的現行執行資格**。現行狀態為 `USER_DIRECTED_RETIRED / NO_ACTIVE_DL_OR_STRATEGY / NO_RESEARCH_EXECUTION / FIT_V1_REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_TRADING`，優先於下方研究完成時的保留接線狀態。永久 MR／PROFILE／DL／SR IDs、FIT／Replay v1、原始正反結果、checkpoint、PIT scores、manifest 與必要追溯證據保留，不回收編號、不改寫結果。
