@@ -154,8 +154,14 @@ def get_continuous_ranker_execution_recipe(
 ) -> ContinuousRankerExecutionRecipe:
     """Resolve declarative profile identity into the canonical runtime contract."""
 
-    profile_name = normalize_breakout_quality_experiment_profile(experiment_profile)
-    profile = get_breakout_quality_experiment_profile(profile_name)
+    # Internal fitting stages may change the target under their registered
+    # parent's declaration without creating another executable model identity.
+    if isinstance(experiment_profile, str):
+        profile_name = normalize_breakout_quality_experiment_profile(experiment_profile)
+        profile = get_breakout_quality_experiment_profile(profile_name)
+    else:
+        profile_name = normalize_breakout_quality_experiment_profile(experiment_profile.name)
+        profile = experiment_profile
     spec = get_continuous_ranker_research_spec(profile_name)
     if profile.training_objective not in CONTINUOUS_RANKER_TRAINING_OBJECTIVES:
         raise ValueError(f"continuous ranker recipe只接受continuous profile: {profile_name}")

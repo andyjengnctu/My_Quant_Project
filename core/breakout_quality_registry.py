@@ -454,6 +454,7 @@ class BreakoutQualityExperimentProfile:
     raw_r_huber_delta_r: float | None = None
     model_architecture: str | None = None
     encoder_pretraining_profile: str | None = None
+    full_model_pretraining_target_id: str | None = None
     fit_contract_version: int = 1
     score_calibration: str | None = None
     numerical_execution_policy: str = NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT
@@ -515,6 +516,14 @@ class BreakoutQualityExperimentProfile:
             raise ValueError("FIT contract version must be a positive integer")
         if self.encoder_pretraining_profile is not None:
             raise ValueError("Encoder pretraining profiles are retired")
+        if self.full_model_pretraining_target_id is not None:
+            # A stage dependency, not an independent model or a retired encoder recipe.
+            from core.breakout_quality_runtime import get_continuous_ranker_target_policy
+            policy = get_continuous_ranker_target_policy(self.full_model_pretraining_target_id)
+            if (self.full_model_pretraining_target_id == self.continuous_target_id
+                    or self.training_sample_scope != TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS
+                    or not policy.fit_teacher_contract):
+                raise ValueError("Full-model pretraining requires a distinct canonical daily trade target")
         if self.portfolio_score_scale not in {"raw", "daily_percentile"}:
             raise ValueError("unsupported portfolio score scale")
         if self.training_objective == TRAINING_OBJECTIVE_BINARY_CLASSIFICATION:
@@ -652,6 +661,12 @@ class BreakoutQualityExperimentProfile:
             payload["score_calibration"] = self.score_calibration
         if self.fit_contract_version != 1:
             payload["fit_contract_version"] = int(self.fit_contract_version)
+        if self.full_model_pretraining_target_id is not None:
+            from core.breakout_quality_runtime import FULL_MODEL_RANK_PRETRAINING_CONTRACT
+            payload["full_model_pretraining"] = {
+                "target_id": self.full_model_pretraining_target_id,
+                "contract": FULL_MODEL_RANK_PRETRAINING_CONTRACT,
+            }
         if self.numerical_execution_policy != NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT:
             payload["numerical_execution_policy"] = str(self.numerical_execution_policy)
             payload["bf16_backward_retry_scales"] = [

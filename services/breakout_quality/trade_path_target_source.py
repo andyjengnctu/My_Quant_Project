@@ -273,7 +273,7 @@ _RETIRED_TRADE_PATH_CONTRACTS = frozenset({"daily_counterfactual_mintrade40_netr
 
 def registered_trade_path_source(experiment_profile: str) -> TradePathSource | None:
     """Only the canonical runtime policy may select the source capability."""
-    recipe = get_continuous_ranker_execution_recipe(str(experiment_profile))
+    recipe = get_continuous_ranker_execution_recipe(experiment_profile)
     policy = recipe.target_policy
     if policy.materialization_mode != CONTINUOUS_RANKER_TARGET_MATERIALIZATION_DAILY_TRADE_PATH:
         return None
