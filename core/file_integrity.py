@@ -98,6 +98,27 @@ def _windows_file_change_time_ns(path: str | Path) -> int:
         close(handle)
 
 
+def sqlite_manifest_stat_signature(manifest_path: Path, ledger_path: Path) -> tuple[int, ...]:
+    """Local cache hint for an immutable manifest and its SQLite DB/WAL.
+
+    This preserves the publication readers' mtime/size contract. It is not
+    a content identity or permission to bypass their verification on a miss.
+    """
+    manifest_stat = manifest_path.stat()
+    ledger_stat = ledger_path.stat()
+    signature = [
+        int(manifest_stat.st_mtime_ns), int(manifest_stat.st_size),
+        int(ledger_stat.st_mtime_ns), int(ledger_stat.st_size),
+    ]
+    wal_path = Path(f"{ledger_path}-wal")
+    if wal_path.is_file():
+        wal_stat = wal_path.stat()
+        signature.extend((int(wal_stat.st_mtime_ns), int(wal_stat.st_size)))
+    else:
+        signature.extend((0, 0))
+    return tuple(signature)
+
+
 def compute_file_sha256(path: str | Path, *, chunk_size: int = 1024 * 1024) -> str:
     observation = _READ_ONLY_CONTENT_OBSERVATION.get()
     if observation is None:
@@ -478,6 +499,7 @@ def canonical_json_sha256(payload: object, *, length: int | None = None) -> str:
 
 
 __all__ = [
+    "sqlite_manifest_stat_signature",
     "file_content_signature",
     "file_change_signature",
     "atomic_replace_with_retry",

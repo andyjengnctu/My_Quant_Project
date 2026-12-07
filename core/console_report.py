@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from datetime import datetime
-from typing import Iterable, Sequence
+from typing import Callable, Iterable, Sequence
 from zoneinfo import ZoneInfo
 
 from core.display_common import _display_width, _strip_ansi, console_color_enabled
@@ -28,9 +28,13 @@ def paint(text: object, tone: str, *, enabled: bool, bold: bool = False) -> str:
     return terminal_tone(text, tone, enabled=enabled, bold=bold)
 
 
-def _pad(text: object, width: int, *, align: str) -> str:
+def pad_display_cell(
+    text: object, width: int, *, align: str = "left",
+    display_width: Callable[[str], int] = _display_width,
+) -> str:
+    """Pad a cell while preserving the renderer's existing width policy."""
     raw = str(text)
-    padding = max(0, int(width) - _display_width(raw))
+    padding = max(0, int(width) - display_width(raw))
     if align == "right":
         return " " * padding + raw
     if align == "center":
@@ -91,7 +95,7 @@ def render_key_values(
         return ""
     label_width = max(_display_width(label) for label, _value in normalized)
     return "\n".join(
-        f"{_pad(label, label_width, align='left')}{separator}{value}"
+        f"{pad_display_cell(label, label_width, align='left')}{separator}{value}"
         for label, value in normalized
     )
 
@@ -154,7 +158,7 @@ def render_table(
         max_width = None if max_column_widths is None else max_column_widths[index]
         widths.append(min(natural_width, int(max_width)) if max_width is not None else natural_width)
     header_line = "  ".join(
-        _pad(value, widths[index], align="left")
+        pad_display_cell(value, widths[index], align="left")
         for index, value in enumerate(header_text)
     )
     separator_line = "  ".join("-" * width for width in widths)
@@ -162,7 +166,7 @@ def render_table(
     for row in body:
         if max_column_widths is None:
             body_lines.append("  ".join(
-                _pad(value, widths[index], align=aligns[index])
+                pad_display_cell(value, widths[index], align=aligns[index])
                 for index, value in enumerate(row)
             ))
             continue
@@ -173,7 +177,7 @@ def render_table(
         ]
         for line_index in range(max(map(len, wrapped_cells))):
             body_lines.append("  ".join(
-                _pad(
+                pad_display_cell(
                     cell_lines[line_index] if line_index < len(cell_lines) else "",
                     widths[index],
                     align=aligns[index],
@@ -270,6 +274,7 @@ __all__ = [
     "compact_console_enabled",
     "console_color_enabled",
     "paint",
+    "pad_display_cell",
     "project_relative_display_path",
     "render_title",
     "render_menu_item", "render_menu_inline",

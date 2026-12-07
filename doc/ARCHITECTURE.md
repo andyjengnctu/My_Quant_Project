@@ -100,9 +100,9 @@ project/
 │  ├─ portfolio_entry_selection_common.py # Binary／Continuous共用resource-aware search
 │  ├─ portfolio_entry_selection_max_dl.py # Max-DL／feasible-ascent search
 │  ├─ portfolio_entries.py            # reserved order fill／missed-buy／extended-signal cleanup state transition
-│  ├─ console_report.py               # 全專案簡易console格式SSOT
+│  ├─ console_report.py               # 全專案簡易console格式與儲存格補齊 SSOT；消費端保留自身字寬政策
 │  ├─ path_utils.py                   # 跨平台path判定／project-relative顯示path SSOT
-│  ├─ file_integrity.py               # file／canonical-JSON hash SSOT
+│  ├─ file_integrity.py               # file／canonical-JSON hash、容錯 JSON 讀取及 SQLite manifest／DB／WAL 快取提示 SSOT
 │  ├─ process_lock.py                 # local process-owned SQLite mutex；跨 thread/process，預設不等待，可選有限等待
 │  ├─ serialization_utils.py          # 共用output text／JSON-native serialization SSOT
 │  ├─ runtime_utils.py                # 共用runtime／environment flag helper

@@ -7,8 +7,9 @@ never builds or relabels the Dataset itself.
 
 from __future__ import annotations
 
+from core.file_integrity import load_json_object_or_none
+
 from dataclasses import dataclass
-import json
 from pathlib import Path
 from typing import Any
 
@@ -39,16 +40,6 @@ class DatasetReadiness:
     summary: dict[str, Any] | None
 
 
-def _read_json_object(path: Path) -> dict[str, Any] | None:
-    if not path.is_file():
-        return None
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return None
-    return payload if isinstance(payload, dict) else None
-
-
 def collect_dataset_readiness(
     project_root: str | Path,
     *,
@@ -76,7 +67,7 @@ def collect_dataset_readiness(
     if missing:
         full_rebuild_reasons.append(f"dataset 工件缺少: {', '.join(missing)}")
 
-    summary = _read_json_object(paths.summary)
+    summary = load_json_object_or_none(paths.summary, encoding="utf-8-sig")
     if summary is None:
         full_rebuild_reasons.append("dataset_summary.json 缺少、損壞或不是 JSON object")
         return DatasetReadiness(

@@ -9,6 +9,8 @@ and does not define today's execution pool.
 """
 from __future__ import annotations
 
+from core.file_integrity import sqlite_manifest_stat_signature as _overlay_batch_stat_signature
+
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,27 +63,6 @@ _TRADING_OVERLAY_BATCH_CACHE: OrderedDict[
     tuple[str, str],
     tuple[tuple[int, ...], VerifiedTradingOverlayBatch | None],
 ] = OrderedDict()
-
-
-def _overlay_batch_stat_signature(manifest_path: Path, ledger_path: Path) -> tuple[int, ...]:
-    manifest_stat = manifest_path.stat()
-    ledger_stat = ledger_path.stat()
-    signature = [
-        int(manifest_stat.st_mtime_ns),
-        int(manifest_stat.st_size),
-        int(ledger_stat.st_mtime_ns),
-        int(ledger_stat.st_size),
-    ]
-    # SQLite can retain recent writes in WAL before checkpointing the main DB.
-    # Completed batches are immutable, but include WAL evidence in the cache
-    # signature so any unexpected post-publication mutation invalidates reuse.
-    wal_path = Path(f"{ledger_path}-wal")
-    if wal_path.is_file():
-        wal_stat = wal_path.stat()
-        signature.extend((int(wal_stat.st_mtime_ns), int(wal_stat.st_size)))
-    else:
-        signature.extend((0, 0))
-    return tuple(signature)
 
 
 def _load_verified_overlay_batch(

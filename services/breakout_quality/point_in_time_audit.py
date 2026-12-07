@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from core.report_style import finite_number
+
 from core.compare_csv_storage import detail_exists
 from core.compare_csv_reader import read_detail_csv
 
@@ -796,16 +798,6 @@ def _fmt_percent(value: Any, digits: int = 2) -> str:
     return f"{numeric * 100.0:.{digits}f}%"
 
 
-def _finite_number(value: Any) -> float | None:
-    if value is None or isinstance(value, bool):
-        return None
-    try:
-        numeric = float(value)
-    except (TypeError, ValueError):
-        return None
-    return numeric if math.isfinite(numeric) else None
-
-
 def _signed_tone(value: Any) -> str:
     return tone_for_signal(signal_for_signed_value(value))
 
@@ -1111,8 +1103,8 @@ def render_console_summary(payload: dict[str, Any], *, color: bool = False) -> s
             + paint(
                 _fmt_percent(classification.get("top_score_decile_pass_share")),
                 _signed_tone(
-                    (_finite_number(classification.get("top_score_decile_pass_share")) or 0.0)
-                    - (_finite_number(classification.get("overall_pass_share")) or 0.0)
+                    (finite_number(classification.get("top_score_decile_pass_share")) or 0.0)
+                    - (finite_number(classification.get("overall_pass_share")) or 0.0)
                 ),
                 enabled=color,
                 bold=True,

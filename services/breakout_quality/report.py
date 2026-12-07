@@ -27,6 +27,7 @@ from filters.breakout_quality.paths import (
     resolve_filter_report_markdown_path,
 )
 from core.console_report import (
+    pad_display_cell,
     console_color_enabled,
     paint as console_paint,
     print_artifact_paths,
@@ -180,17 +181,6 @@ def _display_width(text: str) -> int:
     return width
 
 
-def _pad_display(text: str, width: int, *, align: str = "left") -> str:
-    raw = str(text)
-    missing = max(0, int(width) - _display_width(raw))
-    if align == "right":
-        return " " * missing + raw
-    if align == "center":
-        left = missing // 2
-        return " " * left + raw + " " * (missing - left)
-    return raw + " " * missing
-
-
 def _render_ascii_table(
     headers: list[str],
     rows: list[list[object]],
@@ -227,7 +217,7 @@ def _render_ascii_table(
             for column_index, lines in enumerate(split_cells):
                 line = lines[line_index] if line_index < len(lines) else ""
                 align = "center" if header else normalized_aligns[column_index]
-                cells.append(f" {_pad_display(line, widths[column_index], align=align)} ")
+                cells.append(f" {pad_display_cell(line, widths[column_index], align=align, display_width=_display_width)} ")
             rendered.append("|" + "|".join(cells) + "|")
 
     append_row([str(cell) for cell in headers], header=True)

@@ -19,6 +19,72 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class SourceInventoryProofTests(unittest.TestCase):
+    def test_sqlite_cache_hint_tracks_manifest_database_and_wal(self):
+        import os
+        from core.file_integrity import sqlite_manifest_stat_signature
+        from services.market_data.provider_snapshot_repository import _ready_archive_stat_signature
+        from services.trading.market_data_v2_view import _overlay_batch_stat_signature
+
+        with TemporaryDirectory() as temporary:
+            manifest, ledger = Path(temporary) / "manifest.json", Path(temporary) / "ledger.db"
+            manifest.write_bytes(b"a")
+            ledger.write_bytes(b"bb")
+            os.utime(manifest, ns=(1_000_000_000, 1_000_000_000))
+            os.utime(ledger, ns=(2_000_000_000, 2_000_000_000))
+            readers = (sqlite_manifest_stat_signature, _ready_archive_stat_signature,
+                       _overlay_batch_stat_signature)
+            for read in readers:
+                self.assertEqual(read(manifest, ledger), (1_000_000_000, 1, 2_000_000_000, 2, 0, 0))
+            wal = Path(str(ledger) + "-wal")
+            wal.write_bytes(b"ccc")
+            os.utime(wal, ns=(3_000_000_000, 3_000_000_000))
+            for read in readers:
+                self.assertEqual(read(manifest, ledger),
+                                 (1_000_000_000, 1, 2_000_000_000, 2, 3_000_000_000, 3))
+            wal.unlink()
+            for read in readers:
+                self.assertEqual(read(manifest, ledger)[-2:], (0, 0))
+
+    def test_padding_preserves_ambiguous_width_and_combining_characters(self):
+        from core.console_report import pad_display_cell
+        from services.breakout_quality.report import _display_width as wide_ambiguous
+
+        value = "中·e\u0301"
+        self.assertEqual(pad_display_cell(value, 8, align="center"), "  " + value + "  ")
+        self.assertEqual(pad_display_cell(value, 8, align="center", display_width=wide_ambiguous),
+                         " " + value + "  ")
+        colored = "\x1b[31m" + value + "\x1b[0m"
+        self.assertEqual(pad_display_cell(colored, 8, align="right"), "    " + colored)
+        self.assertEqual(pad_display_cell(colored, 0, align="center"), colored)
+
+    def test_optional_json_reader_preserves_encoding_and_nonobject_policy(self):
+        from core.file_integrity import load_json_object_or_none
+
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "payload.json"
+            self.assertIsNone(load_json_object_or_none(path))
+            path.write_text('{"name":"中文"}', encoding="utf-8-sig")
+            self.assertIsNone(load_json_object_or_none(path))
+            self.assertEqual(load_json_object_or_none(path, encoding="utf-8-sig"), {"name": "中文"})
+            for text in ("[]", "null", "{broken"):
+                path.write_text(text, encoding="utf-8")
+                self.assertIsNone(load_json_object_or_none(path))
+
+    def test_schedule_end_dates_and_date_coercion_remain_consistent(self):
+        from datetime import date, datetime
+        from core.active_param_ensemble import coerce_trade_date
+        from core.rolling_oos_params import build_active_param_schedule, get_active_params_for_date
+
+        payload = {
+            "params_by_effective_date": {"2020": {"high_len": 5}, "2021-01-01": {"high_len": 10}},
+            "summary": {"oos_period": "2020-01-01 ~ 2021-06-30"},
+        }
+        records = build_active_param_schedule(payload)
+        self.assertEqual([record["effective_end_date"] for record in records],
+                         [date(2020, 12, 31), date(2021, 6, 30)])
+        self.assertEqual(get_active_params_for_date(payload, datetime(2020, 7, 1)), {"high_len": 5})
+        self.assertEqual(coerce_trade_date("2021"), date(2021, 1, 1))
+
     def tearDown(self):
         replay.portfolio_candidate_execution_sha256.cache_clear()
         full_truth.truth_producer_fingerprint.cache_clear()

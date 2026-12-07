@@ -37,7 +37,8 @@ from config.strategy_compare import (
     STRATEGY_COMPARE_UPSIDE_REALIZATION_PATH_PROFILE,
     STRATEGY_COMPARE_UPSIDE_REALIZATION_R_THRESHOLDS,
 )
-from core.console_report import project_relative_display_path
+from core.console_report import pad_display_cell, project_relative_display_path
+from core.file_integrity import load_json_object_or_none
 from core.display_common import _display_width
 from core.report_metrics import (
     R_ANALYSIS_GROUPED_SECTIONS,
@@ -1400,7 +1401,7 @@ def _diagnostic_error_reason(exc: BaseException, *, project_root: Path) -> str:
 def pair_upside_realization_refresh_required(pair_dir: Path) -> bool:
     """Return whether a reusable score-ranking pair needs diagnostic/report backfill."""
 
-    payload = _read_json(Path(pair_dir) / "strategy_comparison.json")
+    payload = load_json_object_or_none(Path(pair_dir) / "strategy_comparison.json")
     if not isinstance(payload, dict):
         return True
     metadata = dict(payload.get("metadata") or {})
@@ -1522,16 +1523,6 @@ def backfill_pair_upside_realization_diagnostic(
 flatten_candidate_replay_rows = _flatten_candidate_replay_rows
 
 # Human-readable aggregate report reuse layer.
-def _read_json(path: Path) -> dict[str, Any] | None:
-    if not path.is_file():
-        return None
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return None
-    return payload if isinstance(payload, dict) else None
-
-
 def _resolve_status_file(root: Path, status: dict[str, Any], dl_id: str, key: str) -> Path | None:
     row = (((status.get("dl_sources") or {}).get(dl_id) or {}).get("files") or {}).get(key) or {}
     raw = str(row.get("path") or "").strip()
@@ -1545,7 +1536,7 @@ def _selection_pit_prediction_row(
     *, root: Path, status: dict[str, Any], dl_id: str, source: Any
 ) -> dict[str, Any]:
     path = _resolve_status_file(root, status, dl_id, "audit")
-    payload = _read_json(path) if path is not None else None
+    payload = load_json_object_or_none(path) if path is not None else None
     if payload is None:
         return {
             "dl_id": dl_id,
@@ -1581,7 +1572,7 @@ def _continuous_prediction_row(
     *, root: Path, status: dict[str, Any], dl_id: str, source: Any
 ) -> dict[str, Any]:
     path = _resolve_status_file(root, status, dl_id, "report")
-    payload = _read_json(path) if path is not None else None
+    payload = load_json_object_or_none(path) if path is not None else None
     if payload is None:
         return {
             "dl_id": dl_id,
@@ -2066,17 +2057,6 @@ def _format_r_analysis_value(value: Any, metric: RAnalysisMetricSpec) -> str:
     return _fmt(value, digits=metric.digits, unit=metric.unit)
 
 
-def _pad_cell(text: str, width: int, *, align: str = "left") -> str:
-    value = str(text)
-    padding = max(0, int(width) - _display_width(value))
-    if align == "right":
-        return " " * padding + value
-    if align == "center":
-        left = padding // 2
-        return " " * left + value + " " * (padding - left)
-    return value + " " * padding
-
-
 def _render_grouped_table(headers_top: list[str], headers_bottom: list[str], rows: list[list[str]]) -> str:
     column_count = len(headers_bottom)
     widths = []
@@ -2086,7 +2066,7 @@ def _render_grouped_table(headers_top: list[str], headers_bottom: list[str], row
     def join_line(values: list[str], *, centers: set[int] | None = None) -> str:
         centers = centers or set()
         return "  ".join(
-            _pad_cell(value, widths[idx], align="center" if idx in centers else "left")
+            pad_display_cell(value, widths[idx], align="center" if idx in centers else "left")
             for idx, value in enumerate(values)
         )
     separator = "  ".join("-" * width for width in widths)
@@ -2346,11 +2326,11 @@ def render_upside_survival_summary_table(
         widths.append(max(_display_width(value) for value in values))
     separator = "  ".join("-" * width for width in widths)
     lines = [
-        "  ".join(_pad_cell(str(header), widths[index]) for index, header in enumerate(headers)),
+        "  ".join(pad_display_cell(str(header), widths[index]) for index, header in enumerate(headers)),
         separator,
     ]
     lines.extend(
-        "  ".join(_pad_cell(str(value), widths[index]) for index, value in enumerate(row))
+        "  ".join(pad_display_cell(str(value), widths[index]) for index, value in enumerate(row))
         for row in body
     )
     lines.extend([
@@ -2434,11 +2414,11 @@ def render_upside_realization_summary_table(
         widths.append(max(_display_width(value) for value in values))
     separator = "  ".join("-" * width for width in widths)
     lines = [
-        "  ".join(_pad_cell(str(header), widths[index]) for index, header in enumerate(headers)),
+        "  ".join(pad_display_cell(str(header), widths[index]) for index, header in enumerate(headers)),
         separator,
     ]
     lines.extend(
-        "  ".join(_pad_cell(str(value), widths[index]) for index, value in enumerate(row))
+        "  ".join(pad_display_cell(str(value), widths[index]) for index, value in enumerate(row))
         for row in body
     )
     if unavailable:
@@ -2514,11 +2494,11 @@ def render_first_passage_summary_table(
     separator = "  ".join("-" * width for width in widths)
     lines = [
         "First-Passage Realization（+kR＝Pure-MFE target R；同日保守視為risk／stop先發生）",
-        "  ".join(_pad_cell(str(header), widths[index]) for index, header in enumerate(headers)),
+        "  ".join(pad_display_cell(str(header), widths[index]) for index, header in enumerate(headers)),
         separator,
     ]
     lines.extend(
-        "  ".join(_pad_cell(str(value), widths[index]) for index, value in enumerate(row))
+        "  ".join(pad_display_cell(str(value), widths[index]) for index, value in enumerate(row))
         for row in body
     )
     return "\n".join(lines)

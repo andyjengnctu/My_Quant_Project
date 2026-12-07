@@ -6,6 +6,8 @@ but neither domain may mutate it or silently substitute its own lifecycle state.
 """
 from __future__ import annotations
 
+from core.file_integrity import sqlite_manifest_stat_signature as _ready_archive_stat_signature
+
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,24 +61,6 @@ _READY_ARCHIVE_CACHE: OrderedDict[
     tuple[str, str],
     tuple[tuple[int, ...], ReadyProviderSnapshotArchive],
 ] = OrderedDict()
-
-
-def _ready_archive_stat_signature(snapshot_path: Path, ledger_path: Path) -> tuple[int, ...]:
-    snapshot_stat = snapshot_path.stat()
-    ledger_stat = ledger_path.stat()
-    signature = [
-        int(snapshot_stat.st_mtime_ns),
-        int(snapshot_stat.st_size),
-        int(ledger_stat.st_mtime_ns),
-        int(ledger_stat.st_size),
-    ]
-    wal_path = Path(f"{ledger_path}-wal")
-    if wal_path.is_file():
-        wal_stat = wal_path.stat()
-        signature.extend((int(wal_stat.st_mtime_ns), int(wal_stat.st_size)))
-    else:
-        signature.extend((0, 0))
-    return tuple(signature)
 
 
 def find_latest_ready_provider_snapshot(project_root) -> tuple[Path, dict[str, Any]] | None:

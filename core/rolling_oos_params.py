@@ -7,6 +7,9 @@ from datetime import date, datetime, timedelta
 from typing import Any, Mapping
 
 from core.active_param_ensemble import (
+    coerce_trade_date as _coerce_trade_date,
+    _payload_effective_end_map,
+    _payload_summary_oos_end,
     load_json_file,
     parse_effective_date as _parse_effective_date,
     ACTIVE_PARAM_ENSEMBLE_SCHEMA_TYPE,
@@ -58,45 +61,6 @@ def load_rolling_oos_param_set(path: str | os.PathLike[str]) -> dict:
             f"rolling OOS 參數組缺少 params_by_oos_year / params_by_effective_date / params_ensemble_by_effective_date: {path}"
         )
     return payload
-
-
-def _coerce_trade_date(value: Any) -> date:
-    if hasattr(value, "to_pydatetime"):
-        value = value.to_pydatetime()
-    return _parse_effective_date(value)
-
-
-def _payload_effective_end_map(payload: Mapping[str, Any]) -> dict[str, date]:
-    end_by_start: dict[str, date] = {}
-    for item in list(payload.get("folds") or []):
-        if not isinstance(item, Mapping):
-            continue
-        raw_start = item.get("effective_start") or item.get("oos_start_date")
-        raw_end = item.get("effective_end") or item.get("oos_end_date")
-        if not raw_start or not raw_end:
-            continue
-        try:
-            start_date = _parse_effective_date(raw_start).isoformat()
-            end_by_start[start_date] = _parse_effective_date(raw_end)
-        except ValueError:
-            continue
-    return end_by_start
-
-
-def _payload_summary_oos_end(payload: Mapping[str, Any]) -> date | None:
-    summary = payload.get("summary") if isinstance(payload.get("summary"), Mapping) else {}
-    candidates = [summary.get("oos_end_date"), payload.get("oos_end_date")]
-    oos_period = str(summary.get("oos_period") or payload.get("oos_period") or "").strip()
-    if "~" in oos_period:
-        candidates.append(oos_period.split("~")[-1].strip())
-    for raw in candidates:
-        if not raw:
-            continue
-        try:
-            return _parse_effective_date(raw)
-        except ValueError:
-            continue
-    return None
 
 
 def build_active_param_ensemble_schedule(payload: Mapping[str, Any]) -> list[dict]:
