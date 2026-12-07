@@ -11,6 +11,36 @@
 - 純工程修補、Test Suite／synthetic、REUSE／RUN 事故、匯入路徑、相容層、選單格式、commit、ZIP／SHA 清單及過時研究待辦，**不得新增至本文件**。若 Bug 改變研究結果的有效性，只在受影響研究旁記一次有效性更正。
 - 後續每個研究只增補一筆短的結果與決策；完整巨大表格若已有正式 `result.md`／signed manifest 可只保留關鍵指標及正式工件定位，不重貼逐輪 Console。
 
+## 2026-12-08 MR-0027 Daily NetPnL Rank 預訓練後事件 NetPnL 全模型微調：Seed42 六折與 Exact／Direct
+
+**固定研究。** MR-0027 FIT v1、C238 Exact 對 C123／C239 Direct 對 C124，共用一個 final rank DL；控制 MR-0006／MR-13CO FIT v2。唯一 treatment bundle 為 canonical TrueDaily Min/P16 full-cycle broker NetPnL Rank 預訓練，再以 CO 原合法成熟 event-derived NetPnL 全模型微調，包含新增 Daily 監督與額外 updates，不能宣稱隔離額外更新數效果。原 scalar margin、phase-local 同日 percentile gain、full-list Delta-NDCG、stock＋0050 300×10 InceptionTime、date batches、optimizer／超參數／選模、P16／費稅／Broker-Cash／Selector／exit／funding 不變。無 Positive gate、融合、pair sampling 或凍結層。歷史 CQ／CR、CU／CT／C135／C136、MR-0020 的相關負面／不同契約證據保留；本輪查重不視為它們已證明新假說有效。
+
+**來源與 PIT。** 每折預訓練 exclusive cutoff=下游 24M inner-validation 起點（2019～2024 各 01-01），自身另作早於該 cutoff 的 24M 時序 validation／選模／完整 refit。完整合法成熟 Daily refit 列=`367891/439355/524298/602045/691590/777175`，selected epochs=`1/1/1/2/1/1`；不按 ticker 抽一窗、不以 Breakout 篩第一階段母體。次一市場 session prior-close 單次限價、到期未成交／未成熟／缺合法真值均 NULL，自然完整週期與同 Seed date-effective historical Min/P16 owner 保全。4504 組完整 ticker×cutoff-only 真值與 8000 個實際 feature prefix 視窗、18 phase source invariance 對回；相依股票日／重疊視窗／trade origins／pairs／folds 不當獨立樣本。預訓練 fitting 合計 `676.5s`；共用 source preparation=`89.8s`，只計一次。
+
+**實際微調。** 六折原 CO source／ordered truth／counts／cutoff／model spec／科學訓練設定一致；inner selection 與 final refit 均由同一該折預訓練 checkpoint 重新初始化，實際全 tensor／BN 相等、Adam empty、全層 trainable。fine-tune selected epochs=`3/1/1/3/1/1`；proper selected-epoch validation daily rho 六折 CO=`0.040711/0.021851/0.071090/0.121084/-0.003815/0.047542`、新=`0.096200/0.008508/0.067692/0.126943/0.021475/0.060788`。final-refit validation sidecars 已有訓練重疊，不當獨立 validation。630589／630589 PIT，coverage100%，missing／extra／duplicate皆0；2021-01-01～2026-03-02，partial2026，迭代研究 OOS 不回饋 fitting／selection。
+
+**原生 Model Gate。** 原生共同完整週期 Target N=72249，CO→新 pooled rho=`0.039302→-0.021563`、daily rho=`0.042648→0.050531`；正 rho 年 `3/6→3/6`、正 Top–Bottom spread 年 `3/6→2/6`。CO Gate=`FAIL`，新 Gate=`FAIL`；四條件與原始值完整保留，不由工程或策略績效改判。
+
+**Standard SOP（CO→新）。** 原共通 40D price-evaluation eligible cohort，與原生完整週期 Target cohort 分帳；Top10 金額為 Teacher reference sizing，不是 portfolio 實際 PnL。Global／Breakout Top10 競爭日分別 `1145/309`；完整 K-boundary／decile spread、fold／year 原值保留於工件。
+
+| scope | 共同N | 排名日 | strict pairs | daily rho | pooled rho | pair | NDCG10 | Top10 NetPnL TWD | Lift TWD |
+|---|---|---|---|---|---|---|---|---|---|
+| Global | 68770 | 1197 | 2963813 | 0.049304→0.055385 | 0.040935→-0.014054 | 0.509044→0.509530 | 0.581963→0.581467 | 2133.76→1566.19 | 293.08→-274.48 |
+| Breakout | 10202 | 1011 | 91605 | 0.027810→0.015506 | 0.039557→-0.006625 | 0.508831→0.508144 | 0.622777→0.624219 | 4044.13→3356.36 | 243.48→-444.30 |
+
+| 同Selector／Seed42 | RoMD | Return % | MDD % | EV(A) R | Mean exposure % | Win % | Payoff | Trades |
+|---|---|---|---|---|---|---|---|---|
+| Exact C123→C238 | 10.579591→4.670172 | 134.960653→63.288153 | 12.756598→13.551467 | 0.690993→0.545321 | 91.415483→91.757311 | 40.175953→41.176471 | 3.497848→2.556593 | 341→340 |
+| Direct C124→C239 | 4.129720→2.318019 | 83.440641→53.694372 | 20.204813→23.163802 | 0.478109→0.370961 | 77.286957→78.346124 | 36.450839→34.491315 | 3.105570→3.005838 | 417→403 |
+
+**供給、成交與現金。** Exact 平均可下單 `78.771635→69.488782`，供給缺口日 `29→34`；共同／控制獨有／新獨有交易=`123/218/217`，PnL 差=`-73699.32+417404.18−1060429.86=-716725.00 TWD`。 Direct 平均可下單 `72.448718→61.786859`，供給缺口日 `33→40`；共同／控制獨有／新獨有交易=`74/343/329`，PnL 差=`4355.11+528752.61−830570.41=-297462.69 TWD`。 四臂 Round-Trip、canonical Broker-Cash 買賣費稅／rebates 與 equity−initial capital 均 integer-milli 精確對回；期末股數0、負 available cash／預留超現金列均0，initial risk 直接讀 execution trace。這是政策路徑帳務對帳，不識別純 ranking／sizing／exit／same-cash 獨立因果。Exact K/R0、Direct No-K/No-R0 各依原契約，不新增 0.5 門檻。
+
+**年度（控制／新並列）。** Exact 2021～partial2026 return% 控制=`14.650256/2.230457/64.599913/5.132666/8.415621/6.851511`、新=`12.632097/-0.519611/26.724500/7.380345/4.704088/2.283602`。 Direct 2021～partial2026 return% 控制=`16.787443/-6.730260/62.040400/1.295398/-5.244632/8.278393`、新=`5.763075/-4.909099/25.396560/6.793395/6.090676/7.566665`。 2026 不當完整年度。
+
+**結果與停止。** `SEED42_SIX_FOLDS_COMPLETE / MODEL_GATE_FAIL / CONTROLLED_EXACT_AND_DIRECT_COMPLETE / RESULT_AVAILABLE / NO_PROMOTION / STOP_NO_FOLLOWUP`。本輪固定契約的 Seed42 迭代研究 OOS 不支持改善 Breakout 排序及兩 Selector 績效；兩臂 RoMD／return／EV(A) 下降、MDD 增加。Global daily rho／pair、Breakout NDCG@10、Exact 勝率及部分年度的改善保留為正證據，不替代負面主要結果。模型品質與 Exact／Direct 各自保留全部正、負、混合指標；工程完成或單臂較好不代替另一臂，不平均兩 Selector。單 Seed42 與迭代 OOS 不證明跨 Seed 泛化，也不推論所有預訓練方法皆無效；沒有新四 Seed FIT／Replay、市場 Oracle、Trading／promotion、下一研究，亦不自行退役本模型。MR-0025／C234／C235、MR-0026／C236／C237 持續退役，歷史 IDs／FIT／Replay／原始正反工件保留。
+
+完整六折 pretrain／fine-tune、proper validation、原 native Gate／Standard SOP、逐年／成交／現金、frozen contract、source／input hashes 與中文報告：`outputs/research/breakout_quality/experiments/daily_netpnl_rank_transfer_20261208/scientific_result.json`，SHA256=`99b32f487e1be49479071c7e1b96f3951b7b39fc684d072359b9965b2c2fd2d4`；同目錄 `research_report_zh_TW.txt` 及三張配對圖。本機 ignored 大工件沒有自動上傳 GitHub；本輪一次結果交付後停止。
+
 ## 2026-12-08 MR-0026 Min/P16 雙座標 Delta-NDCG：Seed42 六折與配對 Exact／Direct 完成
 
 **2026-12-08 使用者退役決策。** C236 Exact／C237 Direct 及其獨立 MR-0026 DL 的現行註冊、訓練／推論／比較與 Summary 接線已正式退役，不再具 current 執行資格。永久 IDs、FIT／Replay v1、以下全部原始正反數值、frozen contract、checkpoint、PIT scores、交易／現金與研究工件保留；不重算、不改判、不回收編號。專屬雙座標 Delta-NDCG 組合實作同步移除；現役 MR-0008／MR-13CX 的雙座標及 MR-0006 的 scalar Delta-NDCG 共用能力保留。
