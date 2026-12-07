@@ -4,6 +4,14 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-08：C238／C239／MR-0027 使用者指示正式退役
+
+使用者明確退役 **SR-C238 Exact／SR-C239 Direct 與獨立 MR-0027 DL 的現行執行資格**。現行狀態為 `USER_DIRECTED_RETIRED / NO_ACTIVE_DL_OR_STRATEGY / NO_RESEARCH_EXECUTION / FIT_V1_REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_TRADING`，優先於下方研究完成時保留 research 身分的歷史狀態。永久 MR／PROFILE-daily_netpnl_pretrained_event_netpnl_rank_v1／DL-CONT0027-ROLL／SR IDs、FIT／Replay v1、原始正反結果、六折 final FIT、六個輔助預訓練 checkpoint、PIT scores、frozen contract、來源 hashes 與完整工件保留，不回收編號、不改寫研究結果。
+
+目前此獨立 profile 的策略 consumers 僅 C238／C239。實體移除其 profile 常數、訓練 registration、research spec、CONT0027_ROLL source、兩策略 runtime、兩 contrasts／啟用項與 Summary bindings；Training Model 回到原 MR-0006／MR-13CO FIT v2。完整模型預訓練及初始化 provider 僅 MR-0027 使用，連同其 optional runtime／data／FIT／trainer 接線、專屬 helper、測試與清單描述刪除，不保留 inactive stub 或可直接重啟分支。
+
+現役 MR-0008／MR-13CX 的雙座標比較、原 scalar Delta-NDCG、InceptionTime、canonical TrueDaily／event-derived NetPnL Teacher、共用 feature／phase source／pair membership、Exact／Direct 與 Broker-Cash 保留原語意；七項 Research 工作流程與 PROJECT_SETTINGS 不變。本輪僅執行退役與工程驗收，既有科學結果不重算，不新增 FIT／Replay、四 Seed、市場 Oracle、Trading、promotion 或後續研究。唯一 Experiment Log 在原 MR-0027 結果旁記錄退役決策。
+
 ### 2026-12-08：MR-0027 Daily NetPnL Rank 預訓練 → 事件 NetPnL Rank 全模型微調（正式授權）
 
 本輪唯一新假說：先以廣泛 Daily Min/P16 真實模擬交易完整週期淨損益排序取得初始化，再以 MR-0006／MR-13CO FIT v2 原合法成熟 event-derived full-cycle canonical broker NetPnL 全模型微調。原 CO final target 是 event-derived，不是 TrueDaily。歷史 CQ／CR 為 T40／MFE40→Positive，CU／CT／C135／C136 為直接轉用，MR-0020 為交替多任務；保留其負面／相關證據，不當成本研究已有效。凍結契約與 1972 份全 refs 治理／宣告查重後，未見完全同契約實測；26 項合成與既有 PIT tests、139 項獨立 baseline/current 共用契約／數值觀察、六折 source／phase／CO ordered-truth 前檢，以及完整 ticker×cutoff-only Daily 真值與實際特徵 prefix invariance 均合法通過，才由原最高 numeric MR=0026／SR-C237 正式配置 **MR-0027／PROFILE-daily_netpnl_pretrained_event_netpnl_rank_v1／DL-CONT0027-ROLL／SR-C238 Exact／SR-C239 Direct**，FIT／Replay 各 v1。沿用 ARCH-inception_time_v1；不回收歷史 IDs，不復活任何退役 MR。

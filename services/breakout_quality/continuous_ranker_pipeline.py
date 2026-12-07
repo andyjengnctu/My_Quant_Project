@@ -210,10 +210,6 @@ def load_continuous_ranker_data(
     bundle = load_profile_continuous_ranker_data(
         **kwargs, feature_price_source=alternate, feature_trade_count_source=activity,
     )
-    from services.breakout_quality.ranker_pretraining import bind_pretraining_provider
-    bundle = bind_pretraining_provider(bundle,
-        project_root=kwargs.get("project_root", Path(__file__).resolve().parents[2]),
-        filter_id=filter_id, model_architecture=model_architecture, seed=seed)
     # Publish only a disposable post-replay diagnostic projection from this
     # canonical model data producer. No FIT, score or Replay may read it.
     if (kwargs.get("target_materializer") is not None
@@ -363,8 +359,6 @@ def select_epoch(
         information_cutoff=information_cutoff,
         inner_cutoff=inner_cutoff,
         fit_cutoff=fit_cutoff,
-        **({"initialization_provider": bundle.initialization_provider}
-           if getattr(bundle, "initialization_provider", None) is not None else {}),
     )
 
 
@@ -394,8 +388,6 @@ def fit_final(
         progress_callback=progress_callback,
         epoch_selection=epoch_selection,
         fit_cutoff=fit_cutoff,
-        **({"initialization_provider": bundle.initialization_provider}
-           if getattr(bundle, "initialization_provider", None) is not None else {}),
     )
 
 

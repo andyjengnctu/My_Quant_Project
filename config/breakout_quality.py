@@ -113,8 +113,8 @@ BREAKOUT_QUALITY_WORKFLOW_EXPERIMENT_PROFILE = "daily_universal_no_time_full_lis
 # the same per-seed formal Min ROOS execution truth being compared by Oracle.
 # AI: Retired study removed; retain the current canonical NetPnL control.
 BREAKOUT_QUALITY_MODEL_RESEARCH_MODEL_PROFILE = (
-    'MR-0027',
-    'daily_netpnl_pretrained_event_netpnl_rank_v1',
+    'MR-13CO',
+    'daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise',
 )
 # Compatibility alias for call sites that only need the executable profile slug.
 BREAKOUT_QUALITY_MODEL_RESEARCH_EXPERIMENT_PROFILE = (

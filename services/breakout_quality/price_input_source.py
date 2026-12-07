@@ -27,9 +27,6 @@ def load_daily_universal_ranker_data_with_price_source(**kwargs):
     activity = resolve_trade_count_feature_source(
         model_architecture=kwargs["model_architecture"], project_root=root,
     )
-    bundle = load_daily_universal_ranker_data(
+    return load_daily_universal_ranker_data(
         **kwargs, feature_price_source=alternate, feature_trade_count_source=activity,
     )
-    from services.breakout_quality.ranker_pretraining import bind_pretraining_provider
-    return bind_pretraining_provider(bundle, project_root=root,
-        filter_id=kwargs["filter_id"], model_architecture=kwargs["model_architecture"], seed=seed)

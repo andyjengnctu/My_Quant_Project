@@ -1493,11 +1493,6 @@ def build_daily_forward_fitting_identity(
     fit_samples = mintrade40_fit_sample_sha256(bundle, forward_selection_ids, phase_cutoff=phase_cutoff)
     if fit_samples is not None:
         source['formal_mintrade40_fit_samples_sha256'] = fit_samples
-    from filters.breakout_quality.ranker_initialization import initialization_source_contract
-    initialization = initialization_source_contract(bundle, args=args,
-        exclusive_cutoff=split_report["inner_validation_start_date"])
-    if initialization is not None:
-        source["full_model_initialization"] = initialization
     return {
         "filter_id": str(filter_id),
         "model_architecture": str(model_architecture),

@@ -345,7 +345,6 @@ DAILY_UNIVERSAL_FULL_HORIZON_MAE_GATED_MFE_T40_PAIRWISE_PROFILE = "daily_univers
 DAILY_UNIVERSAL_FORMAL_MINTRADE40_NETR_PAIRWISE_PROFILE = "daily_universal_formal_mintrade40_netr_per_seed_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PAIRWISE_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise"
 FORMAL_MINTRADE_NETPNL_DECISION_CONTEXT_PROFILE = "daily_formal_mintrade_fullcycle_netpnl_decision_context_full_list_ndcg_pairwise"
-DAILY_NETPNL_PRETRAINED_EVENT_NETPNL_RANK_PROFILE = 'daily_netpnl_pretrained_event_netpnl_rank_v1'
 DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_positive_binary"
 FULLTRADE_NETPNL_POSITIVE_PROFILE = "daily_universal_formal_fulltrade_fullcycle_netpnl_positive_binary"
 FULLTRADE_NETPNL_RANK_PROFILE = "daily_universal_formal_fulltrade_fullcycle_netpnl_full_list_ndcg_pairwise"
@@ -455,7 +454,6 @@ class BreakoutQualityExperimentProfile:
     raw_r_huber_delta_r: float | None = None
     model_architecture: str | None = None
     encoder_pretraining_profile: str | None = None
-    full_model_pretraining_target_id: str | None = None
     fit_contract_version: int = 1
     score_calibration: str | None = None
     numerical_execution_policy: str = NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT
@@ -517,14 +515,6 @@ class BreakoutQualityExperimentProfile:
             raise ValueError("FIT contract version must be a positive integer")
         if self.encoder_pretraining_profile is not None:
             raise ValueError("Encoder pretraining profiles are retired")
-        if self.full_model_pretraining_target_id is not None:
-            # A stage dependency, not an independent model or a retired encoder recipe.
-            from core.breakout_quality_runtime import get_continuous_ranker_target_policy
-            policy = get_continuous_ranker_target_policy(self.full_model_pretraining_target_id)
-            if (self.full_model_pretraining_target_id == self.continuous_target_id
-                    or self.training_sample_scope != TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS
-                    or not policy.fit_teacher_contract):
-                raise ValueError("Full-model pretraining requires a distinct canonical daily trade target")
         if self.portfolio_score_scale not in {"raw", "daily_percentile"}:
             raise ValueError("unsupported portfolio score scale")
         if self.training_objective == TRAINING_OBJECTIVE_BINARY_CLASSIFICATION:
@@ -662,12 +652,6 @@ class BreakoutQualityExperimentProfile:
             payload["score_calibration"] = self.score_calibration
         if self.fit_contract_version != 1:
             payload["fit_contract_version"] = int(self.fit_contract_version)
-        if self.full_model_pretraining_target_id is not None:
-            from core.breakout_quality_runtime import FULL_MODEL_RANK_PRETRAINING_CONTRACT
-            payload["full_model_pretraining"] = {
-                "target_id": self.full_model_pretraining_target_id,
-                "contract": FULL_MODEL_RANK_PRETRAINING_CONTRACT,
-            }
         if self.numerical_execution_policy != NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT:
             payload["numerical_execution_policy"] = str(self.numerical_execution_policy)
             payload["bf16_backward_retry_scales"] = [
@@ -885,17 +869,6 @@ _EXPERIMENT_PROFILES = {
         continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
         loss_name="pairwise_logistic",
         epoch_selection_metric="mean_daily_spearman",
-        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
-        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture="inception_time_v1",
-    ),
-    DAILY_NETPNL_PRETRAINED_EVENT_NETPNL_RANK_PROFILE: BreakoutQualityExperimentProfile(
-        name=DAILY_NETPNL_PRETRAINED_EVENT_NETPNL_RANK_PROFILE, optimizer_name="adam",
-        training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
-        training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
-        continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
-        full_model_pretraining_target_id="true_daily_universal_mintrade_fulltrade_netpnl_v1",
-        loss_name="pairwise_logistic", epoch_selection_metric="mean_daily_spearman",
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
@@ -1504,24 +1477,6 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
         pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
         selection_pit_authorized=True,
         current_time_validation_authorized=True,
-    ),
-    DAILY_NETPNL_PRETRAINED_EVENT_NETPNL_RANK_PROFILE: ContinuousRankerResearchSpec(
-        profile_name=DAILY_NETPNL_PRETRAINED_EVENT_NETPNL_RANK_PROFILE, model_research_id='MR-0027',
-        experiment_name='MR-0027 Daily淨損益排序預訓練後事件淨損益全模型微調', phase='0027',
-        trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
-        target_description="Unchanged MR-0006 FIT v2 event-derived same-seed historical Min/P16 full-cycle canonical broker NetPnL; natural maturity and NULL rules.",
-        objective_description=(
-            "Full legal mature canonical TrueDaily Min/P16 NetPnL rank pool before each downstream 24M inner cutoff. "
-            "Canonical temporal validation and full pre-cutoff refit; transfer every parameter and BN buffer to both "
-            "downstream inner selection and final refit from the same per-fold checkpoint. Fresh Adam, all layers updated. "
-            "Original scalar margin, phase-local percentile gain, full-list Delta-NDCG, 300x10 stock+0050 InceptionTime, "
-            "whole-date batches, hyperparameters and epoch selection. Added Daily data/updates are part of the treatment. "
-            "One final rank DL shared by Exact and Direct; no Positive gate, frozen layers, fusion or OOS fitting."
-        ),
-        metric_scope="all_stock_days_formal_mintrade_fullcycle_netpnl_rank_with_daily_initialization",
-        score_semantic_id="daily_formal_mintrade_fullcycle_netpnl_rank",
-        pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
-        selection_pit_authorized=True, current_time_validation_authorized=True,
     ),
     DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE: ContinuousRankerResearchSpec(
         profile_name=DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE,

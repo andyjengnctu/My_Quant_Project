@@ -13,6 +13,8 @@
 
 ## 2026-12-08 MR-0027 Daily NetPnL Rank 預訓練後事件 NetPnL 全模型微調：Seed42 六折與 Exact／Direct
 
+**2026-12-08 使用者退役決策。** C238 Exact／C239 Direct 及其獨立 MR-0027 DL 的現行註冊、訓練／推論／比較與 Summary 接線已正式退役；無其他現役 consumer 的完整模型預訓練／初始化實作及專屬測試一併刪除。永久 IDs、FIT／Replay v1、以下全部原始正反結果、六折 final 與輔助預訓練 checkpoint、PIT scores、frozen contract、來源 hashes 及完整工件保留，不重算、不改判、不回收編號。現役模型共用 primitive 保留；本退役決策優先於下方研究完成時未自行退役的歷史敘述。
+
 **固定研究。** MR-0027 FIT v1、C238 Exact 對 C123／C239 Direct 對 C124，共用一個 final rank DL；控制 MR-0006／MR-13CO FIT v2。唯一 treatment bundle 為 canonical TrueDaily Min/P16 full-cycle broker NetPnL Rank 預訓練，再以 CO 原合法成熟 event-derived NetPnL 全模型微調，包含新增 Daily 監督與額外 updates，不能宣稱隔離額外更新數效果。原 scalar margin、phase-local 同日 percentile gain、full-list Delta-NDCG、stock＋0050 300×10 InceptionTime、date batches、optimizer／超參數／選模、P16／費稅／Broker-Cash／Selector／exit／funding 不變。無 Positive gate、融合、pair sampling 或凍結層。歷史 CQ／CR、CU／CT／C135／C136、MR-0020 的相關負面／不同契約證據保留；本輪查重不視為它們已證明新假說有效。
 
 **來源與 PIT。** 每折預訓練 exclusive cutoff=下游 24M inner-validation 起點（2019～2024 各 01-01），自身另作早於該 cutoff 的 24M 時序 validation／選模／完整 refit。完整合法成熟 Daily refit 列=`367891/439355/524298/602045/691590/777175`，selected epochs=`1/1/1/2/1/1`；不按 ticker 抽一窗、不以 Breakout 篩第一階段母體。次一市場 session prior-close 單次限價、到期未成交／未成熟／缺合法真值均 NULL，自然完整週期與同 Seed date-effective historical Min/P16 owner 保全。4504 組完整 ticker×cutoff-only 真值與 8000 個實際 feature prefix 視窗、18 phase source invariance 對回；相依股票日／重疊視窗／trade origins／pairs／folds 不當獨立樣本。預訓練 fitting 合計 `676.5s`；共用 source preparation=`89.8s`，只計一次。

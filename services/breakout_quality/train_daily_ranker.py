@@ -1132,8 +1132,6 @@ def run(args) -> int:
             information_cutoff=str(bundle.outer_policy["selection_end_date"]),
             inner_cutoff=str(split.report["inner_validation_start_date"]),
             fit_cutoff=str(bundle.outer_policy["oos_start_date"]),
-            **({"initialization_provider": bundle.initialization_provider}
-               if getattr(bundle, "initialization_provider", None) is not None else {}),
         )
         selected_epoch = int(epoch_selection["best_epoch"])
         model, final_history = ranker_api.fit_final(
@@ -1149,8 +1147,6 @@ def run(args) -> int:
             phase_label="Daily Selection完整重訓",
             epoch_selection=epoch_selection,
             fit_cutoff=str(bundle.outer_policy["oos_start_date"]),
-            **({"initialization_provider": bundle.initialization_provider}
-               if getattr(bundle, "initialization_provider", None) is not None else {}),
         )
         fitted_model_action = "BUILD"
         trainable_parameter_count = count_trainable_parameters(model)

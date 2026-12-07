@@ -34,7 +34,6 @@ class ContinuousRankerDataBundle:
     outer_policy: dict[str, Any]
     profile: Any
     model_spec: Any
-    initialization_provider: Any = None
 
 
 def build_same_date_percentile_targets(

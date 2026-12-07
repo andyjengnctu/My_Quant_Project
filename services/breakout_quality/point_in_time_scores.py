@@ -599,11 +599,6 @@ def _fold_contract_payload(args, bundle, fold, ids: dict[str, Any]) -> dict[str,
     fit_samples = mintrade40_fit_sample_sha256(bundle, ids['final_ids'], phase_cutoff=fold["score_start"])
     if fit_samples is not None:
         payload['source_contract']['formal_mintrade40_fit_samples_sha256'] = fit_samples
-    from filters.breakout_quality.ranker_initialization import initialization_source_contract
-    initialization = initialization_source_contract(bundle, args=args,
-        exclusive_cutoff=ids["validation_start"])
-    if initialization is not None:
-        payload["source_contract"]["full_model_initialization"] = initialization
 
     if args.train_window_months is not None:
         payload["training_settings"]["train_window_months"] = int(args.train_window_months)

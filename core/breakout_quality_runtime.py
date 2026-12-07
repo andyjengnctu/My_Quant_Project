@@ -414,7 +414,6 @@ CONTINUOUS_RANKER_TARGET_CONTEXT_TRANSFORM_PREDICTED_SAFETY_MFE = (
 CONTINUOUS_RANKER_TARGET_CONTEXT_TRANSFORM_PRESERVE_PURE_MFE = "preserve_pure_mfe"
 
 CONTINUOUS_RANKER_BATCH_MODE_SHUFFLED = "shuffled_unique_group_batches"
-FULL_MODEL_RANK_PRETRAINING_CONTRACT = "phase_exclusive_full_model_rank_initialization_v1"
 CONTINUOUS_RANKER_BATCH_MODE_DATE_COHERENT = "whole_date_pack_no_date_split"
 CONTINUOUS_RANKER_TARGET_BUILDER_PERCENTILE = "percentile"
 CONTINUOUS_RANKER_TARGET_BUILDER_SCALAR_PAIRWISE = "scalar_pairwise"
@@ -1262,7 +1261,6 @@ class ContinuousRankerExecutionRecipe:
     output_schema: BreakoutQualityOutputSchema
     historical_pit_authorized: bool
     current_time_validation_authorized: bool
-    full_model_pretraining_target_id: str | None = None
     @property
     def pairwise_reduction(self) -> str | None:
         return self.objective_policy.pairwise_reduction
@@ -1287,8 +1285,6 @@ class ContinuousRankerExecutionRecipe:
                 self.current_time_validation_authorized
             ),
         }
-        if self.full_model_pretraining_target_id is not None:
-            payload["full_model_pretraining_target_id"] = self.full_model_pretraining_target_id
         return payload
 
 @lru_cache(maxsize=1)
@@ -2117,7 +2113,6 @@ def build_continuous_ranker_execution_recipe(
         current_time_validation_authorized=bool(
             spec.current_time_validation_authorized
         ),
-        full_model_pretraining_target_id=getattr(profile, "full_model_pretraining_target_id", None),
 
     )
 
