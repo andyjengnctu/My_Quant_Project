@@ -4,6 +4,16 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-07：真實 Min/P16 NetPnL 機率式成對比較（使用者正式授權）
+
+配號前核對 main `be295a8ceec454f1f6c052705b60bc5426cfd1c1`、本 Registry 全部永久 ID、Experiment Log、現行 config／runtime 與全 refs 查重：numeric MR 已占至 MR-0024，策略已占至 C233，沒有相同 NetPnL × probabilistic-pairwise 正式模型。首次正式配置 **MR-0025（單一獨立 DL，FIT v1）**、**PROFILE-daily_universal_formal_mintrade_fullcycle_netpnl_probabilistic_pairwise_v1**、**DL-CONT0025-ROLL / CONT0025_ROLL**、**SR-C234 Exact / SR-C235 Direct（各 Replay v1）**；沿用現役 `ARCH-inception_time_v1` 的既有雙座標比較 capability，不新增 architecture identity。控制為 **MR-0006／MR-13CO FIT v2**，主要 contrasts 為 `C123-C234`、`C124-C235`，正式差值皆 right−left。
+
+唯一 treatment 是將 CO 的 full-list Delta-NDCG scalar RankNet 學習整包替換為 MR-0008／MR-13CX 既有機率式成對比較：同日合法成熟且不相等的真實 broker NetPnL pair，`Pij=sigmoid(ui-uj+ui*vj-vi*uj)`，全體合法 pair 等權 Bernoulli loss；self／tie／missing 排除，無 subsampling、target-gap／NDCG 權重、Positive gate、人工融合或新 threshold。唯一 score 為對當日完整 PIT score-eligible 股票母體的非自身預期勝出比例，singleton 沿用原 0.5；不是 P(NetPnL>0)，不以 0.5 拒單。此研究識別整包學習機制替換，不能分別歸因 interaction、pair weighting 或 score mapping。
+
+Target／Teacher 完全沿用 CO：`daily_formal_mintrade_fullcycle_netpnl_per_seed_v1`、同 Seed 原 historical Min＋P16、canonical broker 費稅／reference sizing、自然完整週期、合法終點與 NULL／maturity；不加人工40／60D截斷，不把未知／未成交／未成熟填零。保留原 daily-universal unique ticker/date、stock＋0050 300×10、InceptionTime、Adam／lr／batch／clip／patience／epoch 與 Seed42。canonical expanding annual Rolling／24M validation／六折／2021-01-01～2026-03-02 不變，各 phase percentile、pair source 及 Teacher 必須在各自 cutoff 前合法；內部單調 percentile 只可保留原 NetPnL order／tie，不可混用其他 Target。epoch 仍 Validation Mean Daily Spearman、原生 MSE 同分規則。既有可重用模型／參數／策略依完整身分 REUSE，不額外訓練 MR-0008。
+
+先保全原始 hashes、核對六折三階段成熟 rows／同日 pairs／日期分布及 PIT，再由原七項工作、canonical FIT／PIT、Standard Model Compare／SOP、Strategy Compare 與 Summary 執行。工程正式 PASS、原生 Model Gate 與兩 Selector 的實際策略結果分帳；完整合法的品質 FAIL 仍按已授權 controlled single-seed conversion 各完成一次 C234／C235，絕不改判 Model PASS。Exact 維持 K/R0，Direct 維持 No-K/No-R0 與原 tie-break；分別保留 RoMD／return／MDD／EV(A)／曝險／供給／現金證據及逐折／逐年正負結果。OOS 為迭代研究證據，禁止回饋 fitting／selection。缺必要來源或新科學決策即 BLOCKED，不自行猜測或放寬 Gate。完成即交回原 Chat 獨立讀回；四 Seed、Oracle、市場 promotion／Trading 與下一研究未授權。初始狀態=`REGISTERED / PRE_FIT_CONTRACT_FROZEN / PAIR_PREFLIGHT_PENDING / NO_NEW_FIT / QUALITY_UNTESTED_NULL / NO_TRADING`；唯一完整契約與後續工件位於 `outputs/research/breakout_quality/experiments/netpnl_probabilistic_pairwise_20261207/`。
+
 ### 2026-12-07：策略與對應 DL 同步退役 — 更正先前工程範圍誤解
 
 使用者澄清既有規則一直是「策略退役，對應 DL 也退役」。先前將 C224／C225、C226／C227、C230／C231、C232／C233 限為僅策略退役並保留模型執行資格，是工程解讀錯誤；本節更正並優先於下文歷史的「模型保留」敘述。永久 MR／DL／SR identity、FIT／Replay 版本、正反結果與歷史工件繼續保留，不回收編號。
