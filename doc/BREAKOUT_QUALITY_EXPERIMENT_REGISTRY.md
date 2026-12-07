@@ -14,6 +14,8 @@
 
 科學凍結SHA256=`a7ffdd96223ce47c7c8d9355f2f299fde293797b00de7a2854e19d0efa2253f1`；完整契約、前檢、18組原始IDs、source／input hashes與後續成果位於 `outputs/research/breakout_quality/experiments/netpnl_probabilistic_delta_ndcg_20261208/formal_seed42/`。初始狀態=`REGISTERED / PRE_FIT_CONTRACT_FROZEN / SYNTHETIC_AND_PAIR_PREFLIGHT_PASS / NO_NEW_FIT / QUALITY_UNTESTED_NULL / NO_TRADING`。完成即交回原Chat獨立讀回並停止；四Seed新FIT／Replay、市場Oracle、promotion、Trading與下一輪研究均未授權，舊四Seed僅能按完整身分REUSE且不能代表新模型robustness。
 
+**本輪實測完成（優先於上述初始未FIT狀態）：`SEED42_SIX_FOLDS_COMPLETE / MODEL_GATE_FAIL / CONTROLLED_EXACT_AND_DIRECT_COMPLETE / RESULT_AVAILABLE_PENDING_REVIEW / NO_PROMOTION / STOP_NO_FOLLOWUP`。** 六個FIT v1、epochs=`5/1/6/1/1/1`，630,589筆PIT／coverage100%，缺漏／重複／額外均0；18個phase與54項實際FIT共同契約／來源hash／model spec檢查相符。原15模型、36策略REUSE，僅C236／C237各RUN一次。C123→C236 Exact RoMD `10.579591→5.253269`，C124→C237 Direct `4.129720→3.950958`；Model Gate與兩策略結果獨立，不以工程PASS或單一策略改判。完整正反、SOP、逐年、交易與cash milli對帳由唯一Experiment Log及 `outputs/research/breakout_quality/experiments/netpnl_probabilistic_delta_ndcg_20261208/formal_seed42/scientific_result.json` 持有，SHA256=`94a99ebd1fe07d6066f4784e2726dc179655fe1afff28410511cc2767f769cdb`。現行模型及兩策略只保留research資格，沒有自動promotion／退役／四Seed／市場Oracle／Trading或下一研究；完成交回原Chat獨立分析。
+
 ### 2026-12-08：C234／C235／MR-0025 正式退役；新加權研究在科學契約前停止
 
 使用者明確退役 **SR-C234 Exact／SR-C235 Direct 與獨立 MR-0025 DL 的現行執行資格**。現行狀態為 `USER_DIRECTED_RETIRED / NO_ACTIVE_DL_OR_STRATEGY / NO_RESEARCH_EXECUTION / FIT_V1_REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_TRADING`，優先於下方研究完成時的保留接線狀態。永久 MR／PROFILE／DL／SR IDs、FIT／Replay v1、原始正反結果、checkpoint、PIT scores、manifest 與必要追溯證據保留，不回收編號、不改寫結果。
