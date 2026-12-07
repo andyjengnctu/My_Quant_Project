@@ -371,8 +371,8 @@ def _fold_group_ids(
         "validation_start": validation_start,
         "history_start": history_start,
     }
-    from filters.breakout_quality.phase_supervision import phase_source
-    source = phase_source(bundle.group_table)
+
+    source = None
     if source is not None:
         ids["train_ids"] = source.legal_ids(exclusive_cutoff=validation_start, start=history_start)
         ids["validation_ids"] = source.legal_ids(exclusive_cutoff=score_start, start=max(

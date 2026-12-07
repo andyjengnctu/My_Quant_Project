@@ -13,7 +13,9 @@
 
 ## 2026-12-05／06 MR-0024 Lognormal–Asinh：品質 Gate FAIL，Exact／Direct 整體皆未勝 CO
 
-**2026-12-07 使用者決策。** 使用者明確退役 C232 Exact／C233 Direct 的現行策略執行與比較接線；MR-0024 模型保留。以下原始 Seed42 六折正反結果、Model Gate FAIL、永久 ID 與全部歷史工件保留，不因退役重算或改判；現行策略生命週期以 Registry 的 2026-12-07 條目為準。
+**退役範圍更正（2026-12-07）。** 使用者澄清策略退役一直包含對應 DL；C232／C233 與 MR-0024 的現行可執行註冊、訓練及比較接線均退役。原文「模型保留」屬先前工程範圍誤解，僅永久歷史 identity／FIT／Replay、原始正反結果與工件保留；以下實測數值不改寫。現行生命週期以 Registry 更正條目為準。
+
+**2026-12-07 使用者決策。** C232 Exact／C233 Direct 已退役；先前保留 MR-0024 模型執行資格的工程解讀已依上述範圍更正。以下原始 Seed42 六折正反結果、Model Gate FAIL、永久 ID 與全部歷史工件保留，不因退役重算或改判；現行策略生命週期以 Registry 的 2026-12-07 條目為準。
 
 **固定契約與已完成範圍。** 使用者後續明確授權解除原 pre-FIT BLOCKED，正式單一 MR-0024 FIT v1／C232 Exact 對 C123／C233 Direct 對 C124，兩臂共享同一 DL；控制 MR-0006 CO FIT v2，原 stock＋0050 300×10 InceptionTime、same-seed Min/P16 Teacher、完整 Broker NetPnL、Broker-Cash／費稅／交易規則固定。唯一主方案 `U~Lognormal, T=ceil(U)`、`asinh(Y*/s)|T~Normal(alpha+beta log T,sigmaY²)`，自然完成用時間質量×精確 integer-milli cell 質量，合法設限僅 survival，完整無限尾端；唯一 signed-TWD score 為條件於 canonical fill 的完整週期期望 NetPnL 之有界誤差計算，無 Positive gate／MR-0023 分數／人工融合。事前數值參數化與假說依 Registry，本次未以 OOS 調整。Seed42 六折 FIT／630,589 PIT scores 完成，coverage=100%；新 Exact／Direct 已依正式 completed-quality-FAIL 可受控 replay 契約各完成實測。
 
@@ -41,6 +43,8 @@
 **決策：`BLOCKED_CONTRACT_UNRESOLVED_BEFORE_ID_ALLOCATION_OR_FIT / QUALITY_UNTESTED_NULL`。** 來源可觀察性不等於唯一分布已確定；CO pairwise order 與 MR-0023 二類 geometric likelihood 都不能唯一給出連續 `f(Y|T,X)`、支撐／尾端或 scalar ranking mapping。唯一必要決策是事前核准一份完整 joint-distribution／score 規格（含 broker 金額觀測、censor assumptions；如用 marginal pairwise，另明定 comparison dependence／aggregation）。沒有新 MR／SR 配號、FIT／inference／Replay；新模型逐折品質、calibration／Top-K、策略 RoMD／return／MDD／EV(A)／exposure／supply 全為 NULL，不以工程驗證或 MR-0023 的相對改善代替新模型證據。完整前檢與來源見 `outputs/research/breakout_quality/experiments/distributional_survival_ranking_20261205/pre_fit_identifiability.json` 及同目錄 `pre2021_source_availability.json`；未執行四 Seed、Oracle、Trading promotion 或自動下一研究。
 
 ## 2026-12-05 MR-0023 Competing Risks Positive：相對 CP 品質改善，絕對 Gate 與兩策略 RoMD 未通過
+
+**退役範圍更正（2026-12-07）。** 使用者澄清策略退役一直包含對應 DL；C230／C231 與 MR-0023 的現行可執行註冊、訓練及比較接線均退役。原文「模型保留」屬先前工程範圍誤解，僅永久歷史 identity／FIT／Replay、原始正反結果與工件保留；以下實測數值不改寫。現行生命週期以 Registry 更正條目為準。
 
 **固定對照。** 新正式單一 DL MR-0023 FIT v1，原 stock＋0050 300×10 InceptionTime／主要設定、same-seed Min/P16、自然完整 broker NetPnL>0；以事前凍結兩因 geometric 全正整數時間 likelihood 取代 CE，合法行政設限、無限解析尾端、嚴格 NULL／資訊日／PIT。沿用使用者確認的年度 expanding Rolling／24M validation，Seed42 六折新 FIT=6，epoch=`2/1/4/1/1/1`，共同 OOS scores=630,589、coverage=100%；MR-0008 FIT v1 rank、p>0.5、selector／P16／交易條件不變，C230對C222、C231對C223。八個 as-of 來源通過；67,424筆自然事件原淨利／出場日完全一致。最後自然 duration最長350、>60D共25,101列，未作40/60D截斷；齊一hazard／條件獨立censor／無永久不完成atom仍是模型假設。
 
@@ -6045,6 +6049,8 @@ C107−C96 ΔRoMD=−1.426933、ΔMDD=+0.810523pp；C109−C96=−3.210651、+1.
 
 ## 2026-12-03 MR-0019：CX 單一 BCE＋B_t endpoint mask，Seed42 Exact／Direct 配對結果
 
+**退役範圍更正（2026-12-07）。** 使用者澄清策略退役一直包含對應 DL；C224／C225 與 MR-0019 的現行可執行註冊、訓練及比較接線均退役。原文「模型保留」屬先前工程範圍誤解，僅永久歷史 identity／FIT／Replay、原始正反結果與工件保留；以下實測數值不改寫。現行生命週期以 Registry 更正條目為準。
+
 **控制與唯一變數。** MR-0019／FIT v1 對 MR-0008（MR-13CX FIT v1），同 300×10 stock＋0050 InceptionTime、完整 T40／maturity、daily-universal features／samples、兩座標反對稱 Bernoulli BCE、Adam／seed／batch／equal-pair reduction、原 inner-validation 選模與 refit；只將合法 strict pairs 的監督 mask 改為資訊日前綴固定 high_len 原始突破聯集 B_t 的兩端皆為成員，分子／有效 pair 分母共同 mask，零 pair batch 保留 forward 且不更新 optimizer。Inference 仍對全體合法同日股票取 expected pair-win fraction，無 λ／額外 loss／threshold／B_t 子榜單。C224 Exact／C225 Direct 只在 C222／C223 換 Rank FIT，MR-0007／MR-13CP FIT v4、`positive_p_positive` 嚴格 >0.5、同 Seed／日期 P16、資訊日／延續／缺值／0050、Selector／現金／持倉／掛單成交／費稅／退出均保持。C125／C126、C147／C148、C96 為背景參照，不能代替強控制。期間 frozen 2021-01-01～2026-03-02，Seed42。
 
 **模型。** 六折 selected epochs=`[3, 1, 1, 2, 2, 1]`，630,589/630,589 coverage，Global／Breakout 成熟列 608,204／17,346；Model Gate=PASS。原 CX 的 15 項共同 FIT 欄位逐折相同；48 組 original-CX default／mask-all loss、gradient、score parity bitwise exact。26 個實際 epochs 的 pair／零 batch／optimizer 分母均一致；分日／fold／epoch 明細由正式來源與結果 evidence 持有。下列歷史 MR-0017 僅讀凍結工件，current eligibility 仍 RETIRED。
@@ -6074,7 +6080,9 @@ Global／Breakout Daily ρ 與 Pair 相對 CX 改善，但 Global 每日 Top-10 
 
 ## 2026-12-03 MR-0020：Positive＋Daily T40 同步交替多任務，C226／C227 Seed42 配對結果
 
-使用者明確授權只退役 C224／C225 的現行策略接線；永久 IDs、Replay v1／結果與 MR-0019 identity／FIT v1 工件保留，沒有將 MR-0019 退役。新 MR-0020／FIT v1、CONT0020_ROLL、C226 Exact／C227 Direct 各 Replay v1；歷史查重未見同一 joint scientific identity。共享原 300×10 stock＋0050 InceptionTime，primary 沿 MR-0007／CP FIT v4 的成熟 P16 full-cycle NetPnL>0 CE，六折 ordered FIT sample SHA／same-seed teacher 完全相同；auxiliary scalar Head 對額外 Daily stock-days 學原 canonical continuous T40 raw R、完整 maturity、SmoothL1 beta=1R。事前唯一固定每批 primary→等 batch-size auxiliary 的 1:1 Adam 更新，無人工 λ 或不同單位 loss 加總；抽樣／Head／shared Adam／BatchNorm 是明列 treatment，非 loss 單變因或 CQ/CR 的預訓練。只按原 primary validation CE/Brier 選 epoch，選定 `[2,2,1,3,2,2]`；輔助不作交易輸出。
+**退役範圍更正（2026-12-07）。** 使用者澄清策略退役一直包含對應 DL；C226／C227 與 MR-0020 的現行可執行註冊、訓練及比較接線均退役。原文「模型保留」屬先前工程範圍誤解，僅永久歷史 identity／FIT／Replay、原始正反結果與工件保留；以下實測數值不改寫。現行生命週期以 Registry 更正條目為準。
+
+早先工程僅移除 C224／C225 策略接線而保留 MR-0019 模型註冊，屬已更正的範圍誤解；永久 IDs、Replay v1／結果與 MR-0019 identity／FIT v1 工件保留。新 MR-0020／FIT v1、CONT0020_ROLL、C226 Exact／C227 Direct 各 Replay v1；歷史查重未見同一 joint scientific identity。共享原 300×10 stock＋0050 InceptionTime，primary 沿 MR-0007／CP FIT v4 的成熟 P16 full-cycle NetPnL>0 CE，六折 ordered FIT sample SHA／same-seed teacher 完全相同；auxiliary scalar Head 對額外 Daily stock-days 學原 canonical continuous T40 raw R、完整 maturity、SmoothL1 beta=1R。事前唯一固定每批 primary→等 batch-size auxiliary 的 1:1 Adam 更新，無人工 λ 或不同單位 loss 加總；抽樣／Head／shared Adam／BatchNorm 是明列 treatment，非 loss 單變因或 CQ/CR 的預訓練。只按原 primary validation CE/Brier 選 epoch，選定 `[2,2,1,3,2,2]`；輔助不作交易輸出。
 
 frozen 2021-01-01～2026-03-02、Seed42 六折，primary/auxiliary 皆依法在各 phase cutoff 前成熟。新模型 630,589 唯一 PIT scores／100% coverage；主、輔各 2,782,834 row supervision、總 optimizer 55,706 次，兩 task trunk／Head 皆實測 nonzero gradient，inactive Head 為零。Global 成熟 NetPnL cohort 72,249、Breakout 10,985；與 CP 相同真值／cohort，分類補充使用既有 metric owner，正式 SOP schema 不變。
 
@@ -6119,7 +6127,7 @@ Rank 固定 MR-0008／CX FIT v1，僅 Positive CP→新 joint；C226 vs C222 同
 
 ## 2026-12-03 CP conditioned on CX：一次性唯讀增量／時間穩定性與 C226／C227 退役
 
-使用者只授權 C226／C227 精準退役及本研究。兩臂退出 active roster／runtime／contrasts／consumer；永久 ID、Replay v1、原始正負結果與所有工件保留。MR-0020 identity／FIT v1／模型註冊保留，無 active strategy consumer 的展示由 Summary 派生；其他現行策略及 Trading 不變。
+使用者只授權 C226／C227 精準退役及本研究。兩臂退出 active roster／runtime／contrasts／consumer；永久 ID、Replay v1、原始正負結果與所有工件保留。MR-0020 identity／FIT v1／歷史工件保留，先前誤留的現行模型註冊已同步退役；其他現行策略及 Trading 不變。
 
 **固定契約。** MR-0007／MR-13CP FIT v4 `positive_p_positive`、MR-0008／MR-13CX FIT v1 原 full-universe expected pair-win score，Seed42 六折，2021-01-01～2026-03-02；只讀原正式 P16 full-cycle broker NetPnL 及 C147／C148／C222／C223 候選／admission／execution。分組與四個決策出口先凍結，無訓練／refit／rescore／market Replay／Optimizer／Oracle／新四 Seed。相同 ticker × information date × origin × candidate type × actionable date 配對；同日比較同時固定資訊日及可執行日。分組用事前 CX 四分位／Top1／Top10 與原嚴格 p>0.5，不作閾值或擬合。
 

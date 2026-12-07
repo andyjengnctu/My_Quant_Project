@@ -56,8 +56,8 @@ def mintrade40_fit_sample_sha256(bundle: Any, ordered_group_ids: Any, *, phase_c
     maturity, or ticker/position truth MUST invalidate weight reuse even if an
     upstream teacher signature was accidentally left unchanged.
     """
-    from filters.breakout_quality.phase_supervision import phase_source
-    source = phase_source(bundle.group_table)
+
+    source = None
     if source is not None:
         if phase_cutoff is None:
             raise ValueError("Censored FIT identity requires explicit exclusive phase cutoff")

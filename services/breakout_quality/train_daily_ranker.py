@@ -1015,7 +1015,7 @@ def run(args) -> int:
     percentile_target = np.full(bundle.raw_target.shape, np.nan, dtype=np.float32)
     selection_mask = np.zeros(bundle.raw_target.shape, dtype=bool)
     selection_mask[split.selection_ids] = True
-    if execution_recipe.training_policy.censored_likelihood is not None:
+    if None is not None:
         selection_mask &= np.isfinite(bundle.raw_target)
     selection_percentiles = ranker_api.build_daily_percentile_targets(
         bundle.raw_target, selection_mask, bundle.group_table["date"]
@@ -1366,7 +1366,7 @@ def run(args) -> int:
             forward_scores = ranker_api.predict_scores(
                 torch, model, bundle.feature_bank, bundle.group_context, forward_score_ids, **common
             )
-    score_dtype = np.float64 if training_policy.score_transform == "expected_signed_twd" else np.float32
+    score_dtype = np.float32
     score_by_group = np.full(len(bundle.group_table), np.nan, dtype=score_dtype)
     score_by_group[forward_score_ids] = forward_scores
     oos_scores = score_by_group[split.oos_ids]
@@ -1873,12 +1873,8 @@ def run(args) -> int:
         split_path, index=False, encoding="utf-8-sig"
     )
 
-    from filters.breakout_quality.joint_supervision import model_information_cutoff
-    information_cutoff = str(model_information_cutoff(
-        bundle.group_table,
-        primary_cutoff=bundle.group_table.iloc[split.selection_ids]["label_eval_end_date"].max(),
-        exclusive_cutoff=split.report["oos_start_date"], composition=getattr(bundle.profile, "joint_training", None),
-    ).date())
+    from filters.breakout_quality.phase_supervision import model_information_cutoff
+    information_cutoff = str(model_information_cutoff(primary_cutoff=bundle.group_table.iloc[split.selection_ids]["label_eval_end_date"].max()).date())
     split_metrics = {
         "inner_train": _empty_split_metrics(len(split.inner_train_ids), "full-refit後不重跑整段inner train以避免重複daily window materialization"),
         "validation": validation_metrics,
@@ -1934,9 +1930,7 @@ def run(args) -> int:
         project_root=PROJECT_ROOT,
         allow_stale_source=bool(args.allow_stale_source),
     )
-    distribution_evaluation = {}
-    capability = training_policy.censored_likelihood
-    if capability is not None and hasattr(capability, "diagnostics"):
+    if None is not None and hasattr(None, "diagnostics"):
         # Outputs are published for held-out distribution diagnostics only after
         # epoch selection and final refit. No OOS labels enter this operation.
         for scope, ids in (("validation", split.validation_ids), ("forward_oos", forward_score_ids)):
@@ -1950,9 +1944,9 @@ def run(args) -> int:
                 locations=model.distribution_centers.detach().cpu().numpy(),
                 ticker=bundle.group_table.iloc[ids]["ticker"].astype(str).to_numpy(dtype=str),
                 date=pd.to_datetime(bundle.group_table.iloc[ids]["date"]).to_numpy(dtype="datetime64[D]"))
-            distribution_evaluation[scope] = {"parameters_path": str(published_forward_path(destination)),
+            {}[scope] = {"parameters_path": str(published_forward_path(destination)),
                 "parameters_sha256": __import__("hashlib").sha256(destination.read_bytes()).hexdigest(),
-                "row_count": len(ids), "contract": capability.contract(),
+                "row_count": len(ids), "contract": None.contract(),
                 "evaluation_role": "post_fit_only_no_epoch_or_distribution_selection"}
     payload = {
         "schema_version": ranker_api.RANKER_SCHEMA_VERSION + 1,
@@ -1961,7 +1955,7 @@ def run(args) -> int:
         "phase": research_spec.phase,
         "model_research_id": research_spec.model_research_id,
         "score_semantic_id": execution_recipe.score_semantic_id,
-        **({"distribution_evaluation": distribution_evaluation} if distribution_evaluation else {}),
+        **({"distribution_evaluation": {}} if {} else {}),
         "status": "RESULT_AVAILABLE_PENDING_REVIEW",
         "filter_id": str(args.filter_id),
         "model_architecture": str(args.model_architecture),
@@ -1974,9 +1968,6 @@ def run(args) -> int:
             "training_label_scope": bundle.profile.training_label_scope,
             "target": target_id,
             "model_score": (
-                "conditional_expected_fullcycle_Broker_NetPnL_signed_TWD"
-                if training_policy.score_transform == "expected_signed_twd"
-                else
                 "p_high_mfe_and_low_full_horizon_mae"
                 if training_policy.categorical_class_count is not None
                 else "predicted_r_two_logit_margin"

@@ -25,7 +25,6 @@ import pandas as pd
 from filters.breakout_quality.phase_supervision import (
     build_phase_supervision, supervision_source_mask,
 )
-from filters.breakout_quality.pair_membership import build_pair_membership
 from core.breakout_quality_runtime import (
     CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR,
     CONTINUOUS_RANKER_PAIRWISE_REDUCTION_TARGET_GAP_WEIGHTED,
@@ -893,11 +892,6 @@ def _train_ranker_fitting_epoch(
     adapter only forwards execution settings; it never derives an objective,
     changes samples, or recomputes a fitting/artifact identity.
     """
-    task_state = getattr(model, "_alternating_task_state", None)
-    if execution_recipe.joint_training is not None and task_state is None:
-        raise ValueError("joint fitting stage was not prepared")
-    if task_state is not None:
-        task_state.begin_epoch(epoch)
     result = _train_epoch(
         torch,
         model,
@@ -920,13 +914,9 @@ def _train_ranker_fitting_epoch(
             or CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR
         ),
         pair_weight_policy=execution_recipe.objective_policy.pair_weight_policy,
-        pair_partition_membership=build_pair_membership(
-            execution_recipe.objective_policy.pair_membership, feature_bank
-        ),
+        pair_partition_membership=None,
         pair_partition_relation=(
-            execution_recipe.objective_policy.pair_membership.relation
-            if execution_recipe.objective_policy.pair_membership is not None
-            else CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL
+            CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL
         ),
         secondary_pair_scope=execution_recipe.objective_policy.secondary_pair_scope,
         secondary_pair_scope_threshold=execution_recipe.objective_policy.secondary_pair_scope_threshold,
@@ -935,10 +925,8 @@ def _train_ranker_fitting_epoch(
         numerical_execution_policy=profile.numerical_execution_policy,
         bf16_backward_retry_scales=profile.bf16_backward_retry_scales,
         adaptive_horizon_target_provider=adaptive_horizon_target_provider,
-        **({"alternating_task_state": task_state} if task_state is not None else {}),
+        **({}),
     )
-    if task_state is not None:
-        model._joint_last_epoch = task_state.finish_epoch()
     return result
 
 
@@ -2281,7 +2269,6 @@ def _train_epoch(
     numerical_execution_policy: str = NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT,
     bf16_backward_retry_scales: tuple[float, ...] = (),
     adaptive_horizon_target_provider=None,
-    alternating_task_state=None,
 ) -> float:
     model.train()
     training_policy = get_continuous_ranker_training_policy(training_objective)
@@ -2416,12 +2403,7 @@ def _train_epoch(
                     continue
             else:
                 logits = model(xb, cb)
-                if training_policy.censored_likelihood is not None:
-                    capability = training_policy.censored_likelihood
-                    loss = (capability.model_loss(torch, model, logits, target)
-                            if hasattr(capability, "model_loss") else capability.loss(torch, logits, target))
-                    loss_weight = int(len(ids))
-                elif loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
+                if loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
                     classes = int(training_policy.categorical_class_count or 0)
                     if logits.ndim != 2 or int(logits.shape[1]) != classes:
                         raise ValueError("categorical logits width differs from training contract")
@@ -2663,12 +2645,6 @@ def _train_epoch(
         losses.append(value)
         weighted_loss_sum += value * float(loss_weight)
         weighted_loss_count += int(loss_weight)
-        if alternating_task_state is not None:
-            alternating_task_state.after_primary(
-                torch, model, optimizer, feature_bank, group_context, ids, value,
-                plan=plan, grad_scaler=grad_scaler,
-                gradient_clip_norm=float(gradient_clip_norm),
-            )
     if not losses or weighted_loss_count < 1:
         raise ValueError("continuous ranker training沒有任何有效batch／ranking supervision")
     if training_policy.epoch_loss_aggregation == CONTINUOUS_RANKER_EPOCH_LOSS_AGGREGATION_MEAN_BATCH:
@@ -2776,16 +2752,6 @@ def _pass_probability(logits: np.ndarray) -> np.ndarray:
     return (exp[:, LABEL_PASS] / exp.sum(axis=1)).astype(np.float32)
 
 
-def predict_distribution_parameters(torch, model, feature_bank, group_context, group_ids, *,
-                                    batch_size, plan, training_objective, group_dates=None):
-    """Public untransformed distribution outputs for registered report capabilities."""
-    policy = get_continuous_ranker_training_policy(training_objective)
-    if policy.censored_likelihood is None or not hasattr(policy.censored_likelihood, "diagnostics"):
-        raise ValueError("No parametric distribution report capability")
-    return _predict_logits(torch, model, feature_bank, group_context, group_ids,
-                           batch_size=batch_size, plan=plan, group_dates=group_dates, relational=True)
-
-
 def predict_scores(
     torch,
     model,
@@ -2829,9 +2795,6 @@ def predict_scores(
         torch, model, feature_bank, group_context, group_ids,
         batch_size=int(batch_size), plan=plan, group_dates=group_dates, relational=True,
     )
-    capability = training_policy.censored_likelihood
-    if capability is not None and hasattr(capability, "predict"):
-        return capability.predict(model, logits)
     if training_policy.categorical_class_count is not None:
         if logits.ndim != 2 or int(logits.shape[1]) != int(training_policy.categorical_class_count):
             raise ValueError("categorical inference logits width differs from training contract")
@@ -4132,26 +4095,7 @@ def _evaluate_epoch_split(
     family_keys = None
 
     policy = get_continuous_ranker_training_policy(profile.training_objective)
-    if policy.censored_likelihood is not None:
-        if phase_supervision is None or phase_supervision.training_target is None:
-            raise ValueError("Censored validation requires explicit as-of phase supervision")
-        logits = _predict_logits(torch, model, feature_bank, group_context, ids, **predict_common)
-        targets = phase_supervision.training_target[ids]
-        natural = targets[:, 0] >= 0
-        capability = policy.censored_likelihood
-        if hasattr(capability, "diagnostics"):
-            details["distribution_metrics"] = capability.diagnostics(model, logits, targets)
-        else:
-            details["joint_quadrant_metrics"] = joint_probabilistic_metrics(
-                logits[natural], targets[natural, 0], class_count=2, positive_class=1,
-            )
-            details["joint_quadrant_metrics"]["censored_nll"] = capability.nll(logits, targets)
-            details["joint_quadrant_metrics"]["likelihood_row_count"] = int(len(ids))
-            details["joint_quadrant_metrics"]["administrative_censor_count"] = int(np.sum(~natural))
-        scores = predict_scores(torch, model, feature_bank, group_context, ids,
-                                training_objective=profile.training_objective, **predict_common)
-        metrics = split_metrics(ids[natural], group_table, raw_target, percentile_target, scores[natural])
-    elif target_builder in {CONTINUOUS_RANKER_TARGET_BUILDER_JOINT_MFE_D40,
+    if target_builder in {CONTINUOUS_RANKER_TARGET_BUILDER_JOINT_MFE_D40,
                           CONTINUOUS_RANKER_TARGET_BUILDER_NETPNL_POSITIVE}:
         policy = get_continuous_ranker_training_policy(profile.training_objective)
         logits = _predict_logits(
@@ -4430,19 +4374,11 @@ def select_epoch(
         plan=plan,
         stage="inner_train_epoch_selection",
     )
-    if training_policy.censored_likelihood is not None and hasattr(training_policy.censored_likelihood, "prepare_stage"):
-        training_policy.censored_likelihood.prepare_stage(torch, model, train_supervision)
-    from services.breakout_quality.alternating_tasks import prepare_alternating_stage
-    prepare_alternating_stage(
-        model, group_table, train_ids, recipe=execution_recipe, cutoff=inner_cutoff,
-        seed=int(args.seed), stage="inner_train",
-    )
     best_epoch = 0
     best_daily_spearman = -math.inf
     best_primary_mfe_daily_spearman = -math.inf
     best_validation_mse = math.inf
     best_joint_ce = math.inf
-    best_censored_nll = math.inf
     best_joint_brier = math.inf
     best_validation_huber = math.inf
     best_validation_mse_raw_r = math.inf
@@ -4585,14 +4521,7 @@ def select_epoch(
                 raise ValueError("Pareto validation global pair concordance不可用")
 
         selection_rule = training_policy.epoch_selection_rule
-        if selection_rule == "censored_nll_then_event_brier":
-            likelihood_nll = float(validation_joint_metrics["censored_nll"])
-            joint_brier = float(validation_joint_metrics["joint_event_brier"])
-            if not math.isfinite(likelihood_nll) or not math.isfinite(joint_brier):
-                raise ValueError("Censored validation likelihood/economic Brier missing")
-            comparison = (likelihood_nll, best_censored_nll, joint_brier, best_joint_brier, "min", "min")
-            validation_huber = validation_mse_raw_r = validation_mae = None
-        elif selection_rule == "categorical_cross_entropy_then_event_brier":
+        if selection_rule == "categorical_cross_entropy_then_event_brier":
             if not validation_joint_metrics:
                 raise ValueError("categorical validation proper-scoring evidence missing")
             joint_ce = float(validation_joint_metrics["cross_entropy"])
@@ -4667,8 +4596,6 @@ def select_epoch(
             if validation_joint_metrics is not None:
                 best_joint_ce = float(validation_joint_metrics["cross_entropy"])
                 best_joint_brier = float(validation_joint_metrics["joint_event_brier"])
-                if training_policy.censored_likelihood is not None:
-                    best_censored_nll = float(validation_joint_metrics["censored_nll"])
             if validation_direct_hmhs_metrics is not None:
                 best_hmhs_pairwise_concordance = float(
                     validation_direct_hmhs_metrics["pairwise_concordance"]
@@ -4695,7 +4622,7 @@ def select_epoch(
         history.append({
             "epoch": int(epoch),
             "batch_loss": float(batch_loss),
-            **({"joint_training": model._joint_last_epoch} if hasattr(model, "_joint_last_epoch") else {}),
+
             "inner_train_metrics": train_metrics,
             "inner_validation_metrics": validation_metrics,
             "inner_validation_conditional_mfe_safety_metrics": validation_conditional_metrics,
@@ -4720,15 +4647,7 @@ def select_epoch(
         })
         if not compact_console:
             marker = " ★新最佳" if improved else ""
-            if training_policy.censored_likelihood is not None and hasattr(training_policy.censored_likelihood, "diagnostics"):
-                print(f"  Epoch {epoch:>3}/{int(args.epochs)} | Train joint NLL {batch_loss:.6f} "
-                      f"| Val daily Spearman {float(daily_spearman):.6f} | {elapsed:.1f}s{marker}")
-            elif training_policy.censored_likelihood is not None:
-                print(f"  Epoch {epoch:>3}/{int(args.epochs)} | Train censored NLL {batch_loss:.6f} "
-                      f"| Val NLL {float(validation_joint_metrics['censored_nll']):.6f} "
-                      f"| Natural-event CE {float(validation_joint_metrics['cross_entropy']):.6f} "
-                      f"| {elapsed:.1f}s{marker}")
-            elif loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
+            if loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
                 print(
                     f"  Epoch {epoch:>3}/{int(args.epochs)} | Train {int(training_policy.categorical_class_count)}-class CE {batch_loss:.6f} "
                     f"| Val CE {float(validation_joint_metrics['cross_entropy']):.6f} "
@@ -4852,8 +4771,7 @@ def select_epoch(
         raise ValueError("continuous model無法選出best epoch")
     result = {
         "best_epoch": int(best_epoch),
-        **({"best_validation_censored_nll": float(best_censored_nll)}
-           if training_policy.censored_likelihood is not None and not hasattr(training_policy.censored_likelihood, "diagnostics") else {}),
+        **({}),
         "best_validation_mean_daily_spearman": float(best_daily_spearman),
         "best_validation_conditional_safety_mean_daily_spearman": (
             float(best_daily_spearman)
@@ -4996,13 +4914,6 @@ def fit_final(
         plan=plan,
         stage="full_selection_final_refit",
     )
-    if training_policy.censored_likelihood is not None and hasattr(training_policy.censored_likelihood, "prepare_stage"):
-        training_policy.censored_likelihood.prepare_stage(torch, model, final_supervision)
-    from services.breakout_quality.alternating_tasks import prepare_alternating_stage
-    prepare_alternating_stage(
-        model, group_table, final_ids, recipe=execution_recipe, cutoff=fit_cutoff,
-        seed=int(args.seed), stage="final_refit",
-    )
     history: list[dict[str, Any]] = []
     compact_console = compact_console_enabled()
     if not compact_console:
@@ -5033,7 +4944,7 @@ def fit_final(
         )
         elapsed = time.perf_counter() - started
         history.append({"epoch": int(epoch), "batch_loss": float(loss), "elapsed_sec": round(float(elapsed), 3),
-                        **({"joint_training": model._joint_last_epoch} if hasattr(model, "_joint_last_epoch") else {})})
+                        })
         if not compact_console:
             print(f"  Epoch {epoch:>3}/{int(epochs)} | Batch Loss {loss:.6f} | {elapsed:.1f}s")
     return model.eval(), history

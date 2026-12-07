@@ -1364,7 +1364,6 @@ def load_daily_universal_ranker_data(
     target_materializer=None,
     target_teacher=None,
     target_lineage: dict[str, Any] | None = None,
-    phase_source_factory=None,
     feature_price_source: dict[str, Any] | None = None,
     feature_trade_count_source: dict[str, Any] | None = None,
     project_root: str | Path = PROJECT_ROOT,
@@ -2280,24 +2279,6 @@ def load_daily_universal_ranker_data(
         daily_summary["input_price_source"] = dict(feature_price_source["identity"])
     if feature_trade_count_source is not None:
         daily_summary["input_trade_count_source"] = dict(feature_trade_count_source["identity"])
-    if execution_recipe.joint_training is not None:
-        from filters.breakout_quality.joint_supervision import attach_daily_auxiliary
-        daily_summary["joint_supervision"] = attach_daily_auxiliary(
-            group_table, tuple(samples.frames), composition=execution_recipe.joint_training,
-            sample_end=sample_end,
-            target_builder=compute_daily_opportunity_target_batch,
-            target_contract_builder=_build_daily_target_contract,
-        )
-    if execution_recipe.training_policy.censored_likelihood is not None:
-        if phase_source_factory is None:
-            raise ValueError("Censored likelihood requires its canonical declared phase-source factory")
-        owner = phase_source_factory(
-            project_root=project_root, frames=tuple(samples.frames), group_table=group_table,
-            teacher=target_teacher, exchange_calendar=exchange_calendar,
-            input_inventory=daily_summary["source_data_inventory"],
-        )
-        group_table.attrs["canonical_phase_supervision_source"] = owner
-        daily_summary["censored_likelihood"] = owner.capability.contract()
     # ``events`` is retained only for the shared bundle interface; one row now equals one
     # stock-day rather than a breakout event.
     return ContinuousRankerDataBundle(
@@ -2428,8 +2409,8 @@ def build_daily_ranker_split(bundle: ContinuousRankerDataBundle, *, inner_valida
     validation_ids = ids(validation_mask)
     selection_ids = ids(selection_mask)
     oos_ids = ids(oos_mask)
-    from filters.breakout_quality.phase_supervision import phase_source
-    owner = phase_source(bundle.group_table)
+
+    owner = None
     if owner is not None:
         inner_train_ids = owner.legal_ids(exclusive_cutoff=validation_start, start=selection_start)
         validation_ids = owner.legal_ids(exclusive_cutoff=oos_start, start=validation_start)

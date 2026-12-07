@@ -1,22 +1,18 @@
-"""Endpoint masks preserve full-list geometry, PIT prices, and update semantics."""
-from types import SimpleNamespace
-from dataclasses import replace
+"""Shared pair-subset math preserves full-list geometry and update semantics."""
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import numpy as np
 import pandas as pd
 import torch
 
 from core.breakout_quality_runtime import (
-    ContinuousRankerPairMembershipPolicy,
     CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG as NDCG,
     CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_WITHIN_POSITIVE as WITHIN,
     TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
     TRAINING_OBJECTIVE_DAILY_PAIRWISE_PROBABILITY,
     CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR,
 )
-from filters.breakout_quality.pair_membership import build_pair_membership
 from filters.breakout_quality.pairwise_confidence_ranking import probabilistic_pairwise_loss
 from services.breakout_quality import train_continuous_ranker as trainer
 
@@ -30,70 +26,6 @@ class EndpointPairMembershipCases(TestCase):
     @classmethod
     def tearDownClass(cls):
         torch.set_num_threads(cls.previous_threads)
-
-    def test_registered_policy_reaches_the_shared_epoch_adapter(self):
-        from core.breakout_quality_registry import SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES, get_breakout_quality_experiment_profile
-        from core.breakout_quality_runtime_resolver import get_continuous_ranker_execution_recipe
-        from filters.breakout_quality.ranker_training_contract import training_semantics
-        for name in SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES:
-            recipe = get_continuous_ranker_execution_recipe(name)
-            policy = recipe.objective_policy.pair_membership
-            if policy is None:
-                self.assertNotIn('pair_membership', recipe.as_dict())
-                continue
-            profile = get_breakout_quality_experiment_profile(name)
-            self.assertEqual(training_semantics(profile)['pairwise_contract']['pair_membership'], policy.as_dict())
-            membership = np.array([True, False, True])
-            args = SimpleNamespace(batch_size=128, seed=42, gradient_clip_norm=1., train_prefetch_batches=0)
-            with patch.object(trainer, 'build_pair_membership', return_value=membership) as build, patch.object(trainer, '_train_epoch', return_value=.2) as epoch:
-                trainer._train_ranker_fitting_epoch(torch, None, None, object(), None, np.arange(3), np.arange(3), pd.Series(pd.date_range('2020-01-01', periods=3)), profile=profile, execution_recipe=recipe, args=args, plan=None, grad_scaler=None, epoch=1, raw_r_loss_name=None, raw_r_delta=None, adaptive_horizon_target_provider=None)
-            self.assertEqual(build.call_args.args[0], policy)
-            self.assertIs(epoch.call_args.kwargs['pair_partition_membership'], membership)
-            self.assertEqual(epoch.call_args.kwargs['pair_partition_relation'], policy.relation)
-
-    def test_membership_is_persisted_and_changes_the_canonical_fit_key(self):
-        from core.breakout_quality_registry import SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES, get_breakout_quality_experiment_profile
-        from services.breakout_quality.fitted_model_artifacts import fold_training_identity
-        for name in SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES:
-            profile = get_breakout_quality_experiment_profile(name)
-            policy = profile.pair_membership
-            if policy is None:
-                self.assertNotIn('pair_membership', profile.as_manifest_payload())
-                continue
-            original = profile.as_manifest_payload()
-            self.assertEqual(original['pair_membership'], policy.as_dict())
-            changed = replace(profile, pair_membership=replace(policy, relation='cross')).as_manifest_payload()
-            self.assertNotEqual(fold_training_identity({'experiment_settings': original}), fold_training_identity({'experiment_settings': changed}))
-            self.assertNotEqual(fold_training_identity({'experiment_settings': original}), fold_training_identity({'experiment_settings': replace(profile, pair_membership=None).as_manifest_payload()}))
-
-    def test_retained_capability_is_exercised_without_an_active_membership_profile(self):
-        from core.breakout_quality_registry import SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES, get_breakout_quality_experiment_profile
-        from core.breakout_quality_runtime_resolver import get_continuous_ranker_execution_recipe
-        from filters.breakout_quality.ranker_training_contract import _pairwise_contract_for_recipe
-        from services.breakout_quality.fitted_model_artifacts import fold_training_identity
-        # The reusable primitive must remain covered when its research users retire.
-        base = next(get_continuous_ranker_execution_recipe(name)
-                    for name in SUPPORTED_CONTINUOUS_RANKER_RESEARCH_PROFILES
-                    if get_breakout_quality_experiment_profile(name).training_objective == TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING
-                    and get_continuous_ranker_execution_recipe(name).pairwise_reduction == NDCG)
-        policy = ContinuousRankerPairMembershipPolicy('fixed_high_len_breakout_union')
-        recipe = replace(base, objective_policy=replace(base.objective_policy, pair_membership=policy))
-        original = get_breakout_quality_experiment_profile(base.profile_name)
-        profile = replace(original, pair_membership=policy)
-        self.assertEqual(recipe.as_dict()['pair_membership'], policy.as_dict())
-        self.assertEqual(_pairwise_contract_for_recipe(recipe)['pair_membership'], policy.as_dict())
-        self.assertNotEqual(fold_training_identity({'experiment_settings': original.as_manifest_payload()}),
-                            fold_training_identity({'experiment_settings': profile.as_manifest_payload()}))
-        membership = np.array([True, False, True])
-        args = SimpleNamespace(batch_size=128, seed=42, gradient_clip_norm=1., train_prefetch_batches=0)
-        with patch.object(trainer, 'build_pair_membership', return_value=membership) as build, patch.object(trainer, '_train_epoch', return_value=.2) as epoch:
-            trainer._train_ranker_fitting_epoch(torch, None, None, object(), None, np.arange(3), np.arange(3),
-                pd.Series(pd.date_range('2020-01-01', periods=3)), profile=profile, execution_recipe=recipe,
-                args=args, plan=None, grad_scaler=None, epoch=1, raw_r_loss_name=None, raw_r_delta=None,
-                adaptive_horizon_target_provider=None)
-        self.assertEqual(build.call_args.args[0], policy)
-        self.assertIs(epoch.call_args.kwargs['pair_partition_membership'], membership)
-        self.assertEqual(epoch.call_args.kwargs['pair_partition_relation'], policy.relation)
 
     def test_masked_loss_and_gradient_use_full_day_ranks_gains_and_idcg(self):
         dates = pd.to_datetime(['2020-01-01'] * 4 + ['2020-01-02'] * 4)
@@ -139,27 +71,6 @@ class EndpointPairMembershipCases(TestCase):
         self.assertTrue(torch.equal(legacy, masked))
         self.assertTrue(torch.equal(torch.autograd.grad(legacy, margins)[0], torch.autograd.grad(masked, margins)[0]))
         self.assertEqual(trainer._pairwise_logistic_loss(torch, margins, gains, dates, reduction=NDCG, pair_partition_membership=np.zeros(4, bool), pair_partition_relation=WITHIN), (None, 0))
-
-    def test_price_membership_is_prefix_and_scale_invariant_and_bank_aligned(self):
-        from filters.breakout_quality.contract import BreakoutQualityLabelPolicy
-        from filters.breakout_quality.features import build_candidate_event_positions
-        close = np.array([10, 9, 11, 10, 13, 12, 14, 13, 16, 15.], dtype=float)
-        frame = pd.DataFrame({'Open': close, 'High': close+.2, 'Low': close-.2, 'Close': close, 'Volume': 100.}, index=pd.date_range('2020-01-01', periods=len(close)))
-        policy = ContinuousRankerPairMembershipPolicy('fixed_high_len_breakout_union')
-        def bank(source):
-            return SimpleNamespace(_frame_arrays=(source.to_numpy(),), _frame_dates=(source.index.to_numpy(),), _ticker_ids=np.zeros(len(source), dtype=int), _source_positions=np.arange(len(source)), _policy=BreakoutQualityLabelPolicy(high_len_values=(2, 3)))
-        actual = build_pair_membership(policy, bank(frame))
-        expected = np.zeros(len(frame), bool)
-        for event in build_candidate_event_positions(frame, (2, 3)):
-            expected[event['pos']] = True
-        np.testing.assert_array_equal(actual, expected)
-        for end in range(1, len(frame) + 1):
-            np.testing.assert_array_equal(build_pair_membership(policy, bank(frame.iloc[:end])), actual[:end])
-        scaled = frame.copy(); scaled.iloc[:, :4] *= 2
-        np.testing.assert_array_equal(build_pair_membership(policy, bank(scaled)), actual)
-        self.assertIsNone(build_pair_membership(None, object()))
-        with self.assertRaisesRegex(ValueError, 'provenance'):
-            build_pair_membership(policy, np.zeros((10, 1, 1)))
 
     def test_bernoulli_membership_masks_the_pair_sum_and_count_with_original_gradients(self):
         dates = pd.to_datetime(['2020-01-01'] * 4 + ['2020-01-02'] * 3)

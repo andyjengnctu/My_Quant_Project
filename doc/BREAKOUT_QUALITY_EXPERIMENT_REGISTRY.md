@@ -4,11 +4,24 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
-### 2026-12-07：C232／C233 使用者明確退役；MR-0024 模型保留
+### 2026-12-07：策略與對應 DL 同步退役 — 更正先前工程範圍誤解
+
+使用者澄清既有規則一直是「策略退役，對應 DL 也退役」。先前將 C224／C225、C226／C227、C230／C231、C232／C233 限為僅策略退役並保留模型執行資格，是工程解讀錯誤；本節更正並優先於下文歷史的「模型保留」敘述。永久 MR／DL／SR identity、FIT／Replay 版本、正反結果與歷史工件繼續保留，不回收編號。
+
+| 對應獨立 DL | 已退役策略 | 現行執行資格 |
+| --- | --- | --- |
+| MR-0019 | SR-C224／SR-C225 | RETIRED / NO_ACTIVE_DL / NO_RESEARCH_EXECUTION / NO_TRADING |
+| MR-0020 | SR-C226／SR-C227 | RETIRED / NO_ACTIVE_DL / NO_RESEARCH_EXECUTION / NO_TRADING |
+| MR-0023 | SR-C230／SR-C231 | RETIRED / NO_ACTIVE_DL / NO_RESEARCH_EXECUTION / NO_TRADING |
+| MR-0024 | SR-C232／SR-C233 | RETIRED / NO_ACTIVE_DL / NO_RESEARCH_EXECUTION / NO_TRADING |
+
+四個 profile／research spec、MR-0024 model-only Summary binding、MR-0020／0024 專屬 architecture descriptor，以及沒有其他現役 consumer 的分布似然、設限來源、同步交替訓練、B_t 輸入會員來源與專屬測試已實體移除。共通 InceptionTime、categorical Positive、pair-mask 數學、canonical Teacher、交易／帳務／費稅保留。Training Model 改回現役 MR-0006／CO，沒有執行新的 FIT、scores、Replay、四 Seed 或 Trading promotion。歷史 Manifest 的唯讀欄位與解析能力不構成退役模型的可執行註冊。
+
+### 2026-12-07：C232／C233 早先工程部分處理（模型保留誤解已更正）
 
 使用者明確要求退役 **SR-C232 Exact／SR-C233 Direct 的 current strategy arms**。現行策略狀態為 `USER_DIRECTED_RETIRED / REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_CURRENT_STRATEGY_EXECUTION / NO_TRADING`，取代下列 2026-12-05／06 研究完成時保留策略接線的狀態。實際移除兩臂 runtime declarations、Summary strategy bindings、C123–C232／C124–C233 Compare contrasts 及失去全部策略 consumer 的 `CONT0024_ROLL` strategy-source registration，不保留 inactive stub；沒有兩臂專屬的獨立 implementation／tests。
 
-**MR-0024 模型沒有退役。** 原 model／profile／architecture registration、FIT v1、七項正式工作流程、目前 Training Model 及模型比較資格保留；Summary 沿用既有 model-only binding，只撤除策略綁定，不新增 Oracle 或策略執行資格。共用 Lognormal–Asinh、signed-score、Exact／Direct 與 Broker-Cash capability 及其測試保留原語意。永久 SR／DL ID、Replay v1 定義、原始正反結果、checkpoint、PIT scores、Replay 與必要追溯 evidence 全部保留，不回收 ID、不刪舊工件；原 Model Gate FAIL 與兩策略結果不改判。本次未執行新 FIT、scores、Replay、四 Seed、Oracle 或 Trading promotion。
+先前工程曾保留 MR-0024 註冊與 model-only Summary binding，屬退役範圍誤解；現已依本節同步退役對應 DL。FIT v1、原 Model Gate FAIL、原始正反結果、checkpoint／PIT scores／Replay 與必要追溯證據保留。
 
 ### 2026-12-05／06：Lognormal–Asinh Distributional Survival Ranking 正式研究完成
 
@@ -28,7 +41,7 @@
 
 使用者本輪明確授權退役 **SR-C230 Exact／SR-C231 Direct 的 current strategy arms**。現行狀態為 `USER_DIRECTED_RETIRED / REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_CURRENT_STRATEGY_EXECUTION / NO_TRADING`，取代下列原研究完成時仍保留策略接線的管理狀態。兩個永久 SR ID、原 Replay v1 定義、完整科學正反結果與原 SHA 保留；不刪舊工件。實際移除 Summary roster bindings、runtime arm declarations、兩項 Compare contrasts 及其唯一 consumer 已退役的 `CONT0023_ROLL` strategy-source registration，不留 inactive stub。無其他專屬 strategy implementation／tests；共用 Positive admission、Exact／Direct、broker accounting 與 censored-observation capability 仍由現役流程或模型使用，保留不改語意。
 
-**MR-0023 模型沒有退役。** 原 model/profile registration、InceptionTime、FIT v1、七項正式工作流程與全部 checkpoint／PIT artifacts 保留；退出策略 roster 所派生的 Model Compare／Summary membership 不構成撤銷獨立模型身分或 FIT 授權。工作設定選回本輪已授權的 CO 控制，滿足 Training Model 必須在 current roster 的既有契約，沒有執行 FIT；原 Model Gate FAIL 與策略結果不改判。
+先前工程曾在 C230／C231 退役後保留 MR-0023 模型註冊，屬退役範圍誤解；現已同步退役 MR-0023。FIT v1、原 Model Gate FAIL、原始正反結果及所有歷史工件保留。
 
 本輪另授權一個 Distributional Survival Ranking DL，控制為 **MR-0006／MR-13CO FIT v2**，未來 Exact／Direct 各自配對 C123／C124，兩臂共用同一新模型；原 stock＋0050 300×10 InceptionTime、same-seed Min/P16、expanding annual Rolling／24M validation、Broker-Cash 及交易規則固定。不加 Positive gate、不使用 MR-0023 Positive score、不作人工多模型融合。**現行判定為 `BLOCKED_CONTRACT_UNRESOLVED_BEFORE_ID_ALLOCATION_OR_FIT / QUALITY_UNTESTED_NULL`；未配置或預占新 MR／SR／ARCH／PROFILE，沒有新 FIT、scores 或 Replay。**
 
@@ -69,7 +82,7 @@ canonical CO 只定義連續 broker NetPnL 的 pairwise order；MR-0023 只定�
 
 ### 2026-12-05：歷史分類更正（使用者最新明確指示；優先於下列 MR-0021／0022 舊管理推論）
 
-正式 MR 對應**一個獨立可註冊訓練的 DL 模型**，不是研究主題、對照矩陣或局部診斷。實際先例為 MR-0017 初始提交 `e042ad956d84b54b8909ab608ab5235b56fc7922`（獨立 DL、C218／C219、Summary）、MR-0018 `fbe7fe7726a4bc3c7a683bf6fe8ba138d079cba7`（獨立 DL、C220／C221）及 MR-0020 `dd1b54e492a0369a5529898342468dca892d6566`（獨立多任務 DL、C226／C227）。後續只在使用者明確退役決策範圍移除接線；MR-0020 的兩個 C 退役並未撤銷模型身分。
+正式 MR 對應**一個獨立可註冊訓練的 DL 模型**，不是研究主題、對照矩陣或局部診斷。實際先例為 MR-0017 初始提交 `e042ad956d84b54b8909ab608ab5235b56fc7922`（獨立 DL、C218／C219、Summary）、MR-0018 `fbe7fe7726a4bc3c7a683bf6fe8ba138d079cba7`（獨立 DL、C220／C221）及 MR-0020 `dd1b54e492a0369a5529898342468dca892d6566`（獨立多任務 DL、C226／C227）。後續只在使用者明確退役決策範圍移除接線；MR-0020 的永久歷史模型身分保留；其現行可執行註冊須與 C226／C227 同步退役，不能將歷史身分誤作執行資格。
 
 MR-0021 的 A／B／C 是同一局部更新機制的三個實驗臂；MR-0022 的 LightGBM 是局部可學習性探針。原先配置正式 MR 的分類有誤。**兩個已用編號永久歷史占號、不得重用**；原研究 ID、frozen plan／result bytes、六個真實 FIT、來源憑證及原 SHA 不改寫、不改名、不重新訓練。追加分類更正不假裝過去未配號，也不把原訓練說成 read-only。兩者不具正式 DL、Model Compare／Forward／Rolling／Robustness、C 策略或 Summary runtime eligibility；不新配 MR-0023 或 C。原來未接入正式 roster，這次也不將它們硬塞入再退役。
 
@@ -174,7 +187,7 @@ B 僅於 A GO 後，以原 MR-0008 FIT v1、P16、嚴格 p>0.5、canonical Broke
 
 ### 2026-12-03：C226／C227 精準退役（使用者明確授權；覆蓋下列歷史 active 狀態）
 
-**SR-C226 Exact／SR-C227 Direct = RETIRED_FROM_CURRENT_RESEARCH / REPLAY_V1_ID_RESERVED / SEED42_RESULTS_READ_ONLY / NO_TRADING。** 移除兩臂的 Summary roster、runtime arms、Compare Suite contrasts 與無 active strategy consumer 的 CONT0020_ROLL 策略來源接線；歷史 DL source ID 永久保留。MR-0020 模型 scientific identity／FIT v1、profile／architecture 與所有 checkpoint／PIT／admission／Model SOP／原結果／SHA 保留，不因失去策略 consumer 而退役；現行模型展示依 canonical Summary SSOT 派生。C222／C223、MR-0007 CP FIT v4、MR-0008 CX FIT v1、C181／C217、Original Trading 與其他現行策略不變；不恢復 C224／C225、MR-0017／0018 或其他退役身分。退役依據是原 Seed42 兩 selector 的完整正負結果及使用者決策，不改寫原始研究證據，不回收 ID，不執行新 FIT／score／Replay／Oracle／四 Seed。
+**SR-C226 Exact／SR-C227 Direct 與對應 MR-0020 均已退役現行執行。** 先前只移除策略接線並保留模型 profile／architecture，是工程範圍誤解，已一併更正；歷史 DL source ID、scientific identity、FIT v1／Replay v1、checkpoint／PIT／admission／Model SOP／原始結果與 SHA 全部保留。C222／C223、MR-0007／MR-0008、C181／C217、Trading 與其他現役消費者不變。
 
 
 本輪另完成使用者限定的無編號一次性唯讀「CP conditioned on CX 獨立增量／時間穩定性」研究：固定 MR-0007／CP FIT v4、MR-0008／CX FIT v1、Seed42，僅消費原 P16 真值與 C147／C148／C222／C223 工件。事前分支檢驗後決策為 **TIME_LABEL_TEACHER_SHIFT_FIRST / COMPLETE_STOP_NO_FOLLOWUP_STARTED**；局部條件經濟訊號與前端負結果並存，不支持直接啟動校準，也非證明 Positive 永久無用。自然成熟口徑排除 2,208 筆研究終點強制平倉，與原 SOP 分母分開。定量結果與限制見唯一 Experiment Log 同日條目；完整證據 `outputs/audit/breakout_quality/one_time/cp_cx_incremental_20261203/result.json`，SHA256=`c3d10887c519990246788ece8aaba5a3e4cb4537e6ee944179e6d46223fd739d`。未分配新 MR／SR／Target／模型或策略版本；未啟動任何後續研究、校準或 Trading promotion。
@@ -193,7 +206,7 @@ C226 直接強控制 C222；C227 直接強控制 C223。只換 CP→MR-0020 Posi
 
 授權 frozen 2021-01-01～2026-03-02／Seed42 六折 Rolling，新 FIT／PIT／原 Model Standard SOP、兩臂實際 Broker-Cash Replay；先必要合成／最小真實 PIT／梯度／計數 preflight 與正式 `python apps/run_bundle.py` PASS。依既有 controlled single-seed conversion capability，完整合法的 Model Gate FAIL／WARN 可繼續已授權兩臂並如實標記；工程／PIT 不完整不得放行。其他合法完整 identity 僅 REUSE，C222／C223 既有四 Seed 不重算。沒有新四 Seed、其他模型／variant、Optimizer／loss／λ／ratio／threshold／epoch OOS search、其他退役或 Trading promotion；Training Model 保持 MR-0005，七項工作／正式 SOP／報表版本不變。2021+ 為 iterative OOS，2026 為部分年；Q01／current-vintage／quote-adjacency 邊界保留。初始狀態=`CONTRACT_FROZEN / IMPLEMENTED / PIT_AND_TARGET_PARITY_PASS / PAIRED_GRADIENT_PREFLIGHT_PASS / FORMAL_PENDING / SEED42_ROLLING_AUTHORIZED / MARKET_RESULTS_PENDING / FOUR_SEED_NOT_RUN / NO_TRADING`；取得實際結果才按 E5 增補唯一 Experiment Log。
 
-**本輪完成狀態（實際 Seed42 結果）。** `SEED42_ROLLING_COMPLETE / RESULT_AVAILABLE_PENDING_REVIEW / MODEL_GATE_FAIL / CONTROLLED_WARN / FOUR_SEED_NOT_RUN / NO_TRADING`。MR-0020 六折選模 epochs=`2/2/1/3/2/2`、630,589 PIT scores／100% coverage，primary 與 CP 同源／sample SHA／成熟語意；auxiliary 另用合法 Daily T40。主／輔各 2,782,834 row supervision、55,706 optimizer updates，有效 task 梯度與 inactive Head 0 留證。同 cohort Global PR-AUC CP 0.376110→joint 0.372125、AUC 0.485368→0.481010、Brier 0.355249→0.369999、ECE 0.301603→0.341134，日內排序局部改善不能抵銷機率品質退步。C226 對 C222：RoMD 16.325006→8.771561（Δ-7.553445），return 177.237185%→84.236782%，MDD 10.856692%→9.603297%；C227 對 C223：RoMD 15.152193→9.774881（Δ-5.377312），return 170.947543%→77.376369%，MDD 11.281933%→7.915737%；Exact／Direct 獨立完整結果、逐年、供給／曝險／相同候選對照與正負判讀見唯一 Experiment Log 同日條目及 `outputs/research/breakout_quality/experiments/positive_joint_t40_20261203/scientific_acceptance_and_results.json`（SHA256=`9183d96aa3b8b72b92ca3104e568f57ea2820a5cb7ed8e070b7a6c91bc167294`）。只退役 C224/C225 的 active 策略依賴；MR-0019 identity/FIT retained、無 active consumer，非模型退役。
+**本輪完成狀態（實際 Seed42 結果）。** `SEED42_ROLLING_COMPLETE / RESULT_AVAILABLE_PENDING_REVIEW / MODEL_GATE_FAIL / CONTROLLED_WARN / FOUR_SEED_NOT_RUN / NO_TRADING`。MR-0020 六折選模 epochs=`2/2/1/3/2/2`、630,589 PIT scores／100% coverage，primary 與 CP 同源／sample SHA／成熟語意；auxiliary 另用合法 Daily T40。主／輔各 2,782,834 row supervision、55,706 optimizer updates，有效 task 梯度與 inactive Head 0 留證。同 cohort Global PR-AUC CP 0.376110→joint 0.372125、AUC 0.485368→0.481010、Brier 0.355249→0.369999、ECE 0.301603→0.341134，日內排序局部改善不能抵銷機率品質退步。C226 對 C222：RoMD 16.325006→8.771561（Δ-7.553445），return 177.237185%→84.236782%，MDD 10.856692%→9.603297%；C227 對 C223：RoMD 15.152193→9.774881（Δ-5.377312），return 170.947543%→77.376369%，MDD 11.281933%→7.915737%；Exact／Direct 獨立完整結果、逐年、供給／曝險／相同候選對照與正負判讀見唯一 Experiment Log 同日條目及 `outputs/research/breakout_quality/experiments/positive_joint_t40_20261203/scientific_acceptance_and_results.json`（SHA256=`9183d96aa3b8b72b92ca3104e568f57ea2820a5cb7ed8e070b7a6c91bc167294`）。先前僅移除 C224／C225 的策略接線屬工程範圍誤解；MR-0019 的現行模型註冊已同步退役，永久 identity／FIT v1 與所有歷史工件保留。
 
 ### 2026-12-03 方案 B：CX 單一 Bernoulli loss 的 Breakout endpoint mask（使用者明確授權）
 
@@ -435,6 +448,10 @@ Q01（當日行情存在性與盤前資格）維持 `CONTRACT_UNRESOLVED`。現�
 | MR-13DT, SR-C213, SR-C214 | RETIRED | REMOVED (profile, spec, source, arms, Summary, contrasts, NDCG epoch selector/helper and dedicated tests deleted) |
 | MR-13DU, SR-C215, SR-C216 | CANCELLED | REMOVED (withdrawn declarations, source, arms, Summary, contrasts, new membership composition/adapter and tests deleted; interrupted artifacts retained) |
 | MR-10A | RETIRED | REMOVED |
+| MR-0019, SR-C224, SR-C225 | RETIRED | REMOVED (profile, research spec, exclusive implementation and execution wiring removed; historical evidence retained) |
+| MR-0020, SR-C226, SR-C227 | RETIRED | REMOVED (profile, research spec, exclusive implementation and execution wiring removed; historical evidence retained) |
+| MR-0023, SR-C230, SR-C231 | RETIRED | REMOVED (profile, research spec, exclusive implementation and execution wiring removed; historical evidence retained) |
+| MR-0024, SR-C232, SR-C233 | RETIRED | REMOVED (profile, research spec, exclusive implementation and execution wiring removed; historical evidence retained) |
 <!-- /implementation-lifecycle -->
 
 以上原始研究定義、結果、決策、FIT／Replay 版本與必要模型／驗證工件保留；下文歷史實作說明不代表現行可執行能力，ID 不回收。CI／CO 與其他現行模型、一般 EMA／排名／配重、canonical 教師資料及 Oracle 對照繼續由共用 owner 提供；原始 Experiment Log 不回寫。

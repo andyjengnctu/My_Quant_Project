@@ -45,11 +45,6 @@ class PhaseSupervision:
     training_target: np.ndarray | None = None
 
 
-def phase_source(group_table):
-    """Optional typed as-of supervision owner; no consumer infers model IDs."""
-    return group_table.attrs.get("canonical_phase_supervision_source")
-
-
 def build_phase_supervision(
     group_table: pd.DataFrame,
     raw_target: np.ndarray,
@@ -70,7 +65,7 @@ def build_phase_supervision(
     a full-period finite cohort accidentally.
     """
 
-    owner = phase_source(group_table)
+    owner = None
     if owner is not None:
         return owner.supervision(source_ids=source_ids, consumer_ids=consumer_ids,
                                  cutoff=cutoff, phase=phase, target_id=target_id,
@@ -118,3 +113,8 @@ def build_phase_supervision(
         source_ids=legal_ids, consumer_ids=consumers.copy(), source_mask=source,
         raw_target=scoped_raw, percentile_target=percentiles,
     )
+
+
+def model_information_cutoff(*, primary_cutoff):
+    """Canonical information date of the retained single-task supervision."""
+    return pd.Timestamp(primary_cutoff).normalize()

@@ -6,8 +6,6 @@ on user-selected current settings from ``config.breakout_quality``.
 """
 
 from __future__ import annotations
-from core.alternating_task_contract import AlternatingTaskComposition
-from core.breakout_quality_runtime import DAILY_TERMINAL_MAE_GATED_T40_TARGET_ID
 
 import math
 from dataclasses import dataclass
@@ -24,7 +22,6 @@ from config.execution_policy import (
     DEFAULT_PORTFOLIO_ROTATION,
 )
 from core.breakout_quality_runtime import (
-    ContinuousRankerPairMembershipPolicy,
     FULLTRADE_FULLCYCLE_NETPNL_TARGET_ID,
     DAILY_MIN_P18_FULLCYCLE_NETPNL_TARGET_ID,
     DAILY_MIN_P19_FULLCYCLE_NETPNL_TARGET_ID,
@@ -57,7 +54,6 @@ from core.breakout_quality_runtime import (
     TRAINING_OBJECTIVE_DAILY_LISTWISE_RANKING,
     TRAINING_OBJECTIVE_DAILY_JOINT_MFE_D40_QUADRANT,
     TRAINING_OBJECTIVE_DAILY_NETPNL_POSITIVE_BINARY,
-    TRAINING_OBJECTIVE_DAILY_CENSORED_POSITIVE,
     TRAINING_OBJECTIVE_DAILY_NETPNL_PAYOFF_BINARY,
     TRAINING_OBJECTIVE_DAILY_SCALAR_SIGN_POSITIVE_BINARY,
     CONTINUOUS_RANKER_TRAINER_EVENT,
@@ -345,7 +341,6 @@ DAILY_UNIVERSAL_TERMINAL_R40_POSITIVE_PROFILE = "daily_universal_terminal_r40_po
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PAIRWISE_PROFILE = "daily_universal_terminal_mae_gated_t40_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_POSITIVE_PROFILE = "daily_universal_terminal_mae_gated_t40_positive_binary"
 DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PROBABILISTIC_PROFILE = "daily_universal_terminal_mae_gated_t40_probabilistic_pairwise"
-DAILY_UNIVERSAL_T40_BREAKOUT_PROBABILISTIC_PAIRS_PROFILE = "daily_universal_t40_breakout_probabilistic_pairs_v1"
 DAILY_UNIVERSAL_FULL_HORIZON_MAE_GATED_MFE_T40_PAIRWISE_PROFILE = "daily_universal_full_horizon_mae_gated_mfe_t40_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_FORMAL_MINTRADE40_NETR_PAIRWISE_PROFILE = "daily_universal_formal_mintrade40_netr_per_seed_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PAIRWISE_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise"
@@ -463,19 +458,7 @@ class BreakoutQualityExperimentProfile:
     score_calibration: str | None = None
     numerical_execution_policy: str = NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT
     bf16_backward_retry_scales: tuple[float, ...] = ()
-    pair_membership: ContinuousRankerPairMembershipPolicy | None = None
-    joint_training: AlternatingTaskComposition | None = None
-
     def __post_init__(self) -> None:
-        if self.joint_training is not None:
-            if not isinstance(self.joint_training, AlternatingTaskComposition):
-                raise ValueError("joint training requires its canonical composition")
-            if self.training_objective != TRAINING_OBJECTIVE_DAILY_NETPNL_POSITIVE_BINARY:
-                raise ValueError("paired auxiliary composition requires categorical Positive primary")
-        if self.pair_membership is not None and not isinstance(
-            self.pair_membership, ContinuousRankerPairMembershipPolicy
-        ):
-            raise ValueError("pair membership requires its canonical policy")
         normalized_name = str(self.name).strip().lower()
         if not normalized_name or normalized_name != self.name:
             raise ValueError("experiment profile name 必須是非空白小寫名稱")
@@ -674,10 +657,6 @@ class BreakoutQualityExperimentProfile:
             payload["bf16_backward_retry_scales"] = [
                 float(value) for value in self.bf16_backward_retry_scales
             ]
-        if self.pair_membership is not None:
-            payload["pair_membership"] = self.pair_membership.as_dict()
-        if self.joint_training is not None:
-            payload["joint_training"] = self.joint_training.as_dict()
         return payload
 
 
@@ -856,20 +835,6 @@ _EXPERIMENT_PROFILES = {
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
     ),
-    DAILY_UNIVERSAL_T40_BREAKOUT_PROBABILISTIC_PAIRS_PROFILE: BreakoutQualityExperimentProfile(
-        name=DAILY_UNIVERSAL_T40_BREAKOUT_PROBABILISTIC_PAIRS_PROFILE,
-        fit_contract_version=1,
-        optimizer_name="adam",
-        training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
-        training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_PROBABILITY,
-        continuous_target_id="daily_terminal_mae_gated_t40_v1",
-        loss_name="pairwise_bernoulli_probability",
-        epoch_selection_metric="mean_daily_spearman",
-        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
-        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture="inception_time_v1",
-        pair_membership=ContinuousRankerPairMembershipPolicy("fixed_high_len_breakout_union"),
-    ),
     DAILY_UNIVERSAL_TERMINAL_R40_POSITIVE_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_TERMINAL_R40_POSITIVE_PROFILE,
         optimizer_name="adam",
@@ -908,27 +873,6 @@ _EXPERIMENT_PROFILES = {
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
     ),
-    "daily_universal_formal_mintrade_lognormal_asinh_v1": BreakoutQualityExperimentProfile(
-        name="daily_universal_formal_mintrade_lognormal_asinh_v1",
-        fit_contract_version=1, optimizer_name="adam",
-        training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
-        training_objective="daily_distributional_survival_ranking",
-        continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
-        loss_name="lognormal_asinh_joint_nll", epoch_selection_metric="mean_daily_spearman",
-        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
-        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture="inception_time_parametric5_v1",
-    ),
-    "daily_universal_formal_mintrade_competing_risks_positive_v1": BreakoutQualityExperimentProfile(
-        name="daily_universal_formal_mintrade_competing_risks_positive_v1",
-        optimizer_name="adam", training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
-        training_objective=TRAINING_OBJECTIVE_DAILY_CENSORED_POSITIVE,
-        continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
-        loss_name="geometric_competing_risks_nll", epoch_selection_metric="censored_validation_nll",
-        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
-        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture="inception_time_v1", fit_contract_version=1,
-    ),
     DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE,
         optimizer_name="adam",
@@ -941,20 +885,6 @@ _EXPERIMENT_PROFILES = {
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
         fit_contract_version=4,
-    ),
-    "daily_universal_netpnl_positive_joint_t40_v1": BreakoutQualityExperimentProfile(
-        name="daily_universal_netpnl_positive_joint_t40_v1",
-        optimizer_name="adam", training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
-        training_objective=TRAINING_OBJECTIVE_DAILY_NETPNL_POSITIVE_BINARY,
-        continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
-        loss_name="netpnl_positive_cross_entropy",
-        epoch_selection_metric="positive_validation_cross_entropy",
-        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
-        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture="inception_time_multi_task_v1",
-        joint_training=AlternatingTaskComposition(
-            auxiliary_target_id=DAILY_TERMINAL_MAE_GATED_T40_TARGET_ID,
-        ),
     ),
     DAILY_MIN_P21_NETPNL_RANK_PROFILE: BreakoutQualityExperimentProfile(
         name=DAILY_MIN_P21_NETPNL_RANK_PROFILE,
@@ -1183,11 +1113,6 @@ class ContinuousRankerResearchSpec:
                 )
 
     @property
-    def pair_membership(self) -> ContinuousRankerPairMembershipPolicy | None:
-        """Training profile owns the policy, including the persisted FIT identity."""
-        return get_breakout_quality_experiment_profile(self.profile_name).pair_membership
-
-    @property
     def display_name(self) -> str:
         """Human description, independent of the immutable registered identity.
 
@@ -1224,8 +1149,6 @@ class ContinuousRankerResearchSpec:
             payload["model_gate_reference_profile_name"] = self.model_gate_reference_profile_name
         if self.safety_supervision_source != CONTINUOUS_RANKER_SAFETY_SUPERVISION_ADVERSE_TO_PEAK:
             payload["safety_supervision_source"] = self.safety_supervision_source
-        if self.pair_membership is not None:
-            payload["pair_membership"] = self.pair_membership.as_dict()
         return payload
 
 
@@ -1490,29 +1413,6 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
         selection_pit_authorized=True,
         current_time_validation_authorized=True,
     ),
-    DAILY_UNIVERSAL_T40_BREAKOUT_PROBABILISTIC_PAIRS_PROFILE: ContinuousRankerResearchSpec(
-        profile_name=DAILY_UNIVERSAL_T40_BREAKOUT_PROBABILISTIC_PAIRS_PROFILE,
-        model_research_id="MR-0019",
-        experiment_name="MR-0019 T40 Breakout Endpoint Pairwise Confidence",
-        phase="0019",
-        trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
-        target_description="Same mature daily-universal T40 and strict same-date pair truth as MR-13CX",
-        objective_description=(
-            "Matched MR-13CX FIT v1 two-coordinate 300x10 InceptionTime, Adam, "
-            "unweighted Bernoulli pair loss, equal-pair denominator, batches, "
-            "validation selection and refit. Only supervision membership changes: "
-            "both strict-pair endpoints must belong to the PIT fixed-high_len "
-            "raw breakout union. Mask numerator and denominator together; preserve "
-            "forward order and skip zero-pair optimizer updates. Daily-universal "
-            "samples and expected-win inference against all legal daily opponents "
-            "remain unchanged. No extra loss, lambda, blend or Trading promotion."
-        ),
-        metric_scope="all_stock_days_terminal_mae_gated_t40_probabilistic_rank",
-        score_semantic_id="daily_terminal_mae_gated_t40_expected_pairwise_win_fraction",
-        pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR,
-        selection_pit_authorized=True,
-        current_time_validation_authorized=True,
-    ),
     DAILY_UNIVERSAL_TERMINAL_R40_POSITIVE_PROFILE: ContinuousRankerResearchSpec(
         profile_name=DAILY_UNIVERSAL_TERMINAL_R40_POSITIVE_PROFILE,
         model_research_id="MR-13DL",
@@ -1578,26 +1478,6 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
         selection_pit_authorized=True,
         current_time_validation_authorized=True,
     ),
-    "daily_universal_formal_mintrade_lognormal_asinh_v1": ContinuousRankerResearchSpec(
-        profile_name="daily_universal_formal_mintrade_lognormal_asinh_v1",
-        model_research_id="MR-0024", experiment_name="MR-0024 Lognormal-Asinh Distributional Survival Ranking",
-        phase="0024", trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
-        target_description="Canonical same-seed Min/P16 natural full-cycle integer-milli Broker NetPnL jointly with integer risk duration; lawful confirmed-fill administrative right censoring.",
-        objective_description="One proper ceil-Lognormal x conditional Asinh-Normal joint likelihood, exact monetary cell mass, complete tails, one signed expected-TWD score. No Positive gate, extra model or score fusion.",
-        metric_scope="all_stock_days_formal_mintrade_fullcycle_netpnl_per_seed",
-        score_semantic_id="conditional_expected_fullcycle_broker_netpnl_TWD",
-        selection_pit_authorized=True, current_time_validation_authorized=True,
-    ),
-    "daily_universal_formal_mintrade_competing_risks_positive_v1": ContinuousRankerResearchSpec(
-        profile_name="daily_universal_formal_mintrade_competing_risks_positive_v1",
-        model_research_id="MR-0023", experiment_name="MR-0023 Competing Risks Positive DL",
-        phase="0023", trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
-        target_description="Original same-seed Min/P16 natural full-cycle broker NetPnL sign; confirmed open fills supply lawful administrative right censoring only.",
-        objective_description="Proper two-cause all-duration geometric competing-risks likelihood; exact infinite-tail Positive probability, original 300x10 InceptionTime and strict p>0.5. Frozen parametric/censor assumptions; controlled single-seed research, no automatic advancement.",
-        metric_scope="all_stock_days_formal_mintrade_fullcycle_netpnl_positive_binary",
-        score_semantic_id="daily_formal_mintrade_fullcycle_netpnl_positive_probability",
-        selection_pit_authorized=True, current_time_validation_authorized=True,
-    ),
     DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE: ContinuousRankerResearchSpec(
         profile_name=DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE,
         model_research_id="MR-13CP",
@@ -1617,16 +1497,6 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
         score_semantic_id="daily_formal_mintrade_fullcycle_netpnl_positive_probability",
         selection_pit_authorized=True,
         current_time_validation_authorized=True,
-    ),
-    "daily_universal_netpnl_positive_joint_t40_v1": ContinuousRankerResearchSpec(
-        profile_name="daily_universal_netpnl_positive_joint_t40_v1",
-        model_research_id="MR-0020", experiment_name="MR-0020 Positive with concurrent Daily T40 auxiliary",
-        phase="0020", trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
-        target_description="Original same-seed mature P16 full-cycle NetPnL>0 primary; independent mature Daily T40 auxiliary.",
-        objective_description="Shared canonical InceptionTime trunk, primary 2-class CE then equal-size auxiliary raw-T40 SmoothL1 update per original CP batch; fixed 1:1 schedule, no lambda or OOS selection.",
-        metric_scope="all_stock_days_formal_mintrade_fullcycle_netpnl_positive_binary",
-        score_semantic_id="daily_formal_mintrade_fullcycle_netpnl_positive_probability",
-        selection_pit_authorized=True, current_time_validation_authorized=True,
     ),
     DAILY_MIN_P21_NETPNL_RANK_PROFILE: ContinuousRankerResearchSpec(
         profile_name=DAILY_MIN_P21_NETPNL_RANK_PROFILE,

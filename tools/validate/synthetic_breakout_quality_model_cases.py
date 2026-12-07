@@ -1704,8 +1704,6 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
     # including ones not used by the active UI, must inherit the SAME mapping.
     # No experiment identity, architecture list, or fixed config value is pinned.
     _previous_epoch_impl = ranker_stage_owner._train_epoch
-    _previous_membership_impl = ranker_stage_owner.build_pair_membership
-    _membership_sentinel = np.asarray([True, False], dtype=bool)
     _epoch_calls = []
     _epoch_provider = object()
     def _capture_ranker_epoch(*_args, **_kwargs):
@@ -1713,9 +1711,6 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
         return 0.125
     try:
         ranker_stage_owner._train_epoch = _capture_ranker_epoch
-        ranker_stage_owner.build_pair_membership = (
-            lambda policy, bank: None if policy is None else _membership_sentinel
-        )
         _stage_args = SimpleNamespace(
             seed=91, batch_size=13, gradient_clip_norm=1.5,
             train_prefetch_batches=2, train_prefetch_workers=3,
@@ -1730,19 +1725,6 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
             _candidate_recipe = get_continuous_ranker_execution_recipe(_profile_name)
             _epoch_calls.clear()
             _stage_model = SimpleNamespace()
-            _paired_state = None
-            if _candidate_recipe.joint_training is not None:
-                check_true(
-                    "paired_epoch_dispatch_rejects_unprepared_stage",
-                    raises_expected(ValueError, lambda: ranker_stage_owner._train_ranker_fitting_epoch(
-                        None, object(), object(), _bank, _context, _ids, _ids, _dates,
-                        profile=_candidate_profile, execution_recipe=_candidate_recipe,
-                        args=_stage_args, plan=None, grad_scaler=None, epoch=3,
-                        raw_r_loss_name=None, raw_r_delta=None, adaptive_horizon_target_provider=None,
-                    )),
-                )
-                _paired_state = SimpleNamespace(begin_epoch=lambda epoch: None, finish_epoch=lambda: {"sentinel": True})
-                _stage_model._alternating_task_state = _paired_state
             _loss = ranker_stage_owner._train_ranker_fitting_epoch(
                 None, _stage_model, object(), _bank, _context, _ids, _ids, _dates,
                 profile=_candidate_profile, execution_recipe=_candidate_recipe,
@@ -1766,13 +1748,10 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
                 ),
                 "pair_weight_policy": _candidate_recipe.objective_policy.pair_weight_policy,
                 "pair_partition_membership": (
-                    _membership_sentinel
-                    if _candidate_recipe.objective_policy.pair_membership is not None else None
+                    None
                 ),
                 "pair_partition_relation": (
-                    _candidate_recipe.objective_policy.pair_membership.relation
-                    if _candidate_recipe.objective_policy.pair_membership is not None
-                    else continuous_ranker_runtime.CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL
+                    continuous_ranker_runtime.CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL
                 ),
                 "secondary_pair_scope": _candidate_recipe.objective_policy.secondary_pair_scope,
                 "secondary_pair_scope_threshold": _candidate_recipe.objective_policy.secondary_pair_scope_threshold,
@@ -1781,7 +1760,7 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
                 "numerical_execution_policy": _candidate_profile.numerical_execution_policy,
                 "bf16_backward_retry_scales": _candidate_profile.bf16_backward_retry_scales,
                 "adaptive_horizon_target_provider": _epoch_provider,
-                **({"alternating_task_state": _paired_state} if _paired_state is not None else {}),
+
             }
             if (
                 _loss != 0.125
@@ -1798,8 +1777,6 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
         )
     finally:
         ranker_stage_owner._train_epoch = _previous_epoch_impl
-        ranker_stage_owner.build_pair_membership = _previous_membership_impl
-
     # Both fitting stages retain the shared model/optimizer/scaler return contract.
     _stage_init_errors = []
     _model_sentinel = SimpleNamespace(eval=lambda: None)
@@ -1962,9 +1939,7 @@ def validate_breakout_quality_continuous_ranker_contract_case(_base_params):
         _policy = get_continuous_ranker_training_policy(
             get_breakout_quality_experiment_profile(_name).training_objective
         )
-        if _policy.censored_likelihood is not None:
-            _expected_family = _policy.censored_likelihood.epoch_selection_rule
-        elif _policy.loss_handler == _categorical_handler:
+        if _policy.loss_handler == _categorical_handler:
             _expected_family = "categorical_cross_entropy_then_event_brier"
         elif _policy.loss_handler == _raw_r_handler:
             _expected_family = "regression_loss_then_spearman"
@@ -3307,8 +3282,7 @@ def validate_breakout_quality_reusable_model_component_contract_case(_base_param
                     "current_shared_head_output_order_is_safety_then_mfe",
                     torch.equal(model.forward_output_head(x, context, "both"), torch.cat((safety, mfe), dim=1)),
                 )
-    from .synthetic_alternating_task_checks import append_alternating_task_checks
-    append_alternating_task_checks(check, check_true)
+
     return _finish_case(results, summary)
 
 

@@ -9,6 +9,24 @@ from core import breakout_quality_registry as registry
 
 
 class ResearchIdentityReferenceTests(unittest.TestCase):
+    def test_retired_model_identities_cannot_resolve_executable_profiles(self):
+        from pathlib import Path
+        from core.model_public_identity import resolve_model_reference
+
+        text = (Path(__file__).resolve().parents[2] / "doc/BREAKOUT_QUALITY_EXPERIMENT_REGISTRY.md").read_text(encoding="utf-8")
+        section = text.split("<!-- implementation-lifecycle -->", 1)[1].split("<!-- /implementation-lifecycle -->", 1)[0]
+        retired = set()
+        for line in section.splitlines():
+            columns = [value.strip() for value in line.strip().strip("|").split("|")]
+            if len(columns) == 3 and columns[1] in {"RETIRED", "CANCELLED"}:
+                retired.update(value.strip() for value in columns[0].split(",") if value.strip().startswith("MR-"))
+        self.assertTrue(retired)
+        registered = {spec.model_research_id for spec in registry._CONTINUOUS_RANKER_RESEARCH_SPECS.values()}
+        self.assertFalse(registered & retired)
+        for identity in retired:
+            with self.subTest(identity=identity), self.assertRaises(ValueError):
+                resolve_model_reference(identity)
+
     def test_formal_comparison_entries_resolve_one_registered_dl_model(self):
         from config.breakout_quality import (
             BREAKOUT_QUALITY_MODEL_ARCHITECTURE,

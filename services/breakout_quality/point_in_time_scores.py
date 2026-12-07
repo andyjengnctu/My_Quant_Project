@@ -510,15 +510,9 @@ def _fold_contract_payload(args, bundle, fold, ids: dict[str, Any]) -> dict[str,
     validation_ids = ids["validation_ids"]
     score_ids = ids["score_ids"]
     primary_cutoff = label_end_dates.iloc[final_ids].max()
-    from filters.breakout_quality.phase_supervision import phase_source
-    phase_owner = phase_source(bundle.group_table)
-    if phase_owner is not None:
-        primary_cutoff = pd.Timestamp(phase_owner.phase(fold["score_start"]).evidence["observed_as_of"])
-    from filters.breakout_quality.joint_supervision import model_information_cutoff
-    cutoff = model_information_cutoff(
-        bundle.group_table, primary_cutoff=primary_cutoff,
-        exclusive_cutoff=fold["score_start"], composition=getattr(bundle.profile, "joint_training", None),
-    )
+
+    from filters.breakout_quality.phase_supervision import model_information_cutoff
+    cutoff = model_information_cutoff(primary_cutoff=primary_cutoff)
     outer_selection_start = _iso_timestamp(
         bundle.outer_policy.get("selection_start_date"), field_name="selection_start_date"
     )
@@ -603,13 +597,6 @@ def _fold_contract_payload(args, bundle, fold, ids: dict[str, Any]) -> dict[str,
     }
 
     fit_samples = mintrade40_fit_sample_sha256(bundle, ids['final_ids'], phase_cutoff=fold["score_start"])
-    if phase_owner is not None:
-        payload["source_contract"]["censored_phase_supervision"] = {
-            name: phase_owner.proof(ids[name], exclusive_cutoff=phase_cutoff)
-            for name, phase_cutoff in (("train_ids", ids["validation_start"]),
-                                      ("validation_ids", fold["score_start"]),
-                                      ("final_ids", fold["score_start"]))
-        }
     if fit_samples is not None:
         payload['source_contract']['formal_mintrade40_fit_samples_sha256'] = fit_samples
 
@@ -1781,10 +1768,8 @@ def _train_fold(
 
     fold_dir = _point_in_time_fold_dir_for_args(args, fold_id)
     fold_dir.mkdir(parents=True, exist_ok=True)
-    distribution_artifacts = {}
-    capability = get_continuous_ranker_training_policy(bundle.profile.training_objective).censored_likelihood
-    if capability is not None and hasattr(capability, "diagnostics"):
-        from services.breakout_quality.ranker_training import predict_distribution_parameters
+    if None is not None and hasattr(None, "diagnostics"):
+
         for scope, report_ids in (("validation", _standard_validation_score_ids(ids)), ("oos", ids["score_ids"])):
             output = predict_distribution_parameters(
                 torch, model, bundle.feature_bank, bundle.group_context, report_ids,
@@ -1796,7 +1781,7 @@ def _train_fold(
                 locations=model.distribution_centers.detach().cpu().numpy(),
                 ticker=bundle.group_table.iloc[report_ids]["ticker"].astype(str).to_numpy(dtype=str),
                 date=pd.to_datetime(bundle.group_table.iloc[report_ids]["date"]).to_numpy(dtype="datetime64[D]"))
-            distribution_artifacts[f"distribution_parameters_{scope}"] = build_file_manifest(destination)
+            {}[f"distribution_parameters_{scope}"] = build_file_manifest(destination)
     model_path = fold_dir / DEFAULT_MODEL_FILENAME
     score_path = fold_dir / FOLD_SCORE_FILENAME
     validation_score_path = fold_dir / FOLD_VALIDATION_SCORE_FILENAME
@@ -1824,7 +1809,7 @@ def _train_fold(
         "selected_epoch": selected_epoch,
         "epoch_selection": epoch_selection,
         "final_refit_history": final_history,
-        **({"distribution_contract": capability.contract()} if distribution_artifacts else {}),
+        **({"distribution_contract": None.contract()} if {} else {}),
         **_standard_validation_score_scope(ids),
         "score_coverage": {
             "expected_groups": int(len(ids["score_ids"])),
@@ -1836,7 +1821,7 @@ def _train_fold(
             "checkpoint": build_file_manifest(model_path),
             "scores": build_file_manifest(score_path),
             "validation_scores": build_file_manifest(validation_score_path),
-            **distribution_artifacts,
+            **{},
         },
     }
     write_json(fold_dir / FOLD_MANIFEST_FILENAME, manifest)

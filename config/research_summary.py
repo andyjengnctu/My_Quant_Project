@@ -431,8 +431,6 @@ RESEARCH_SUMMARY_ROWS = (
      'bindings': ({'arm_id': 'C103',
                    'rank_model': ('MR-13CG',
                                   'daily_universal_shared_full_d40_safety_hs_conditional_mfe_full_list_ndcg_pairwise')},)},
-    {'display_target': 'Lognormal–Asinh Expected Full-cycle NetPnL',
-     'bindings': ({'rank_model': ('MR-0024', 'daily_universal_formal_mintrade_lognormal_asinh_v1')},)},
     # Mixed supervised sources have no approved dual-Target perfect-score binding.
     # The existing non-Oracle projection leaves Oracle metrics unavailable.
     {'bindings': ({'arm_id': 'C222',

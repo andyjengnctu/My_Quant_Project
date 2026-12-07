@@ -16,10 +16,6 @@ from dataclasses import dataclass, field
 import math
 from functools import lru_cache
 from typing import Any, Callable
-from core.censored_likelihood import GEOMETRIC_COMPETING_RISKS
-from core.distributional_survival import LOGNORMAL_ASINH
-
-
 # Continuous target identity strings are runtime contract values, not Filter implementation.
 STRATEGY_ALIGNED_TARGET_ID = "strategy_aligned_opportunity_r_v1"
 STRATEGY_ALIGNED_NO_TIME_TARGET_ID = "strategy_aligned_opportunity_no_time_r_v1"
@@ -127,7 +123,6 @@ TRAINING_OBJECTIVE_DAILY_LISTWISE_RANKING = "daily_listwise_ranking"
 TRAINING_OBJECTIVE_DAILY_JOINT_MFE_D40_QUADRANT = "daily_joint_mfe_d40_quadrant_cross_entropy"
 TRAINING_OBJECTIVE_DAILY_NETPNL_PAYOFF_BINARY = "daily_netpnl_payoff_weighted_binary_cross_entropy"
 TRAINING_OBJECTIVE_DAILY_NETPNL_POSITIVE_BINARY = "daily_mintrade_netpnl_positive_binary_cross_entropy"
-TRAINING_OBJECTIVE_DAILY_CENSORED_POSITIVE = "daily_mintrade_netpnl_competing_risks_geometric"
 TRAINING_OBJECTIVE_DAILY_SCALAR_SIGN_POSITIVE_BINARY = "daily_scalar_sign_positive_binary_cross_entropy"
 
 CONTINUOUS_RANKER_TRAINER_EVENT = "event"
@@ -759,21 +754,17 @@ class ContinuousRankerTrainingPolicy:
     categorical_class_count: int | None = None
     categorical_primary_class: int | None = None
     categorical_score_columns: tuple[str, ...] = ()
-    censored_likelihood: Any | None = None
-
     @property
     def primary_score_is_signed(self) -> bool:
         """Scalar-domain capability shared by persistence and signal consumers."""
-        return self.score_transform in {CONTINUOUS_RANKER_SCORE_TRANSFORM_MARGIN_R, "expected_signed_twd"}
+        return self.score_transform == CONTINUOUS_RANKER_SCORE_TRANSFORM_MARGIN_R
 
     @property
     def is_binary_sign_model(self) -> bool:
         """Supervision/score compatibility comes from this owner, not a CE whitelist."""
         return (self.target_builder == CONTINUOUS_RANKER_TARGET_BUILDER_NETPNL_POSITIVE
                 and self.categorical_class_count == 2 and self.categorical_primary_class == 1
-                and (self.loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE
-                     or (self.censored_likelihood is not None
-                         and self.loss_handler == self.censored_likelihood.loss_handler)))
+                and self.loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE)
 
     def __post_init__(self) -> None:
         if self.categorical_class_count is not None:
@@ -783,8 +774,7 @@ class ContinuousRankerTrainingPolicy:
                     or len(self.categorical_score_columns) != count
                     or len(set(self.categorical_score_columns)) != count):
                 raise ValueError("invalid categorical class count/primary/score column mapping")
-            if self.score_output_policy is not None or (self.loss_handler != CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE
-                    and (self.censored_likelihood is None or self.loss_handler != self.censored_likelihood.loss_handler)):
+            if self.score_output_policy is not None or self.loss_handler != CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
                 raise ValueError("categorical probabilities require categorical cross-entropy policy")
         elif self.categorical_primary_class is not None or self.categorical_score_columns:
             raise ValueError("categorical primary/columns require class count")
@@ -800,7 +790,6 @@ class ContinuousRankerTrainingPolicy:
         }:
             raise ValueError(f"不支援的continuous-ranker auxiliary target bundle: {self.auxiliary_target_bundle!r}")
         if self.score_transform not in {
-            "expected_signed_twd",
             CONTINUOUS_RANKER_SCORE_TRANSFORM_PROBABILITY,
             CONTINUOUS_RANKER_SCORE_TRANSFORM_MARGIN_R,
             CONTINUOUS_RANKER_SCORE_TRANSFORM_PAIRWISE_WIN,
@@ -954,8 +943,6 @@ class ContinuousRankerTrainingPolicy:
         These labels affect only execution dispatch. Historical profile
         ``epoch_selection_metric`` and all scientific identity fields stay as-is.
         """
-        if self.censored_likelihood is not None:
-            return self.censored_likelihood.epoch_selection_rule
         if self.loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_CATEGORICAL_CE:
             return "categorical_cross_entropy_then_event_brier"
         if self.loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_RAW_R:
@@ -1060,35 +1047,6 @@ class PayoffCategoricalTrainingPolicy(ContinuousRankerTrainingPolicy):
 
 
 @dataclass(frozen=True)
-class ContinuousRankerPairMembershipPolicy:
-    """Supervision-only endpoint membership, independent of list geometry."""
-
-    source: str
-    relation: str = CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_WITHIN_POSITIVE
-
-    def __post_init__(self) -> None:
-        if self.source != "fixed_high_len_breakout_union":
-            raise ValueError(f"unsupported pair membership source: {self.source!r}")
-        if self.relation not in {
-            CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_CROSS,
-            CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_WITHIN_POSITIVE,
-        }:
-            raise ValueError(f"unsupported pair membership relation: {self.relation!r}")
-
-    def as_dict(self) -> dict[str, Any]:
-        return {
-            "source": self.source,
-            "relation": self.relation,
-            "source_policy": "canonical_dataset_fixed_high_len_values",
-            "information": "current_close_and_past_high_close_only",
-            "role": "pair_supervision_only_no_model_input_or_sample_filter",
-            "list_geometry": "original_full_day_gains_predicted_ranks_discount_idcg",
-            "reduction": "same_mask_in_weighted_numerator_and_denominator",
-            "zero_pair_batch": "forward_preserved_no_optimizer_update",
-        }
-
-
-@dataclass(frozen=True)
 class ContinuousRankerObjectivePolicy:
     """Executable objective semantics independent of research naming/history."""
 
@@ -1098,8 +1056,6 @@ class ContinuousRankerObjectivePolicy:
     secondary_pair_scope: str = CONTINUOUS_RANKER_SECONDARY_PAIR_SCOPE_ALL
     secondary_pair_scope_threshold: float | None = None
     safety_supervision_source: str = CONTINUOUS_RANKER_SAFETY_SUPERVISION_ADVERSE_TO_PEAK
-    pair_membership: ContinuousRankerPairMembershipPolicy | None = None
-
     @property
     def true_hs_from_supervised_safety(self) -> bool:
         """Primary-target scoped MFE uses the same Safety truth as its first head.
@@ -1122,11 +1078,6 @@ class ContinuousRankerObjectivePolicy:
         }:
             raise ValueError(f"不支援的continuous-ranker pair target schema: {self.pair_target_schema!r}")
         weighted = self.pair_weight_policy != CONTINUOUS_RANKER_PAIR_WEIGHT_POLICY_NONE
-        if self.pair_membership is not None:
-            if not isinstance(self.pair_membership, ContinuousRankerPairMembershipPolicy):
-                raise ValueError("pair membership requires its canonical policy")
-            if self.pair_target_schema != CONTINUOUS_RANKER_PAIR_TARGET_SCHEMA_SCALAR:
-                raise ValueError("endpoint membership requires scalar pair targets")
         if weighted != (self.pair_target_schema == CONTINUOUS_RANKER_PAIR_TARGET_SCHEMA_SCALAR_WITH_CONTEXT_WEIGHT):
             raise ValueError("pair weight policy與pair target schema不一致")
         if self.secondary_pair_scope not in SUPPORTED_CONTINUOUS_RANKER_SECONDARY_PAIR_SCOPES:
@@ -1310,8 +1261,6 @@ class ContinuousRankerExecutionRecipe:
     output_schema: BreakoutQualityOutputSchema
     historical_pit_authorized: bool
     current_time_validation_authorized: bool
-    joint_training: Any = None
-
     @property
     def pairwise_reduction(self) -> str | None:
         return self.objective_policy.pairwise_reduction
@@ -1336,10 +1285,6 @@ class ContinuousRankerExecutionRecipe:
                 self.current_time_validation_authorized
             ),
         }
-        if self.objective_policy.pair_membership is not None:
-            payload["pair_membership"] = self.objective_policy.pair_membership.as_dict()
-        if self.joint_training is not None:
-            payload["joint_training"] = self.joint_training.as_dict()
         return payload
 
 @lru_cache(maxsize=1)
@@ -1881,25 +1826,6 @@ def _continuous_ranker_training_policies() -> dict[str, ContinuousRankerTraining
             categorical_score_columns=("payoff_mass_nonpositive", "payoff_mass_positive"),
             epoch_loss_aggregation=CONTINUOUS_RANKER_EPOCH_LOSS_AGGREGATION_MEAN_BATCH,
         ),
-        "daily_distributional_survival_ranking": ContinuousRankerTrainingPolicy(
-            batch_mode=CONTINUOUS_RANKER_BATCH_MODE_DATE_COHERENT,
-            target_builder="joint_duration_money",
-            loss_handler=LOGNORMAL_ASINH.loss_handler,
-            profile_loss_metrics=(("lognormal_asinh_joint_nll", "mean_daily_spearman"),),
-            censored_likelihood=LOGNORMAL_ASINH,
-            score_transform="expected_signed_twd",
-            epoch_loss_aggregation=CONTINUOUS_RANKER_EPOCH_LOSS_AGGREGATION_WEIGHTED,
-        ),
-        TRAINING_OBJECTIVE_DAILY_CENSORED_POSITIVE: ContinuousRankerTrainingPolicy(
-            batch_mode=CONTINUOUS_RANKER_BATCH_MODE_DATE_COHERENT,
-            target_builder=CONTINUOUS_RANKER_TARGET_BUILDER_NETPNL_POSITIVE,
-            loss_handler=GEOMETRIC_COMPETING_RISKS.loss_handler,
-            profile_loss_metrics=(("geometric_competing_risks_nll", "censored_validation_nll"),),
-            categorical_class_count=2, categorical_primary_class=1,
-            categorical_score_columns=("positive_p_nonpositive", "positive_p_positive"),
-            censored_likelihood=GEOMETRIC_COMPETING_RISKS,
-            epoch_loss_aggregation=CONTINUOUS_RANKER_EPOCH_LOSS_AGGREGATION_MEAN_BATCH,
-        ),
         TRAINING_OBJECTIVE_DAILY_NETPNL_POSITIVE_BINARY: ContinuousRankerTrainingPolicy(
             batch_mode=CONTINUOUS_RANKER_BATCH_MODE_DATE_COHERENT,
             target_builder=CONTINUOUS_RANKER_TARGET_BUILDER_NETPNL_POSITIVE,
@@ -2139,7 +2065,7 @@ def _resolve_continuous_ranker_objective_policy(spec: Any) -> ContinuousRankerOb
         secondary_pair_scope=secondary_pair_scope,
         secondary_pair_scope_threshold=secondary_pair_scope_threshold,
         safety_supervision_source=safety_supervision_source,
-        pair_membership=getattr(spec, "pair_membership", None),
+
     )
 
 
@@ -2160,14 +2086,6 @@ def build_continuous_ranker_execution_recipe(
     target_policy = _resolve_continuous_ranker_target_policy(profile)
     training_policy = get_continuous_ranker_training_policy(profile.training_objective)
     objective_policy = _resolve_continuous_ranker_objective_policy(spec)
-    if getattr(spec, "pair_membership", None) is not None:
-        if (objective_policy.pair_membership is None
-                or training_policy.loss_handler not in {
-                    CONTINUOUS_RANKER_LOSS_HANDLER_SINGLE_PAIRWISE,
-                    CONTINUOUS_RANKER_LOSS_HANDLER_PAIRWISE_PROBABILITY,
-                }
-                or spec.trainer_family != CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL):
-            raise ValueError("endpoint membership requires daily-universal scalar pairwise training")
     context_policy = _resolve_continuous_ranker_context_policy(
         target_policy, objective_policy
     )
@@ -2195,7 +2113,7 @@ def build_continuous_ranker_execution_recipe(
         current_time_validation_authorized=bool(
             spec.current_time_validation_authorized
         ),
-        joint_training=getattr(profile, "joint_training", None),
+
     )
 
 
