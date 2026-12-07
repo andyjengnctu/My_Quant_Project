@@ -9,16 +9,13 @@ No CLI registration, fitting, score/materialization or report publication.
 from __future__ import annotations
 
 from core.breakout_quality_runtime import TRAINING_OBJECTIVE_DAILY_HMHS_PAIRWISE_RANKING
-from core.breakout_quality_runtime_resolver import get_continuous_ranker_execution_recipe
 from core.console_report import console_color_enabled, paint, render_section
 from core.report_style import markdown_tone
 from core.research_report_contract import (
     comparison_extension_contract,
-    comparison_extension_ids_for_evidence_families,
     extension_contract,
     visible_extension_table,
 )
-from services.breakout_quality.model_report_extensions import extension_missing_evidence
 
 
 def archived_model_evidence(
@@ -170,32 +167,6 @@ def archived_model_evidence(
         ]
         extensions.append(normalized_extension)
     return ranking, extensions
-
-
-def historical_comparison_evidence_issues(payload: dict, settings, *, view_builder) -> tuple[str, ...]:
-    """Describe missing archived Extension evidence for explicit read-only consumers."""
-    recipe = get_continuous_ranker_execution_recipe(str(settings.experiment_profile))
-    expected = comparison_extension_ids_for_evidence_families(
-        recipe.training_policy.report_evidence_families
-    )
-    if not expected:
-        return ()
-    view = view_builder(dict(payload or {}), include_legacy_extension_evidence=True)
-    available = {
-        str(dict(extension).get("id") or ""): dict(extension)
-        for extension in list(view.get("extensions") or [])
-    }
-    issues: list[str] = []
-    for extension_id in expected:
-        extension = available.get(extension_id)
-        if extension is None:
-            issues.append(f"model_extension:{extension_id} missing")
-            continue
-        issues.extend(
-            f"model_extension:{extension_id}:{reason}"
-            for reason in extension_missing_evidence(extension)
-        )
-    return tuple(dict.fromkeys(issues))
 
 
 def render_historical_comparison_extensions(

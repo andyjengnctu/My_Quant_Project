@@ -51,10 +51,6 @@ _NATIVE_BROKER_FEE_PPM = rate_to_ppm(BROKER_FEE_RATE)
 _NATIVE_BROKER_MIN_FEE_MILLI = money_to_milli(BROKER_MIN_FEE_TWD)
 
 
-def tv_round(number):
-    return math.floor(number + 0.5)
-
-
 @lru_cache(maxsize=2048)
 def _cached_price_security_profile(normalized_ticker):
     # AI註: price helpers only read the inferred profile; cache that read-only
@@ -79,10 +75,6 @@ def round_to_tick(price, direction="nearest", ticker=None, security_profile=None
         return np.nan
     resolved_profile = _resolve_price_security_profile(ticker, security_profile)
     return milli_to_price(round_price_to_tick_milli(price, direction=direction, security_profile=resolved_profile))
-
-
-def adjust_to_tick(price, ticker=None, security_profile=None):
-    return round_to_tick(price, direction="nearest", ticker=ticker, security_profile=security_profile)
 
 
 def adjust_price_up_to_tick(price, ticker=None, security_profile=None):
@@ -166,10 +158,6 @@ def round_to_tick_array(prices, direction="nearest", ticker=None, security_profi
         count=int(np.count_nonzero(valid)),
     )
     return out
-
-
-def adjust_to_tick_array(prices, ticker=None, security_profile=None):
-    return round_to_tick_array(prices, direction="nearest", ticker=ticker, security_profile=security_profile)
 
 
 def adjust_long_buy_limit_array(prices, ticker=None, security_profile=None):

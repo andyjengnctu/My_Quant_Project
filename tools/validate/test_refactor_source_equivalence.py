@@ -18,11 +18,6 @@ from services.research import oracle_artifact_contract as replay
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def raw_inventory():
-    return {name: sha256((ROOT / name).read_bytes()).hexdigest()
-            for name in prices._DAILY_SCORE_SOURCE_MODULES}
-
-
 class SourceInventoryProofTests(unittest.TestCase):
     def tearDown(self):
         replay.portfolio_candidate_execution_sha256.cache_clear()

@@ -1162,7 +1162,7 @@
       "section": "B2",
       "priority": "P1",
       "order": 126,
-      "item": "debug / GUI / history 的 fallback helper 若在缺少預先儲存 total / allocated-cost 時仍需回推可見資本、單腿報酬率或持倉報酬率，必須優先使用共享 exact-total / exact-ledger helper（如 `calc_total_from_average_price(...)`、`net_total_milli - pnl_milli`）；不得再以 `entry * qty`、`entry_price * qty`、`(net_price - entry) / entry` 等 raw per-share 浮點公式作最後 fallback，避免可見值在邊界與四捨五入情境再次分叉",
+      "item": "debug / GUI / history 的 fallback helper 若在缺少預先儲存 total / allocated-cost 時仍需回推可見資本、單腿報酬率或持倉報酬率，必須優先使用共享 exact-total / exact-ledger helper（如 `calc_total_from_average_price_milli(...)`、`net_total_milli - pnl_milli`）；不得再以 `entry * qty`、`entry_price * qty`、`(net_price - entry) / entry` 等 raw per-share 浮點公式作最後 fallback，避免可見值在邊界與四捨五入情境再次分叉",
       "gap": "已補 static meta contract，直接掃描 `services/trade_analysis/backtest.py` 與 `services/trade_analysis/exit_flow.py`，釘死 debug fallback helper 必須走共享 exact-total / exact-ledger helper，且不得殘留 `entry * qty`、`entry_price * qty` 或 per-share 浮點差價公式；同時已收斂到 average-price total helper，避免把 `entry` 這類已含費平均價誤餵給 gross-price helper 再次加費",
       "entry": "`tools/validate/synthetic_meta_cases.py`, `services/trade_analysis/backtest.py`",
       "category": "Meta / debug fallback exact-helper 契約",

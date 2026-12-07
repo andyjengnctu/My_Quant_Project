@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
@@ -51,12 +50,6 @@ from filters.breakout_quality.paths import (
 from filters.breakout_quality.source_inventory import build_source_data_inventory
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-
-def add_project_root_to_path() -> None:
-    root_text = str(PROJECT_ROOT)
-    if root_text not in sys.path:
-        sys.path.insert(0, root_text)
 
 
 def _parse_high_len_values(raw_value: str) -> tuple[int, ...]:

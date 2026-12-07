@@ -10,7 +10,6 @@ import ast
 from collections import defaultdict
 from copy import copy
 from functools import lru_cache
-from pathlib import Path
 from types import MappingProxyType
 from typing import Callable
 
@@ -388,8 +387,3 @@ def oracle_build_source_parts_from_reader(read_source: Callable[[str], bytes]) -
     if projection_bytes is not None:
         parts[projection_owner] = _whole_source_projection(projection_owner, projection_bytes)
     return dict(sorted(parts.items()))
-
-
-def oracle_build_source_parts(project_root: Path | None = None) -> dict[str, str]:
-    root = Path(project_root) if project_root is not None else Path(__file__).resolve().parents[2]
-    return oracle_build_source_parts_from_reader(lambda relative: (root / relative).read_bytes())

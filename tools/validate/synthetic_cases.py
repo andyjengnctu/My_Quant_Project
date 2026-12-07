@@ -687,22 +687,6 @@ def get_synthetic_validator_entries():
     ]
 
 
-def get_synthetic_validator_metadata():
-    return [
-        {
-            "name": entry.name,
-            "layer": entry.layer,
-            "cost_class": entry.cost_class,
-            "impacted_modules": list(entry.impacted_modules),
-        }
-        for entry in get_synthetic_validator_entries()
-    ]
-
-
-def get_synthetic_validators():
-    return [entry.validator for entry in get_synthetic_validator_entries()]
-
-
 def run_synthetic_consistency_suite(base_params):
     from tools.local_regression.common import synthetic_cpu_thread_budget
 

@@ -17,14 +17,6 @@ def get_required_min_rows_from_lookbacks(*lookbacks, base_min_rows=LOAD_DATA_MIN
     return max(int(base_min_rows), max_lookback + int(extra_rows))
 
 
-# # (AI註: 向後相容舊 API；外部模組仍可用舊名稱，實作統一委派到新版 lookbacks 版本)
-def get_required_min_rows_from_high_len(high_len, base_min_rows=LOAD_DATA_MIN_ROWS, extra_rows=BACKTEST_EXTRA_MIN_ROWS):
-    return get_required_min_rows_from_lookbacks(
-        high_len,
-        base_min_rows=base_min_rows,
-        extra_rows=extra_rows
-    )
-
 # # (AI註: 單一真理來源 - 將 CSV 檔名正規化成 ticker，統一支援 2330.csv / TV_Data_Full_2330.csv)
 def normalize_ticker_from_csv_filename(file_name):
     base_name = os.path.basename(str(file_name)).strip()
@@ -115,19 +107,6 @@ def get_required_min_rows(params, base_min_rows=LOAD_DATA_MIN_ROWS, extra_rows=B
         base_min_rows=base_min_rows,
         extra_rows=extra_rows
     )
-
-
-# # (AI註: 單一真理來源 - 批次參數共用同一個最低資料長度門檻，避免預載 raw cache 與 trial / 候選評估口徑分裂)
-def get_max_required_min_rows(params_list, base_min_rows=LOAD_DATA_MIN_ROWS, extra_rows=BACKTEST_EXTRA_MIN_ROWS):
-    max_needed = int(base_min_rows)
-    for params in params_list:
-        max_needed = max(
-            max_needed,
-            get_required_min_rows(params, base_min_rows=base_min_rows, extra_rows=extra_rows)
-        )
-    return max_needed
-
-
 
 
 # # (AI註: 單一真理來源 - 統一由欄位 / index / attrs 解析資料框最新交易日，避免 scanner runtime 與 validator/oracle 各自維護一套日期解析邏輯)

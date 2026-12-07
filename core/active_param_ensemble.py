@@ -106,10 +106,6 @@ def is_rolling_active_param_ensemble_payload(payload: Mapping[str, Any] | None) 
     return is_active_param_ensemble_payload(payload) and resolve_active_param_ensemble_mode(payload) == ACTIVE_PARAM_ENSEMBLE_MODE_ROLLING
 
 
-def is_static_active_param_ensemble_payload(payload: Mapping[str, Any] | None) -> bool:
-    return is_active_param_ensemble_payload(payload) and resolve_active_param_ensemble_mode(payload) == ACTIVE_PARAM_ENSEMBLE_MODE_STATIC
-
-
 def _build_static_active_param_ensemble_schedule(payload: Mapping[str, Any]) -> list[dict]:
     members = normalize_seed_ensemble_members(payload.get("params_ensemble"))
     if not members:
@@ -204,13 +200,6 @@ def get_active_param_ensemble_date_range(payload: Mapping[str, Any]) -> tuple[st
     first_date = schedule[0]["effective_date"]
     last_end = schedule[-1].get("effective_end_date") or schedule[-1]["effective_date"]
     return first_date.isoformat(), last_end.isoformat()
-
-
-def get_active_param_ensemble_year_range(payload: Mapping[str, Any]) -> tuple[int, int]:
-    first_date, last_date = get_active_param_ensemble_date_range(payload)
-    if not first_date or not last_date:
-        return 0, 0
-    return int(first_date[:4]), int(last_date[:4])
 
 
 def load_active_param_ensemble_set(path: str | os.PathLike[str]) -> dict:

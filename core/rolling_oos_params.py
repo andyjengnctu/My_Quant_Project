@@ -207,20 +207,6 @@ def is_rolling_oos_param_set_file(path: str | os.PathLike[str]) -> bool:
         return False
 
 
-def get_rolling_oos_params_for_year(payload: Mapping[str, Any], year: int) -> dict:
-    return get_active_params_for_date(payload, date(int(year), 1, 1))
-
-
-def build_rolling_oos_display_label(path: str | os.PathLike[str], payload: Mapping[str, Any]) -> str:
-    selector = str(payload.get("selector") or (payload.get("meta") or {}).get("selector") or "rolling").strip()
-    summary = payload.get("summary") or {}
-    oos_period = str(summary.get("oos_period") or payload.get("oos_period") or "").strip()
-    basename = os.path.basename(str(path))
-    if oos_period:
-        return f"rolling_oos_{selector} | active-param replay | OOS {oos_period} | {basename}"
-    return f"rolling_oos_{selector} | active-param replay | {basename}"
-
-
 def _fmt_pct(value: Any) -> str:
     try:
         numeric = float(value)

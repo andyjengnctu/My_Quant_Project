@@ -5,7 +5,6 @@ openpyxl
 optuna
 SQLAlchemy
 requests
-yfinance
 FinMind
 matplotlib
 plotly

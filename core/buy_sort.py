@@ -148,11 +148,6 @@ def _descending_text_key(value):
     return tuple(-ord(ch) for ch in text)
 
 
-def is_buy_limit_overage_sort(method=None):
-    active_method = get_buy_sort_method() if method is None else method
-    return active_method == BUY_LIMIT_OVERAGE_SORT_METHOD
-
-
 def calc_buy_sort_value(method, ev, proj_cost, win_rate, trade_count, asset_growth_pct=0.0, prev_close=None, limit_price=None):
     if method == 'EV':
         return float(ev)
@@ -167,19 +162,6 @@ def calc_buy_sort_value(method, ev, proj_cost, win_rate, trade_count, asset_grow
     if method == ENTRY_TYPE_THEN_PROJ_COST_SORT_METHOD:
         return calc_buy_limit_overage_pct(prev_close, limit_price)
     raise ValueError(f"未知的 BUY_SORT_METHOD: {method}")
-
-
-def calc_active_buy_sort_value(ev, proj_cost, win_rate, trade_count, asset_growth_pct=0.0, prev_close=None, limit_price=None):
-    return calc_buy_sort_value(
-        get_buy_sort_method(),
-        ev,
-        proj_cost,
-        win_rate,
-        trade_count,
-        asset_growth_pct,
-        prev_close=prev_close,
-        limit_price=limit_price,
-    )
 
 
 def get_buy_sort_title(method=None):
@@ -213,19 +195,6 @@ def get_buy_sort_metric_label(method=None):
         return '超限幅'
     if active_method == ENTRY_TYPE_THEN_PROJ_COST_SORT_METHOD:
         return '超限幅'
-    raise ValueError(f"未知的 BUY_SORT_METHOD: {active_method}")
-
-
-def get_buy_sort_metric_format_kind(method=None):
-    active_method = get_buy_sort_method() if method is None else method
-    if active_method == 'EV':
-        return 'r'
-    if active_method == 'PROJ_COST':
-        return 'integer_grouped'
-    if active_method == 'HIST_WIN_X_TRADES':
-        return 'number'
-    if active_method in {'ASSET_GROWTH', BUY_LIMIT_OVERAGE_SORT_METHOD, ENTRY_TYPE_THEN_PROJ_COST_SORT_METHOD}:
-        return 'percent'
     raise ValueError(f"未知的 BUY_SORT_METHOD: {active_method}")
 
 

@@ -289,10 +289,6 @@ def get_matplotlib_cjk_font_candidates():
     return MATPLOTLIB_CJK_FONT_CANDIDATES
 
 
-def get_matplotlib_font_manager_import_error():
-    return MATPLOTLIB_FONT_MANAGER_IMPORT_ERROR
-
-
 def create_debug_chart_context(df, *, price_overlay_specs=None):
     dates = pd.DatetimeIndex(pd.to_datetime(df.index))
     total = len(dates)

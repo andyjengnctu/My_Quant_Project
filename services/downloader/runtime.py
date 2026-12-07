@@ -87,11 +87,6 @@ _DOMAIN_PATHS = resolve_runtime_domain_paths(BASE_DIR, domain=RUNTIME_DOMAIN)
 SAVE_DIR = _DOMAIN_PATHS.data_dir
 
 
-# # (AI註: 單一真理來源 - universe 名單路徑必須即時依 SAVE_DIR 推導，避免目錄重導後仍寫回舊路徑)
-def get_universe_list_file_path():
-    return os.path.join(SAVE_DIR, "universe_cache_v3.json")
-
-
 FINMIND_PRICE_DATASET = FINMIND_ADJUSTED_PRICE_DATASET
 FINMIND_UNIVERSE_VOLUME_DATASET = FINMIND_ADJUSTED_PRICE_DATASET
 FINMIND_UNIVERSE_MARKET_VALUE_DATASET = 'TaiwanStockMarketValue'
@@ -163,11 +158,6 @@ EXPECTED_DOWNLOAD_EXCEPTIONS = (
 # # (AI註: 大量批次時預設不逐筆洗板；需要時再手動切成 True)
 
 dl = None
-
-
-def get_yfinance_module():
-    import yfinance as yf
-    return yf
 
 
 def get_finmind_dataloader_class():

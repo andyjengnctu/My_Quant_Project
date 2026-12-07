@@ -1259,40 +1259,6 @@ def export_forward_oos_scores(
     return run_export(project_root=project_root, argv=argv)
 
 
-def export_workflow_runtime_scores(
-    *,
-    project_root: str | Path = PROJECT_ROOT,
-    filter_id: str,
-    model_architecture: str,
-    experiment_profile: str,
-    inference_batch_size: int,
-    inference_workers: int,
-    device: str,
-    mixed_precision: bool,
-    mixed_precision_dtype: str,
-    deterministic_algorithms: bool,
-    allow_tf32: bool,
-    preload_feature_bank: bool,
-) -> int:
-    """Refresh the accepted frozen model through the current source-data tail."""
-
-    argv = [
-        "--filter-id", str(filter_id),
-        "--model-architecture", str(model_architecture),
-        "--experiment-profile", str(experiment_profile),
-        "--scope", RUNTIME_SCOPE_WORKFLOW,
-        "--inference-batch-size", str(int(inference_batch_size)),
-        "--inference-workers", str(int(inference_workers)),
-        "--device", str(device),
-        "--mixed-precision" if mixed_precision else "--no-mixed-precision",
-        "--mixed-precision-dtype", str(mixed_precision_dtype),
-        "--deterministic-algorithms" if deterministic_algorithms else "--no-deterministic-algorithms",
-        "--allow-tf32" if allow_tf32 else "--no-allow-tf32",
-        "--preload-feature-bank" if preload_feature_bank else "--no-preload-feature-bank",
-    ]
-    return run_export(project_root=project_root, argv=argv)
-
-
 def main(argv=None) -> int:
     return run_export(project_root=PROJECT_ROOT, argv=argv)
 

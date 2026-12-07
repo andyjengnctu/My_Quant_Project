@@ -7,10 +7,8 @@ by this pure projection.
 """
 from __future__ import annotations
 
-import ast
 import json
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Mapping
 
 from core.daily_trade_path_capabilities import DAILY_TRUTH_CAPABILITIES
@@ -195,78 +193,3 @@ class OracleResultContract:
     @property
     def sha256(self) -> str:
         return canonical_json_sha256(self.as_payload())
-
-
-def oracle_build_source_paths(project_root: Path | None = None) -> tuple[str, ...]:
-    """Capability inventory plus the transitive local Python import closure.
-
-    A newly imported helper is automatically part of the build certificate.
-    This inventory deliberately concerns admission, not result identity, so a
-    conservative dependency can require a new certificate without a Replay.
-    """
-    from core.execution_source_dependencies import execution_source_inventory
-    root = Path(project_root) if project_root is not None else Path(__file__).resolve().parents[2]
-    pending = list(execution_source_inventory(
-        "replay", "daily_prices", "mintrade_truth", "fulltrade_truth", "daily_common_filters"))
-    pending.extend((
-        "services/research/oracle_result_contract.py",
-        "services/research/oracle_artifact_contract.py",
-        "services/audit/target_oracle_romd.py",
-        "services/audit/oracle_replay_artifacts.py",
-        "services/audit/oracle_score_artifacts.py",
-        "services/audit/oracle_truth_references.py",
-        "services/audit/oracle_observation.py",
-        "services/audit/mintrade_truth_source_attestation.py",
-        "core/execution_source_dependencies.py",
-    ))
-    excluded = {"services/research/oracle_build_attestation.py"}
-    allowed_roots = {"core", "filters", "services", "strategies", "config"}
-    visited: set[str] = set()
-
-    def enqueue_module(module: str) -> None:
-        pieces = module.split(".")
-        if not pieces or pieces[0] not in allowed_roots:
-            return
-        # Include package initializers, which execute before the imported owner.
-        for count in range(1, len(pieces) + 1):
-            package = "/".join(pieces[:count]) + "/__init__.py"
-            if (root / package).is_file():
-                pending.append(package)
-        relative = "/".join(pieces) + ".py"
-        if (root / relative).is_file():
-            pending.append(relative)
-
-    while pending:
-        relative = pending.pop()
-        if relative in visited or relative in excluded:
-            continue
-        path = root / relative
-        if not path.is_file():
-            raise ValueError(f"Oracle build dependency is missing: {relative}")
-        visited.add(relative)
-        if path.suffix != ".py":
-            continue
-        tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=relative)
-        package = relative[:-3].split("/")
-        if package[-1] == "__init__":
-            package.pop()
-        else:
-            package = package[:-1]
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    enqueue_module(alias.name)
-            elif isinstance(node, ast.ImportFrom):
-                parent = package[:len(package) - node.level + 1] if node.level else []
-                prefix = ".".join(parent + ([node.module] if node.module else []))
-                enqueue_module(prefix)
-                for alias in node.names:
-                    if alias.name != "*":
-                        enqueue_module(prefix + "." + alias.name)
-            elif (isinstance(node, ast.Call) and node.args
-                  and isinstance(node.args[0], ast.Constant)
-                  and isinstance(node.args[0].value, str)
-                  and ((isinstance(node.func, ast.Name) and node.func.id in {"import_module", "__import__"})
-                       or (isinstance(node.func, ast.Attribute) and node.func.attr == "import_module"))):
-                enqueue_module(node.args[0].value)
-    return tuple(sorted(visited))

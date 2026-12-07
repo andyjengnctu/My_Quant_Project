@@ -133,16 +133,6 @@ def discover_available_tickers():
     return sorted(get_data_dir_csv_map().keys())
 
 
-def print_progress(idx, total_tickers, ticker, ticker_pass_count, ticker_skip_count, ticker_fail_count):
-    print(
-        f"\r進度: [{idx}/{total_tickers}] 目前: {ticker:<8} | PASS股票:{ticker_pass_count} | SKIP股票:{ticker_skip_count} | FAIL股票:{ticker_fail_count}",
-        end="",
-        flush=True
-    )
-
-
-
-
 def _run_synthetic_suite_with_optional_coverage(
     run_dir, base_params, validator_runner, recoverable_exceptions, *, validator_entries=None,
 ):

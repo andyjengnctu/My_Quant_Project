@@ -505,19 +505,6 @@ def _calc_fee_rebate_receivable_from_broker_fee_milli(broker_fee_milli: int, eco
     return max(0, int(broker_fee_milli) - int(economic_fee_milli))
 
 
-def calc_fee_rebate_receivable_milli(gross_milli: int, economic_fee_milli: int, *, qty: int | None = None) -> int:
-    """Economic fee rebate receivable versus the broker cash fee.
-
-    A non-positive difference is never converted into a negative rebate.  This
-    preserves custom/conservative Research fee policies while keeping Trading
-    (whose economic fee already equals the broker fee) at zero receivable.
-    """
-    return _calc_fee_rebate_receivable_from_broker_fee_milli(
-        calc_broker_fee_milli(int(gross_milli), qty=qty),
-        int(economic_fee_milli),
-    )
-
-
 def calc_tax_milli(
     gross_milli: int,
     tax_ppm: int,
@@ -861,29 +848,6 @@ def calc_total_from_average_price_milli(avg_price, qty: int) -> int:
     return price_to_milli(avg_price) * qty
 
 
-def calc_total_from_average_price(avg_price, qty: int) -> float:
-    return milli_to_money(calc_total_from_average_price_milli(avg_price, qty))
-
-
-def calc_entry_price_from_total(fill_price, qty: int, params) -> float:
-    ledger = build_buy_ledger_from_price(fill_price, qty, params)
-    return calc_average_price_from_total_milli(ledger["net_buy_total_milli"], qty)
-
-
-def calc_net_sell_price_from_total(exec_price, qty: int, params, *, ticker=None, security_profile=None, trade_date=None, cfi_code=None, security_name=None) -> float:
-    ledger = build_sell_ledger_from_price(
-        exec_price,
-        qty,
-        params,
-        ticker=ticker,
-        security_profile=security_profile,
-        trade_date=trade_date,
-        cfi_code=cfi_code,
-        security_name=security_name,
-    )
-    return calc_average_price_from_total_milli(ledger["net_sell_total_milli"], qty)
-
-
 def _get_tick_milli_for_ratio(numerator_milli: int, denominator: int, *, ticker=None, security_profile=None) -> int:
     tick_ladder, default_tick_milli, _resolved_profile = _resolve_tick_rule(
         security_profile=security_profile,
@@ -927,12 +891,6 @@ def calc_limit_down_price_milli(reference_price_milli: int, *, ticker=None, secu
         ticker=ticker,
         security_profile=security_profile,
     )
-
-
-def is_same_price_milli(a, b) -> bool:
-    return price_to_milli(a) == price_to_milli(b)
-
-
 
 
 def round_money_for_display(value) -> float:

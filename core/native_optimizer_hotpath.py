@@ -83,11 +83,6 @@ def is_native_optimizer_hotpath_available() -> bool:
     return _load_native_module() is not None
 
 
-def get_native_optimizer_hotpath_load_error() -> Exception | None:
-    _load_native_module()
-    return _NATIVE_LOAD_ERROR
-
-
 _native = _load_native_module()
 supertrend_direction_into = None if _native is None else getattr(_native, "supertrend_direction_into", None)
 rolling_max_shift1_into = None if _native is None else getattr(_native, "rolling_max_shift1_into", None)
