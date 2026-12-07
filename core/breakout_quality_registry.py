@@ -344,9 +344,6 @@ DAILY_UNIVERSAL_TERMINAL_MAE_GATED_T40_PROBABILISTIC_PROFILE = "daily_universal_
 DAILY_UNIVERSAL_FULL_HORIZON_MAE_GATED_MFE_T40_PAIRWISE_PROFILE = "daily_universal_full_horizon_mae_gated_mfe_t40_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_FORMAL_MINTRADE40_NETR_PAIRWISE_PROFILE = "daily_universal_formal_mintrade40_netr_per_seed_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PAIRWISE_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise"
-DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PROBABILISTIC_PROFILE = (
-    "daily_universal_formal_mintrade_fullcycle_netpnl_probabilistic_pairwise_v1"
-)
 FORMAL_MINTRADE_NETPNL_DECISION_CONTEXT_PROFILE = "daily_formal_mintrade_fullcycle_netpnl_decision_context_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_positive_binary"
 FULLTRADE_NETPNL_POSITIVE_PROFILE = "daily_universal_formal_fulltrade_fullcycle_netpnl_positive_binary"
@@ -871,18 +868,6 @@ _EXPERIMENT_PROFILES = {
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
         continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
         loss_name="pairwise_logistic",
-        epoch_selection_metric="mean_daily_spearman",
-        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
-        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture="inception_time_v1",
-    ),
-    DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PROBABILISTIC_PROFILE: BreakoutQualityExperimentProfile(
-        name=DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PROBABILISTIC_PROFILE,
-        optimizer_name="adam",
-        training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
-        training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_PROBABILITY,
-        continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
-        loss_name="pairwise_bernoulli_probability",
         epoch_selection_metric="mean_daily_spearman",
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
@@ -1490,31 +1475,6 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
         metric_scope="all_stock_days_formal_mintrade_fullcycle_netpnl_per_seed",
         score_semantic_id="daily_formal_mintrade_fullcycle_netpnl_rank",
         pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
-        selection_pit_authorized=True,
-        current_time_validation_authorized=True,
-    ),
-    DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PROBABILISTIC_PROFILE: ContinuousRankerResearchSpec(
-        profile_name=DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PROBABILISTIC_PROFILE,
-        model_research_id="MR-0025",
-        experiment_name="MR-0025 Min/P16 NetPnL Probabilistic Pairwise Ranker",
-        phase="0025",
-        trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
-        target_description=(
-            "Unchanged MR-0006 same-seed canonical historical Min plus P16 "
-            "full-cycle realized broker NetPnL; strict PIT maturity, NULL unknown/unfilled"
-        ),
-        objective_description=(
-            "Existing MR-0008 two-coordinate antisymmetric interaction comparison, "
-            "equal Bernoulli loss over all strict same-date mature NetPnL pairs; "
-            "exclude self, ties and missing labels. Expected pair-win fraction "
-            "over the complete PIT score-eligible same-date universe, singleton 0.5. "
-            "Original stock+0050 300x10 InceptionTime and CO training/validation recipe. "
-            "No Positive gate, target-gap/NDCG pair weighting, fusion, pair sampling, "
-            "OOS fitting or Trading. One FIT serves matched P16 Exact and Direct."
-        ),
-        metric_scope="all_stock_days_formal_mintrade_fullcycle_netpnl_probabilistic_rank",
-        score_semantic_id="daily_formal_mintrade_fullcycle_netpnl_expected_pairwise_win_fraction",
-        pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR,
         selection_pit_authorized=True,
         current_time_validation_authorized=True,
     ),

@@ -13,6 +13,8 @@
 
 ## 2026-12-07 MR-0025 NetPnL 機率式成對排序：兩臂 RoMD 下降，局部排序與 EV 正證據保留
 
+**2026-12-08 使用者退役決策。** C234 Exact／C235 Direct 與其獨立 MR-0025 DL 的現行註冊、訓練／推論／比較及 Summary 接線已同步退役；不再是 current arms。永久 IDs、FIT／Replay v1、以下原始正反結果與全部歷史工件保留，不重算、不改判。共用雙座標 capability 仍由現役 MR-0008 消費；新研究的 pre-FIT 契約狀態由 Registry 持有，不把未執行研究或工程驗收另寫成已完成實驗結果。
+
 **固定對照。** 新單一MR-0025 FIT v1、C234 Exact對C123／C235 Direct對C124，共用同一DL；控制MR-0006／CO FIT v2。完整真實Min/P16 broker NetPnL、同Seed historical Min＋P16、300×10 stock＋0050、InceptionTime、訓練設定、年度expanding Rolling／24M validation、交易／費稅／Broker-Cash均不變。唯一treatment為原MR-0008的雙座標交互pair比較、全同日strict pair等權Bernoulli loss及全PIT合法對手的預期勝出比例整包替換；無Positive gate、融合、抽pair或新threshold。Seed42六折、2021-01-01～2026-03-02；2026為部分年，OOS是迭代研究證據。
 
 **來源與FIT。** 18個phase成熟／source／percentile／tie／外部標籤擾動檢查PASS；首折inner/validation/refit=`52,494/20,063/72,959`，strict pairs=`1,498,772/586,749/2,091,819`，不當成獨立樣本數。實際六FIT的42項共同契約／ordered truth對回CO；selected epochs=`3/2/2/1/3/1`，630,589筆PIT、coverage100%，缺漏／額外／重複皆0。proper selected-epoch validation daily rho六折CO→新為 `.040711→.107375/.021851→.036812/.071090→.051726/.121084→.062070/−.003815→.020545/.047542→.065886`，4/6改善；final-refit歷史validation sidecars有訓練重疊，不能視為獨立驗證。原15模型、36策略REUSE，僅新兩臂各RUN一次；54項原工件SHA及36個原scenario payload全部相同。

@@ -4,7 +4,17 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
-### 2026-12-07：真實 Min/P16 NetPnL 機率式成對比較（使用者正式授權）
+### 2026-12-08：C234／C235／MR-0025 正式退役；新加權研究在科學契約前停止
+
+使用者明確退役 **SR-C234 Exact／SR-C235 Direct 與獨立 MR-0025 DL 的現行執行資格**。現行狀態為 `USER_DIRECTED_RETIRED / NO_ACTIVE_DL_OR_STRATEGY / NO_RESEARCH_EXECUTION / FIT_V1_REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_TRADING`，優先於下方研究完成時的保留接線狀態。永久 MR／PROFILE／DL／SR IDs、FIT／Replay v1、原始正反結果、checkpoint、PIT scores、manifest 與必要追溯證據保留，不回收編號、不改寫結果。
+
+先盤點現行消費鏈：此獨立 profile 的策略 consumers 僅 C234／C235，另有 Training Model 選擇、Model Compare 由 profile 派生及兩個 Summary bindings。實體移除專屬 profile 常數／訓練註冊／research spec、CONT0025_ROLL source、兩策略 runtime、兩 contrasts 與其啟用項、Summary bindings；Training Model 回到原 MR-0006／MR-13CO FIT v2。沒有獨立專屬 trainer／architecture／tests；雙座標 Bernoulli／score primitive 仍由現役 MR-0008／MR-13CX 消費，InceptionTime、canonical NetPnL Teacher、Exact／Direct 及 broker accounting 仍有現役 consumers，保留唯一共用實作。
+
+另授權的「原雙座標機率式比較＋MR-0006 Delta-NDCG」目前為 **`BLOCKED_CONTRACT_UNRESOLVED_BEFORE_ID_ALLOCATION_OR_FIT / QUALITY_UNTESTED_NULL / NO_NEW_FIT_OR_REPLAY`**，不配置或預占新 MR／PROFILE／DL／SR。已確認 MR-0006 的 relevance／gain 為合法同日 0～1 percentile 本身（非 `2^r−1`）、discount=`1/log2(rank+1)`、IDCG 為理想全榜 DCG、weight=`abs(r_i−r_j)*abs(d_i−d_j)/IDCG`，target 與預測名次的權重側 detached，loss 跨同一 optimizer batch 全日期以總 weight 正規化。唯一未決科學語意是 **新雙座標 loss 中 Delta-NDCG 的 predicted-order scalar 及其對手母體**：既有 scalar RankNet 使用單一 margin；既有雙座標 owner 僅定義等權 Bernoulli loss，完整 PIT score-eligible 對手的 expected-win score 是推論契約，未定義為成熟訓練子榜的權重排名。直接選 latent u、成熟子榜 expected-win 或完整 PIT 母體 expected-win 會產生不同權重，既有 owner 無唯一映射，不得自行混搭或用 OOS 選定。必須先由研究決策明確凍結該一項定義，再核對其餘既有尺度／梯度／reduction 契約；本輪遵照 fail-closed，不進行 FIT、Pair preflight、Model／Strategy Compare 或新研究績效宣稱。
+
+完整 consumer inventory、原 owner bytes／hashes、契約判定、歷史工件保全與中文交接收據位於 `outputs/research/breakout_quality/experiments/netpnl_probabilistic_delta_ndcg_20261208/`。工程驗收狀態與科學 BLOCKED 分帳；四 Seed、Oracle、市場 promotion、Trading 與任何下一輪研究均未啟動。
+
+### 2026-12-07：真實 Min/P16 NetPnL 機率式成對比較（使用者正式授權；現已退役）
 
 配號前核對 main `be295a8ceec454f1f6c052705b60bc5426cfd1c1`、本 Registry 全部永久 ID、Experiment Log、現行 config／runtime 與全 refs 查重：numeric MR 已占至 MR-0024，策略已占至 C233，沒有相同 NetPnL × probabilistic-pairwise 正式模型。首次正式配置 **MR-0025（單一獨立 DL，FIT v1）**、**PROFILE-daily_universal_formal_mintrade_fullcycle_netpnl_probabilistic_pairwise_v1**、**DL-CONT0025-ROLL / CONT0025_ROLL**、**SR-C234 Exact / SR-C235 Direct（各 Replay v1）**；沿用現役 `ARCH-inception_time_v1` 的既有雙座標比較 capability，不新增 architecture identity。控制為 **MR-0006／MR-13CO FIT v2**，主要 contrasts 為 `C123-C234`、`C124-C235`，正式差值皆 right−left。
 
