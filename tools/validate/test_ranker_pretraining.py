@@ -99,6 +99,10 @@ class FullModelRankInitializationCases(TestCase):
             self.assertIsNone(capability.pretraining_plan(profile=self.control, args=None, exclusive_cutoff=None))
         self.assertNotIn('full_model_pretraining', self.control.as_manifest_payload())
 
+    def test_invalid_recipe_preserves_canonical_value_error(self):
+        with self.assertRaises(ValueError):
+            get_continuous_ranker_execution_recipe(None)
+
     def test_strict_information_and_maturity_cutoffs(self):
         table = pd.DataFrame({'date': pd.to_datetime(['2016-01-01','2016-01-01','2018-01-01','2018-01-01','2019-01-01']),
             'label_eval_end_date': pd.to_datetime(['2016-02-01','2017-01-01','2018-02-01','2019-01-01','2019-02-01'])})

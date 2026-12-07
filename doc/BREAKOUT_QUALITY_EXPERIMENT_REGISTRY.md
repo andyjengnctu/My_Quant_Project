@@ -4,6 +4,18 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-08：MR-0027 Daily NetPnL Rank 預訓練 → 事件 NetPnL Rank 全模型微調（正式授權）
+
+本輪唯一新假說：先以廣泛 Daily Min/P16 真實模擬交易完整週期淨損益排序取得初始化，再以 MR-0006／MR-13CO FIT v2 原合法成熟 event-derived full-cycle canonical broker NetPnL 全模型微調。原 CO final target 是 event-derived，不是 TrueDaily。歷史 CQ／CR 為 T40／MFE40→Positive，CU／CT／C135／C136 為直接轉用，MR-0020 為交替多任務；保留其負面／相關證據，不當成本研究已有效。凍結契約與 1972 份全 refs 治理／宣告查重後，未見完全同契約實測；26 項合成與既有 PIT tests、139 項獨立 baseline/current 共用契約／數值觀察、六折 source／phase／CO ordered-truth 前檢，以及完整 ticker×cutoff-only Daily 真值與實際特徵 prefix invariance 均合法通過，才由原最高 numeric MR=0026／SR-C237 正式配置 **MR-0027／PROFILE-daily_netpnl_pretrained_event_netpnl_rank_v1／DL-CONT0027-ROLL／SR-C238 Exact／SR-C239 Direct**，FIT／Replay 各 v1。沿用 ARCH-inception_time_v1；不回收歷史 IDs，不復活任何退役 MR。
+
+第一階段僅使用 `true_daily_universal_mintrade_fulltrade_netpnl_v1` 真正 owner：次一市場交易日資訊日收盤限價、單 session 到期、同 Seed date-effective historical Min/P16 risk／exit／Broker-Cash 費稅／reference sizing，自然完成合法成交才有標籤；未成交、未成熟、無合法真值均 NULL，不填零、不回填未來參數。保留完整 Daily feature-eligible 股票日母體，不以 Breakout 篩選。每折預訓練 cutoff=下游原 24M inner-validation 起點，information／outcome maturity 皆 strict exclusive；預訓練自身另沿 canonical 24M 時序 validation 選 epoch，再 refit 完整合法 pre-cutoff Daily pool。完整模型參數與 BN buffers 移轉；下游 inner selection 與 final refit 各從同一該折 checkpoint 重新初始化，Adam 清空、全層可更新，不跨折借後來權重。
+
+兩階段均沿原 scalar margin、phase-local 合法同日 percentile gain、canonical full-list Delta-NDCG RankNet、stock＋0050 300×10 InceptionTime、whole-date batch、optimizer／超參數／validation 選模規則。下游 IDs／Teacher／raw truth／cutoff／loss／選模／refit 逐折對回 CO；處置包含新增 Daily 資料與額外 updates，不能宣稱隔離額外更新數效果。Seed42 expanding annual Rolling 六折，2021-01-01～2026-03-02；同一 final rank DL 供兩 Selector。控制 C238 對 C123 Exact、C239 對 C124 Direct，P16／交易／Selector／費稅／現金／資金／exit 不變。
+
+原七 Research 工作、Training Model／Model Compare／Standard SOP／PIT／Strategy Compare／Summary 不變，既有合法 FIT／Replay 依完整身分 REUSE。即使完整合法 Model Gate FAIL，依本輪明確授權各完成一次研究 Replay，不等同 Gate PASS 或 promotion。MR-0025／C234／C235、MR-0026／C236／C237 維持正式退役；現役 MR-0008／MR-13CX 與共用 primitive 保留。禁止新四 Seed、市場 Oracle、Trading／promotion、後續研究及 PROJECT_SETTINGS 修改。OOS 為迭代研究證據；相依 stock-days／trade origins／pairs 不當獨立樣本，final-refit validation sidecar 不當獨立 validation。
+
+配號前 frozen SHA256=`cb6042e9ad68c6c11cf32ea7c732a9a63d7fda57248389d97057de8c2730b057`；完整契約、來源／hash、preflight、後續六折與兩臂成果位於 `outputs/research/breakout_quality/experiments/daily_netpnl_rank_transfer_20261208/`。初始狀態=`REGISTERED / PRE_FIT_CONTRACT_FROZEN / SOURCE_AND_INITIALIZATION_PREFLIGHT_PASS / NO_NEW_FIT / QUALITY_UNTESTED_NULL / NO_TRADING`。完成後一次回傳中文實測結果並停止，不加入 ACK／握手／輪詢或跨聊天互相確認條款。
+
 ### 2026-12-08：C236／C237／MR-0026 使用者指示正式退役
 
 使用者明確退役 **SR-C236 Exact／SR-C237 Direct 與獨立 MR-0026 DL 的現行執行資格**。現行狀態為 `USER_DIRECTED_RETIRED / NO_ACTIVE_DL_OR_STRATEGY / NO_RESEARCH_EXECUTION / FIT_V1_REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_TRADING`，優先於下方研究完成時保留 research 資格的狀態。永久 MR／PROFILE／DL-CONT0026-ROLL／SR IDs、FIT／Replay v1、原始正反結果、checkpoint、PIT scores、frozen contract、manifest 及完整研究工件永久保留，不回收編號、不改寫原始結果。

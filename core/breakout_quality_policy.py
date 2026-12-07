@@ -18,6 +18,7 @@ from config.execution_policy import DEFAULT_FIXED_RISK, DEFAULT_MAX_POSITION_CAP
 from config.training_policy import OPTIMIZER_OUTER_ROLLING_OOS_TRIALS_DEFAULT
 import config.breakout_quality as cfg
 from core.breakout_quality_registry import (
+    BreakoutQualityExperimentProfile,
     CONTINUOUS_RANKER_TRAINING_OBJECTIVES,
     SUPPORTED_BREAKOUT_QUALITY_TRAINING_SAMPLE_SCOPES,
     TRAINING_OBJECTIVE_BINARY_CLASSIFICATION,
@@ -150,18 +151,18 @@ def resolve_breakout_quality_inception_receptive_field_bars() -> int:
     return 1 + int(cfg.BREAKOUT_QUALITY_INCEPTION_DEPTH) * (max(kernels) - 1)
 
 def get_continuous_ranker_execution_recipe(
-    experiment_profile: str,
+    experiment_profile: str | BreakoutQualityExperimentProfile,
 ) -> ContinuousRankerExecutionRecipe:
     """Resolve declarative profile identity into the canonical runtime contract."""
 
     # Internal fitting stages may change the target under their registered
     # parent's declaration without creating another executable model identity.
-    if isinstance(experiment_profile, str):
-        profile_name = normalize_breakout_quality_experiment_profile(experiment_profile)
-        profile = get_breakout_quality_experiment_profile(profile_name)
-    else:
+    if isinstance(experiment_profile, BreakoutQualityExperimentProfile):
         profile_name = normalize_breakout_quality_experiment_profile(experiment_profile.name)
         profile = experiment_profile
+    else:
+        profile_name = normalize_breakout_quality_experiment_profile(experiment_profile)
+        profile = get_breakout_quality_experiment_profile(profile_name)
     spec = get_continuous_ranker_research_spec(profile_name)
     if profile.training_objective not in CONTINUOUS_RANKER_TRAINING_OBJECTIVES:
         raise ValueError(f"continuous ranker recipe只接受continuous profile: {profile_name}")
