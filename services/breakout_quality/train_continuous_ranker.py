@@ -161,7 +161,7 @@ from filters.breakout_quality.continuous_ranker_data import (
     _validate_group_consistency, build_same_date_percentile_targets, source_data_end,
 )
 from filters.breakout_quality.pairwise_confidence_ranking import (
-    expected_pairwise_win_fraction, probabilistic_pairwise_loss, comparison_pair_logits,
+    expected_pairwise_win_fraction, probabilistic_pairwise_loss,
 )
 from filters.breakout_quality.conditional_mfe_safety import (
     ConditionalMfeSafetyTargets,
@@ -1080,7 +1080,6 @@ def _pairwise_logistic_loss(
     pair_truth_weight_values=None,
     pair_truth_weight_policy: str = CONTINUOUS_RANKER_PRIMARY_PAIR_WEIGHT_POLICY_NONE,
     ndcg_top_k_threshold: float | None = None,
-    pair_comparison_coordinates=None,
 ) -> tuple[Any | None, int]:
     """Return the configured RankNet loss over comparable within-day pairs.
 
@@ -1110,15 +1109,6 @@ def _pairwise_logistic_loss(
     """
 
     import torch.nn.functional as F
-
-    if pair_comparison_coordinates is not None:
-        if (pair_comparison_coordinates.ndim != 2
-                or tuple(pair_comparison_coordinates.shape) != (len(margins), 2)
-                or reduction != CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG):
-            raise ValueError("comparison coordinates require [N,2] and full-list Delta-NDCG")
-        # margins is only a detached predicted-order scalar in this composition.
-        # Its values must never become the Bernoulli logit or a gradient path.
-        margins = margins.detach()
 
     base_reduction, pair_weight_spec = normalize_continuous_ranker_pair_weight_configuration(
         str(reduction), pair_weight_policy
@@ -1163,9 +1153,6 @@ def _pairwise_logistic_loss(
         )
         if eligibility_values.ndim != 1 or len(eligibility_values) != int(margins.shape[0]):
             raise ValueError("pairwise item eligibility必須是一維且與margin長度一致")
-    if pair_comparison_coordinates is not None:
-        mature = torch.isfinite(targets.detach()).cpu().numpy()
-        eligibility_values = mature if eligibility_values is None else eligibility_values & mature
     truth_weight_values = None
     if pair_truth_weight_values is not None:
         truth_weight_tensor = (
@@ -1295,13 +1282,7 @@ def _pairwise_logistic_loss(
             continue
         selected_target_diff = target_diff[comparable]
         signs = torch.sign(selected_target_diff)
-        if pair_comparison_coordinates is None:
-            pair_logit = margin_diff[comparable]
-        else:
-            day_coordinates = pair_comparison_coordinates.index_select(0, pos).float()
-            left, right = torch.where(comparable)
-            pair_logit = comparison_pair_logits(day_coordinates, left, right)
-        losses = F.softplus(-signs * pair_logit)
+        losses = F.softplus(-signs * margin_diff[comparable])
         pair_count += count
         ranked_date_count += 1
         if base_reduction == CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR:
@@ -2329,17 +2310,6 @@ def _train_epoch(
     relation_history_plan = _same_date_relation_history_plan(
         model, group_dates_series, ids_all
     )
-    probability_ndcg = (
-        loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_PAIRWISE_PROBABILITY
-        and pairwise_reduction == CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG
-    )
-    # These are feature/PIT-eligible group positions, independent of labels and
-    # phase maturity. Only dates touched by mature supervision will be consumed.
-    probability_days = pd.to_datetime(group_dates_series).dt.normalize() if probability_ndcg else None
-    probability_date_rosters = (
-        probability_days.groupby(probability_days, sort=False).indices
-        if probability_ndcg else None
-    )
 
     for ids, xb, cb, target in _iter_device_training_batches(
         torch,
@@ -2354,13 +2324,6 @@ def _train_epoch(
         if len(ids) == 0:
             continue
         optimizer.zero_grad(set_to_none=True)
-        detached_order_scores = None
-        if probability_ndcg:
-            detached_order_scores = _detached_pairwise_order_scores(
-                torch, model, feature_bank, group_context, ids,
-                group_dates=group_dates_series, date_rosters=probability_date_rosters,
-                batch_size=int(batch_size), plan=plan,
-            )
         guarded_retry = bool(architecture_guarded_retry)
         guarded_batch_dates = None
         relation_history_xb = _relation_history_tensor_for_training_batch(
@@ -2483,28 +2446,15 @@ def _train_epoch(
                     loss = F.mse_loss(logits.float(), target, reduction="mean")
                     loss_weight = int(len(ids))
                 elif loss_handler == CONTINUOUS_RANKER_LOSS_HANDLER_PAIRWISE_PROBABILITY:
-                    pair_options = dict(
+                    loss, supervision_count = probabilistic_pairwise_loss(
+                        torch, logits.float(), target,
+                        group_dates_series.iloc[ids].to_numpy(),
                         pair_partition_membership=(
                             pair_partition_membership[ids]
                             if pair_partition_membership is not None else None
                         ),
                         pair_partition_relation=pair_partition_relation,
                     )
-                    if probability_ndcg:
-                        loss, supervision_count = _pairwise_logistic_loss(
-                            torch,
-                            torch.as_tensor(detached_order_scores, device=logits.device),
-                            target, group_dates_series.iloc[ids].to_numpy(),
-                            reduction=pairwise_reduction,
-                            pair_comparison_coordinates=logits.float(), **pair_options,
-                        )
-                    elif pairwise_reduction == CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR:
-                        loss, supervision_count = probabilistic_pairwise_loss(
-                            torch, logits.float(), target,
-                            group_dates_series.iloc[ids].to_numpy(), **pair_options,
-                        )
-                    else:
-                        raise ValueError("unsupported probabilistic pairwise reduction")
                     if loss is None:
                         continue
                     loss_weight = int(supervision_count)
@@ -2801,39 +2751,6 @@ def _pass_probability(logits: np.ndarray) -> np.ndarray:
     shifted = np.asarray(logits, dtype=np.float64) - np.max(logits, axis=1, keepdims=True)
     exp = np.exp(shifted)
     return (exp[:, LABEL_PASS] / exp.sum(axis=1)).astype(np.float32)
-
-
-def _detached_pairwise_order_scores(
-    torch, model, feature_bank, group_context, group_ids, *,
-    group_dates, date_rosters, batch_size, plan,
-):
-    """Current pre-update full-PIT inference order, with no fitting side effects.
-
-    Mature training forward/batch/BN membership is unchanged. Unlabelled rows
-    contribute only frozen comparison coordinates; they never enter the loss.
-    The canonical inference producer supplies identical score arithmetic and
-    singleton handling. The roster has no target/maturity argument by design.
-    """
-    ids = np.asarray(group_ids, dtype=np.int64)
-    dates = pd.to_datetime(pd.Series(group_dates), errors="raise").dt.normalize()
-    complete = np.sort(np.concatenate([
-        np.asarray(date_rosters[pd.Timestamp(day)], dtype=np.int64)
-        for day in pd.unique(dates.iloc[ids])
-    ]))
-    positions = np.searchsorted(complete, ids)
-    if np.any(positions >= len(complete)) or np.any(complete[positions] != ids):
-        raise ValueError("mature candidates must belong to the full PIT date roster")
-    was_training = model.training
-    try:
-        with torch.no_grad():
-            logits = _predict_logits(
-                torch, model, feature_bank, group_context, complete,
-                batch_size=batch_size, plan=plan, group_dates=group_dates, relational=True,
-            )
-        scores = expected_pairwise_win_fraction(logits, dates.iloc[complete])
-    finally:
-        model.train(was_training)
-    return scores[positions]
 
 
 def predict_scores(

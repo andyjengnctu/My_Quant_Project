@@ -4,6 +4,14 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-08：C236／C237／MR-0026 使用者指示正式退役
+
+使用者明確退役 **SR-C236 Exact／SR-C237 Direct 與獨立 MR-0026 DL 的現行執行資格**。現行狀態為 `USER_DIRECTED_RETIRED / NO_ACTIVE_DL_OR_STRATEGY / NO_RESEARCH_EXECUTION / FIT_V1_REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_TRADING`，優先於下方研究完成時保留 research 資格的狀態。永久 MR／PROFILE／DL-CONT0026-ROLL／SR IDs、FIT／Replay v1、原始正反結果、checkpoint、PIT scores、frozen contract、manifest 及完整研究工件永久保留，不回收編號、不改寫原始結果。
+
+現行獨立 profile `daily_universal_formal_mintrade_fullcycle_netpnl_probabilistic_delta_ndcg_v1` 的策略 consumers 僅 C236／C237。實體移除 profile 常數、訓練 registration、research spec、CONT0026_ROLL source、兩策略 runtime、兩 contrasts 及其啟用項、Summary bindings；Training Model 回到原 MR-0006／MR-13CO FIT v2。僅此研究使用的 full-PIT expected-win → detached Delta-NDCG adapter、weighted Bernoulli 組合分支、optional pair-coordinate loss 入口、該組合 metadata 與四項專屬測試同步刪除，不保留 inactive stub 或可直接重啟的模型接線。
+
+MR-0008／MR-13CX 仍使用雙座標 Bernoulli loss、expected-win score 及共用 pair-logit owner；MR-0006 與其他現役模型仍使用 canonical scalar Delta-NDCG。上述共用能力、InceptionTime、canonical NetPnL Teacher、Exact／Direct、Broker-Cash，以及多次推論共用的 CUDA prefetch resource lifecycle 與其通用測試均保留原語意。七工作流程不變；不啟動 FIT、PIT 重算、Replay、四 Seed、市場 Oracle、Trading、promotion 或下一輪研究。歷史結果與退役決策由唯一 Experiment Log 保留。
+
 ### 2026-12-08：MR-0026 真實 Min/P16 淨損益雙座標 Delta-NDCG（使用者定案，正式授權）
 
 本日使用者已明確裁決並解除下方舊 `BLOCKED_CONTRACT_UNRESOLVED` 的唯一缺口；未更動 MR-0025／C234／C235 的退役狀態。先於配號凍結完整科學契約，再通過23項純合成測試與六折18個phase PIT／Pair前檢，才按本Registry與全refs的1960份不同治理／宣告blob查重，原numeric MR最高0025、SR最高C235，正式配置 **MR-0026／PROFILE-daily_universal_formal_mintrade_fullcycle_netpnl_probabilistic_delta_ndcg_v1／DL-CONT0026-ROLL／SR-C236 Exact／SR-C237 Direct**，FIT／Replay各v1；沿用ARCH-inception_time_v1，不復用或回收歷史ID。

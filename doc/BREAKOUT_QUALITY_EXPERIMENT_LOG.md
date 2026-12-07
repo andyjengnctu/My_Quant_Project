@@ -13,6 +13,8 @@
 
 ## 2026-12-08 MR-0026 Min/P16 雙座標 Delta-NDCG：Seed42 六折與配對 Exact／Direct 完成
 
+**2026-12-08 使用者退役決策。** C236 Exact／C237 Direct 及其獨立 MR-0026 DL 的現行註冊、訓練／推論／比較與 Summary 接線已正式退役，不再具 current 執行資格。永久 IDs、FIT／Replay v1、以下全部原始正反數值、frozen contract、checkpoint、PIT scores、交易／現金與研究工件保留；不重算、不改判、不回收編號。專屬雙座標 Delta-NDCG 組合實作同步移除；現役 MR-0008／MR-13CX 的雙座標及 MR-0006 的 scalar Delta-NDCG 共用能力保留。
+
 **固定研究。** MR-0026 FIT v1、C236 Exact 對 C123／C237 Direct 對 C124；同一新 DL 共用，控制 MR-0006／MR-13CO FIT v2。真實 Min/P16 full-cycle canonical broker NetPnL、同 Seed historical Teacher、原 stock＋0050 300×10 InceptionTime、optimizer／batch／選模、年度 expanding Rolling／24M validation、Selector／P16／費稅／Broker-Cash／exit／funding 不變。唯一 treatment bundle 是原雙座標 `z_ij=(u_i-u_j)+u_i*v_j-v_i*u_j` 的 Bernoulli 比較，加原 MR-0006 canonical Delta-NDCG；未另改 Target、樣本、Backbone 或交易邏輯。
 
 **兩個母體與梯度。** predicted-order scalar 固定為完整同日合法 feature／PIT score-eligible 母體的 expected-win `S_i=mean(j!=i) sigmoid(z_ij)`，singleton=0.5；含未成熟／缺 NetPnL 標籤對手。僅 phase 合法成熟完整 NetPnL 子集佔 NDCG ranks、gain、IDCG、discount；stable descending S_i 保留原 group 順序。原 raw 0～1 percentile gain／全榜 discount／IDCG／absolute pair weight 與 optimizer-batch `sum(w*BCE)/sum(w)` 唯一 owner 不變；target／S／ranks／weights detached，梯度只經成熟 pair 的 z_ij。未成熟僅作對手，不填零、不佔 NDCG 位置。
