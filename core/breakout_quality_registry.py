@@ -345,6 +345,7 @@ DAILY_UNIVERSAL_FULL_HORIZON_MAE_GATED_MFE_T40_PAIRWISE_PROFILE = "daily_univers
 DAILY_UNIVERSAL_FORMAL_MINTRADE40_NETR_PAIRWISE_PROFILE = "daily_universal_formal_mintrade40_netr_per_seed_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PAIRWISE_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise"
 FORMAL_MINTRADE_NETPNL_DECISION_CONTEXT_PROFILE = "daily_formal_mintrade_fullcycle_netpnl_decision_context_full_list_ndcg_pairwise"
+DAILY_UNIVERSAL_NETPNL_PROBABILISTIC_DELTA_NDCG_PROFILE = 'daily_universal_formal_mintrade_fullcycle_netpnl_probabilistic_delta_ndcg_v1'
 DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_positive_binary"
 FULLTRADE_NETPNL_POSITIVE_PROFILE = "daily_universal_formal_fulltrade_fullcycle_netpnl_positive_binary"
 FULLTRADE_NETPNL_RANK_PROFILE = "daily_universal_formal_fulltrade_fullcycle_netpnl_full_list_ndcg_pairwise"
@@ -868,6 +869,18 @@ _EXPERIMENT_PROFILES = {
         training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
         continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
         loss_name="pairwise_logistic",
+        epoch_selection_metric="mean_daily_spearman",
+        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
+        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
+        model_architecture="inception_time_v1",
+    ),
+    DAILY_UNIVERSAL_NETPNL_PROBABILISTIC_DELTA_NDCG_PROFILE: BreakoutQualityExperimentProfile(
+        name=DAILY_UNIVERSAL_NETPNL_PROBABILISTIC_DELTA_NDCG_PROFILE,
+        optimizer_name="adam",
+        training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
+        training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_PROBABILITY,
+        continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
+        loss_name="pairwise_bernoulli_probability",
         epoch_selection_metric="mean_daily_spearman",
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
@@ -1477,6 +1490,25 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
         pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
         selection_pit_authorized=True,
         current_time_validation_authorized=True,
+    ),
+    DAILY_UNIVERSAL_NETPNL_PROBABILISTIC_DELTA_NDCG_PROFILE: ContinuousRankerResearchSpec(
+        profile_name=DAILY_UNIVERSAL_NETPNL_PROBABILISTIC_DELTA_NDCG_PROFILE, model_research_id='MR-0026',
+        experiment_name='MR-0026 Min/P16 淨損益雙座標加權排序', phase='0026',
+        trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
+        target_description="Unchanged MR-0006 same-seed historical Min/P16 canonical full-cycle broker NetPnL, exclusive PIT maturity and NULL rules.",
+        objective_description=(
+            "Two-coordinate Bernoulli pair logits plus canonical full-list Delta-NDCG. "
+            "Detached predicted order is current pre-update full-PIT-roster expected-win inference score. "
+            "Immature/unlabelled feature-eligible stocks are opponents only; only phase-mature labels occupy "
+            "stable descending ranks, percentile gain, discount and IDCG. "
+            "BCE gradients flow only through mature z_ij; sum(w*BCE)/sum(w) over the original optimizer batch. "
+            "Same 300x10 InceptionTime, samples, teacher, optimizer and six-fold Rolling/24M validation; "
+            "one FIT for matched P16 Exact/Direct. No Positive gate, pair sampling, OOS fitting or promotion."
+        ),
+        metric_scope="all_stock_days_formal_mintrade_fullcycle_netpnl_probabilistic_delta_ndcg_rank",
+        score_semantic_id="daily_formal_mintrade_fullcycle_netpnl_expected_pairwise_win_fraction",
+        pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
+        selection_pit_authorized=True, current_time_validation_authorized=True,
     ),
     DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE: ContinuousRankerResearchSpec(
         profile_name=DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE,

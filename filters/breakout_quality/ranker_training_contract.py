@@ -19,6 +19,7 @@ from core.breakout_quality_runtime import (
     CONTINUOUS_RANKER_PAIR_TARGET_SCHEMA_PARETO_COMPONENTS,
     CONTINUOUS_RANKER_LOSS_HANDLER_PAIRWISE_PROBABILITY,
     CONTINUOUS_RANKER_PAIRWISE_REDUCTION_EQUAL_PAIR,
+    CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
     CONTINUOUS_RANKER_PRIMARY_PAIR_WEIGHT_POLICY_NONE,
     CONTINUOUS_RANKER_PRIMARY_PAIR_WEIGHT_POLICY_BINARY_BOUNDARY_PROXIMITY,
     CONTINUOUS_RANKER_SEMANTICS_CONDITIONAL_MFE_SAFETY,
@@ -466,6 +467,21 @@ def _pairwise_contract_for_recipe(recipe) -> dict[str, Any]:
             "score_input_scope": "complete_decision_time_PIT_score_eligible_date_universe",
             "no_threshold_or_pair_subsampling": True,
         })
+        if recipe.pairwise_reduction == CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG:
+            contract.update({
+                "pair_scope": "strict_same_date_finite_phase_mature_canonical_target_pairs",
+                "pair_loss": "delta_ndcg_weighted_bernoulli_pair_log_loss",
+                "predicted_order_scalar": "full_PIT_roster_expected_pairwise_win_fraction",
+                "predicted_order_execution": "current_pre_update_model_eval_no_grad_restore_train_mode",
+                "ndcg_rank_membership": "phase_mature_labelled_sublist_only_stable_descending_original_group_order",
+                "unlabelled_rows": "comparison_opponents_only_no_rank_gain_IDCG_discount_or_BCE_gradient",
+                "gain": "canonical_phase_source_same_date_0_to_1_percentile_itself",
+                "discount": "1/log2(rank+1)_full_mature_sublist",
+                "idcg": "canonical_ideal_full_mature_sublist_DCG",
+                "weight": "abs(relevance_i-relevance_j)*abs(discount_i-discount_j)/IDCG",
+                "gradient": "BCE_pair_logit_only_targets_order_and_weights_detached",
+                "loss_reduction": "sum_weight_times_BCE_divided_by_sum_weight_over_optimizer_batch_all_dates",
+            })
     return contract
 
 

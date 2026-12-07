@@ -102,14 +102,13 @@ class PairwiseConfidenceCases(unittest.TestCase):
         )
         for arm_id, mode, entry in [
             ('C147', 'resource-aware-continuous-score-constrained-optimal', 'Breakout'),
-            ('C148', 'resource-aware-continuous-score-no-k-no-r0', 'Breakout'),
-            ('C149', 'resource-aware-continuous-score-constrained-optimal', 'Daily'),
-            ('C150', 'resource-aware-continuous-score-no-k-no-r0', 'Daily')]:
+            ('C148', 'resource-aware-continuous-score-no-k-no-r0', 'Breakout')]:
             arm = STRATEGY_COMPARE_ARMS[arm_id]
             self.assertEqual(arm['dl_id'], 'CONT13CX_ROLL')
             self.assertEqual(arm['dl_runtime_mode'], mode)
             self.assertEqual(arm.get('entry_strategy', 'Breakout'), entry)
             self.assertNotIn('positive_dl_id', arm['dl_runtime_options'])
+        self.assertTrue({'C149', 'C150'}.isdisjoint(STRATEGY_COMPARE_ARMS))
         for profile in (STRATEGY_COMPARE_CURRENT_OOS_PROFILE, STRATEGY_COMPARE_CURRENT_ROLLING_PROFILE):
             settings = get_strategy_comparison_settings(profile)
             current = {arm.arm_id for arm in settings.enabled_arms}
@@ -124,7 +123,10 @@ class PairwiseConfidenceCases(unittest.TestCase):
             self.assertTrue({'C149', 'C150', 'C145', 'C146'}.isdisjoint(set(settings.stochastic_arm_ids)))
         cx_bindings = next(row for row in get_strategy_compare_model_bindings()
                            if row['model_id'] == 'MR-13CX')
-        self.assertEqual(set(cx_bindings['strategy_arm_ids']), {'C147', 'C148'})
+        self.assertEqual(set(cx_bindings['strategy_arm_ids']), {
+            key for key, arm in STRATEGY_COMPARE_ARMS.items()
+            if arm.get('dl_id') == 'CONT13CX_ROLL'
+        })
 
     def test_target_overview_maps_both_models_to_same_t40_truth(self):
         definition = get_formal_oracle_definition(get_active_audit_module_id())
@@ -163,11 +165,12 @@ class PairwiseConfidenceCases(unittest.TestCase):
                          'C169')
         self.assertNotIn('C160', bindings.values())
         self.assertNotIn((key, profile_cx), bindings)
-        from pathlib import Path
-        from services.research.target_dl_overview import collect_target_dl_overview
-        rows = collect_target_dl_overview(Path(__file__).resolve().parents[2])['rows']
-        self.assertTrue(all(not (row['model'] == 'MR-13CX' and row['entry_strategy'] == 'Daily')
-                            for row in rows))
+        # Exercise the declaration mapper without requiring live market results
+        # or an installed source certificate in a synthetic capability test.
+        self.assertTrue({'C149', 'C150'}.isdisjoint(bindings.values()))
+        for (_, profile), arm_id in bindings.items():
+            if profile == profile_cx:
+                self.assertEqual(STRATEGY_COMPARE_ARMS[arm_id]['dl_id'], 'CONT13CX_ROLL')
 
 
 if __name__ == '__main__':

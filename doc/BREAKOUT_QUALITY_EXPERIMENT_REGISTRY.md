@@ -4,6 +4,16 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-08：MR-0026 真實 Min/P16 淨損益雙座標 Delta-NDCG（使用者定案，正式授權）
+
+本日使用者已明確裁決並解除下方舊 `BLOCKED_CONTRACT_UNRESOLVED` 的唯一缺口；未更動 MR-0025／C234／C235 的退役狀態。先於配號凍結完整科學契約，再通過23項純合成測試與六折18個phase PIT／Pair前檢，才按本Registry與全refs的1960份不同治理／宣告blob查重，原numeric MR最高0025、SR最高C235，正式配置 **MR-0026／PROFILE-daily_universal_formal_mintrade_fullcycle_netpnl_probabilistic_delta_ndcg_v1／DL-CONT0026-ROLL／SR-C236 Exact／SR-C237 Direct**，FIT／Replay各v1；沿用ARCH-inception_time_v1，不復用或回收歷史ID。
+
+唯一treatment bundle：MR-0008的 `z_ij=(u_i-u_j)+u_i*v_j-v_i*u_j`／sigmoid Bernoulli比較，配MR-0006 canonical Delta-NDCG。predicted-order scalar固定為完整同日decision-time合法、feature有效、PIT score-eligible母體的 `S_i=mean(j!=i) P_ij`，singleton=0.5；母體包含未成熟／無NetPnL標籤股票。僅phase合法成熟、完整週期finite canonical NetPnL子集佔NDCG名次、raw 0～1 percentile gain、IDCG與全榜discount；未成熟項目只作對手，不填零、不佔排名。以原group順序stable descending S_i；weight=`abs(r_i-r_j)*abs(d_i-d_j)/IDCG`、`d=1/log2(rank+1)`，target／order／weight全detached；BCE梯度只經成熟pair的z_ij，跨同一原optimizer batch所有日期 `sum(w*BCE)/sum(w)`。每batch更新前重用current-model eval/no_grad完整母體推論，復原train mode；不更新BN、不消耗dropout亂數、不增加optimizer訓練樣本。原canonical scalar Delta-NDCG數值owner只增加可選pair比較座標，不分叉gain／discount／IDCG／reduction。
+
+控制MR-0006／MR-13CO FIT v2、同Seed42／Selector的C123與C124。Target／Teacher真實Min/P16 full-cycle canonical broker NetPnL、原stock＋0050 300×10 InceptionTime、optimizer／batch／epoch／patience、Validation mean daily Spearman與MSE同分、年度expanding六折Rolling／24M validation、P16費稅／cash／exit／funding均不變；同一新FIT供Exact與Direct。七工作、Model Compare／Standard SOP、Strategy Compare、Summary原入口與報表不變；Model Gate與兩策略證據獨立，合法完整品質FAIL仍按本輪明確授權各完成一次受控Replay，不改判Model PASS。期間2021-01-01～2026-03-02為迭代研究OOS，禁止回饋FIT／selection。
+
+科學凍結SHA256=`a7ffdd96223ce47c7c8d9355f2f299fde293797b00de7a2854e19d0efa2253f1`；完整契約、前檢、18組原始IDs、source／input hashes與後續成果位於 `outputs/research/breakout_quality/experiments/netpnl_probabilistic_delta_ndcg_20261208/formal_seed42/`。初始狀態=`REGISTERED / PRE_FIT_CONTRACT_FROZEN / SYNTHETIC_AND_PAIR_PREFLIGHT_PASS / NO_NEW_FIT / QUALITY_UNTESTED_NULL / NO_TRADING`。完成即交回原Chat獨立讀回並停止；四Seed新FIT／Replay、市場Oracle、promotion、Trading與下一輪研究均未授權，舊四Seed僅能按完整身分REUSE且不能代表新模型robustness。
+
 ### 2026-12-08：C234／C235／MR-0025 正式退役；新加權研究在科學契約前停止
 
 使用者明確退役 **SR-C234 Exact／SR-C235 Direct 與獨立 MR-0025 DL 的現行執行資格**。現行狀態為 `USER_DIRECTED_RETIRED / NO_ACTIVE_DL_OR_STRATEGY / NO_RESEARCH_EXECUTION / FIT_V1_REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_TRADING`，優先於下方研究完成時的保留接線狀態。永久 MR／PROFILE／DL／SR IDs、FIT／Replay v1、原始正反結果、checkpoint、PIT scores、manifest 與必要追溯證據保留，不回收編號、不改寫結果。

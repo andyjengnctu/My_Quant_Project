@@ -78,6 +78,12 @@ def expected_pairwise_win_fraction(embedding, dates) -> np.ndarray:
     return scores
 
 
+def comparison_pair_logits(embedding, left, right):
+    """The shared two-coordinate Bernoulli logit, with autograd intact."""
+    u, v = embedding[:, 0], embedding[:, 1]
+    return (u[left] - u[right]) + (u[left] * v[right] - v[left] * u[right])
+
+
 def probabilistic_pairwise_loss(
     torch, embedding, target, dates, *, pair_partition_membership=None,
     pair_partition_relation=CONTINUOUS_RANKER_PAIR_PARTITION_RELATION_ALL,
@@ -132,8 +138,7 @@ def probabilistic_pairwise_loss(
             continue
         i = i[comparable]
         j = j[comparable]
-        u, v = z[:, 0], z[:, 1]
-        pair_logit = (u[i] - u[j]) + (u[i] * v[j] - v[i] * u[j])
+        pair_logit = comparison_pair_logits(z, i, j)
         label = (y[i] > y[j]).to(dtype=pair_logit.dtype)
         one_loss = F.binary_cross_entropy_with_logits(pair_logit, label, reduction="sum")
         loss_sum = one_loss if loss_sum is None else loss_sum + one_loss
@@ -143,4 +148,4 @@ def probabilistic_pairwise_loss(
     return loss_sum / comparable_count, comparable_count
 
 
-__all__ = ["expected_pairwise_win_fraction", "probabilistic_pairwise_loss"]
+__all__ = ["expected_pairwise_win_fraction", "probabilistic_pairwise_loss", "comparison_pair_logits"]
