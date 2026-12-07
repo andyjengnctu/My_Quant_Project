@@ -751,7 +751,9 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
             bindings = tuple(group.get("bindings", ()))
             members = (({"arm_id": group["arm_id"]},) if "arm_id" in group else bindings)
             for binding in members:
-                arm_id = binding["arm_id"]
+                arm_id = binding.get("arm_id")
+                if not arm_id:
+                    continue
                 arm = STRATEGY_COMPARE_ARMS[arm_id]
                 if arm.get("entry_strategy") != "Daily":
                     continue
@@ -902,7 +904,8 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
             binding.get("rank_model", (None, None))[1] == removable
             for binding in group.get("bindings", ())
         ))
-        removed_arms = {binding["arm_id"] for group in removed for binding in group.get("bindings", ())}
+        removed_arms = {binding["arm_id"] for group in removed
+                        for binding in group.get("bindings", ()) if binding.get("arm_id")}
         with patch.object(summary_cfg, "RESEARCH_SUMMARY_ROWS", remaining):
             check_true("summary_removal_preserves_selected_training_model_in_either_role",
                        tuple(BREAKOUT_QUALITY_MODEL_RESEARCH_MODEL_PROFILE)
