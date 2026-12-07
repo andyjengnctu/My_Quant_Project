@@ -4,6 +4,12 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-07：C232／C233 使用者明確退役；MR-0024 模型保留
+
+使用者明確要求退役 **SR-C232 Exact／SR-C233 Direct 的 current strategy arms**。現行策略狀態為 `USER_DIRECTED_RETIRED / REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_CURRENT_STRATEGY_EXECUTION / NO_TRADING`，取代下列 2026-12-05／06 研究完成時保留策略接線的狀態。實際移除兩臂 runtime declarations、Summary strategy bindings、C123–C232／C124–C233 Compare contrasts 及失去全部策略 consumer 的 `CONT0024_ROLL` strategy-source registration，不保留 inactive stub；沒有兩臂專屬的獨立 implementation／tests。
+
+**MR-0024 模型沒有退役。** 原 model／profile／architecture registration、FIT v1、七項正式工作流程、目前 Training Model 及模型比較資格保留；Summary 沿用既有 model-only binding，只撤除策略綁定，不新增 Oracle 或策略執行資格。共用 Lognormal–Asinh、signed-score、Exact／Direct 與 Broker-Cash capability 及其測試保留原語意。永久 SR／DL ID、Replay v1 定義、原始正反結果、checkpoint、PIT scores、Replay 與必要追溯 evidence 全部保留，不回收 ID、不刪舊工件；原 Model Gate FAIL 與兩策略結果不改判。本次未執行新 FIT、scores、Replay、四 Seed、Oracle 或 Trading promotion。
+
 ### 2026-12-05／06：Lognormal–Asinh Distributional Survival Ranking 正式研究完成
 
 使用者後續明確授權合理科學／工程決策及 Seed42 六折 Rolling 正式研究，解除下列歷史 pre-FIT BLOCKED。查核 main `e1324b75b4c7e55c74dc12b1b9c210a6dded0c73` 與全部歷史 ID 後首次配置：**MR-0024**、**ARCH-inception_time_parametric5_v1**、**PROFILE-daily_universal_formal_mintrade_lognormal_asinh_v1**、**DL-CONT0024-ROLL / CONT0024_ROLL**、**SR-C232 Exact / SR-C233 Direct**，FIT v1／兩臂 Replay v1。現行狀態 `SEED42_SIX_FOLDS_COMPLETE / MODEL_GATE_FAIL / CONTROLLED_STRATEGY_COMPARE_COMPLETE / NO_PROMOTION / NO_TRADING`，取代事前 `RESULTS_PENDING`。控制 MR-0006／CO FIT v2，C232 對 C123、C233 對 C124；兩策略均完成實測，沒有因品質 FAIL 隱去策略結果。原生 Gate 與兩策略整體 RoMD／Return／MDD 未勝控制，正反量化證據及限制由 Experiment Log 本研究項目持有。正式模型、策略及共用能力保留；結果不自行推導退役或 promotion。C230／C231 仍退役，MR-0023 保留且不作分數依賴。

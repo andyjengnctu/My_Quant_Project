@@ -13,6 +13,8 @@
 
 ## 2026-12-05／06 MR-0024 Lognormal–Asinh：品質 Gate FAIL，Exact／Direct 整體皆未勝 CO
 
+**2026-12-07 使用者決策。** 使用者明確退役 C232 Exact／C233 Direct 的現行策略執行與比較接線；MR-0024 模型保留。以下原始 Seed42 六折正反結果、Model Gate FAIL、永久 ID 與全部歷史工件保留，不因退役重算或改判；現行策略生命週期以 Registry 的 2026-12-07 條目為準。
+
 **固定契約與已完成範圍。** 使用者後續明確授權解除原 pre-FIT BLOCKED，正式單一 MR-0024 FIT v1／C232 Exact 對 C123／C233 Direct 對 C124，兩臂共享同一 DL；控制 MR-0006 CO FIT v2，原 stock＋0050 300×10 InceptionTime、same-seed Min/P16 Teacher、完整 Broker NetPnL、Broker-Cash／費稅／交易規則固定。唯一主方案 `U~Lognormal, T=ceil(U)`、`asinh(Y*/s)|T~Normal(alpha+beta log T,sigmaY²)`，自然完成用時間質量×精確 integer-milli cell 質量，合法設限僅 survival，完整無限尾端；唯一 signed-TWD score 為條件於 canonical fill 的完整週期期望 NetPnL 之有界誤差計算，無 Positive gate／MR-0023 分數／人工融合。事前數值參數化與假說依 Registry，本次未以 OOS 調整。Seed42 六折 FIT／630,589 PIT scores 完成，coverage=100%；新 Exact／Direct 已依正式 completed-quality-FAIL 可受控 replay 契約各完成實測。
 
 **逐折與可比較性。** 2021～partial2026 inner／validation／final 列數依序 `52,158/23,378/75,559`、`65,001/21,663/86,877`、`75,559/18,921/94,733`、`86,877/30,527/117,653`、`94,733/41,360/136,158`、`117,653/26,530/144,495`；選定 epoch=`2/1/1/1/1/1`，proper inner-validation daily rho=`.115047/.027715/.059572/.097620/.037107/.052456`。原 CO final 自然列 `72,959/86,443/95,170/115,474/136,351/144,337`；新 final 增合法 admin censor `3,552/1,451/587/3,213/874/1,259`，另因缺完整 quote/risk interval 排除原 CO 列 `952/1,017/1,024/1,034/1,067/1,101`。不宣稱只改 likelihood 的同 cohort 因果比較；final-refit 的 Validation scores 有訓練重疊，不能當獨立 validation。
