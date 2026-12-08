@@ -4,6 +4,16 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-08：MR-0029 Normalized Market Distribution NetPnL Ranking（正式授權）
+
+本輪先依序讀專案設定、Registry、唯一 Experiment Log、現行 config/runtime 及 MR-0028 正式工件，核對 main=880ef879；對 1749 份全 refs 治理／宣告 blob 查重後凍結唯一契約。真實來源、六折18個 phase cohort／ordered truth／maturity／pair／cutoff、統計獨立重算與12組 step0 全部共同 state tensors／BN buffers前檢通過，才首次配置 **MR-0029／PROFILE-normalized_market_distribution_netpnl_rank_v1／DL-CONT0029-ROLL／SR-C242 Exact／SR-C243 Direct**，FIT／Replay 各 v1。沿用 ARCH-inception_time_market_distribution_v1、300×32 InceptionTime 與477442參數，不新增 topology／初始化變因，不用已訓練 checkpoint。
+
+主要控制 MR-0028 FIT v1／C240／C241；原始參照 MR-0006／MR-13CO FIT v2／C123／C124。唯一處置：原300×10 bitwise、同一300×22市場 sidecar raw／合法母體／通道順序／0050實際日期／來源／有效性不變；18數值通道逐channel訓練期固定 z=(x−mu)/sigma，4 mask保留0/1。Inner selection只取實際 train rows 消費300日市場視窗的去重 benchmark 日期聯集，不按股票／視窗重複／pair加權；合法 train 與val視窗歷史重疊保留。每通道只納入對應家族mask=1之原值，以float64 arithmetic mean／population std(ddof=0)擬合；val及phase inference只用凍結統計。Final refit另取完整合法 refit rows 日期聯集獨立重擬後凍結供該折PIT OOS，不更新未來、每窗重置、rolling或全期擬合。sigma精確0用1、保留中心化並記錄退化；mask=0輸出中性0，合法真零納入；無合法觀測／非有限統計fail-closed/BLOCKED。不裁切、不加epsilon、不搜尋scaler或參數。所有stat／raw consumed values／source dates identity納入新FIT，不改舊模型FIT／Replay。
+
+原Target／event-derived full-cycle canonical Min/P16 broker NetPnL、Teacher／自然成熟NULL、scalar Delta-NDCG RankNet、whole-date batch、Seed42與initializer/creation order、optimizer／24M選模／refit／PIT score keys、P16／費稅／cash／Selector全部不變。2021-01-01～2026-03-02 expanding annual六折；即使合法完整native Model Gate FAIL，事前明確授權兩臂各一次Replay。Exact與Direct分別同Selector配對主要及原始控制，不平均掩蓋正反。原16模型／38策略合法REUSE，保留 MR-0028/C240/C241，不退役。原七工作、共同SOP與Trading不改；報表若歷史版本不同只比較canonical共同數值。OOS是迭代研究證據，不能回饋scaler／選模。
+
+Frozen SHA256=`ec63f6f356f501cda46eb9982019f7c483f4383c139614c1b65cb7a49d05f03e`；完整來源／統計／初始化／prefix及逐股價格縮放／future-sidecar前檢與後續工件在 `outputs/research/breakout_quality/experiments/normalized_market_distribution_netpnl_rank_20261208/`。初始狀態=`REGISTERED / LEGAL_PREFIT_PASS / NO_NEW_FIT / QUALITY_UNTESTED_NULL / NO_TRADING`。完成工程正式PASS與GitHub main同步核對後，原生回傳完整繁中實測給原ChatGPT獨立讀回／分析並提出下一步建議，非使用者ACK；本輪完成即停止。四Seed、市場Oracle、Trading、promotion、消融、FiLM／雙Encoder、初始化改造、法人、其他研究及退役均未授權。
+
 ### 2026-12-08：MR-0028 Market Cross-Sectional Distribution–Conditioned NetPnL Ranking（正式授權）
 
 本輪唯一處置為原 MR-0006／MR-13CO FIT v2 的個股＋0050 300×10，追加固定市場日線橫截面 300×22，總 300×32；同一新 DL 供 Exact／Direct。先凍結完整契約、核對 Registry／唯一 Experiment Log／現行 runtime，並對 1631 份全 refs 治理／宣告 blob 查重，未見完全相同契約；MR-10A candidate-conditioned market set、MR-13BS／BT hypergraph、MR-13BV 價量結構為不同歷史假說。來源、不變性與六折 CO cohort／Target／maturity／phase percentile／pair／cutoff／score eligibility 前檢通過後，首次配置 **MR-0028／PROFILE-market_distribution_conditioned_netpnl_rank_v1／ARCH-inception_time_market_distribution_v1／DL-CONT0028-ROLL／SR-C240 Exact／SR-C241 Direct**，FIT／Replay 各 v1。新 ARCH 僅表示追加輸入表示，InceptionTime backbone／head／初始化規則不變；新增輸入參數與隨機初始化差異包含在處置中。不回收任何歷史 ID，不復活 MR-0025／0026／0027 或其策略。

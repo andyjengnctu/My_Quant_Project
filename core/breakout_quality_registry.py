@@ -345,6 +345,7 @@ DAILY_UNIVERSAL_FULL_HORIZON_MAE_GATED_MFE_T40_PAIRWISE_PROFILE = "daily_univers
 DAILY_UNIVERSAL_FORMAL_MINTRADE40_NETR_PAIRWISE_PROFILE = "daily_universal_formal_mintrade40_netr_per_seed_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PAIRWISE_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise"
 FORMAL_MINTRADE_NETPNL_DECISION_CONTEXT_PROFILE = "daily_formal_mintrade_fullcycle_netpnl_decision_context_full_list_ndcg_pairwise"
+NORMALIZED_MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE = 'normalized_market_distribution_netpnl_rank_v1'
 MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE = 'market_distribution_conditioned_netpnl_rank_v1'
 DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_positive_binary"
 FULLTRADE_NETPNL_POSITIVE_PROFILE = "daily_universal_formal_fulltrade_fullcycle_netpnl_positive_binary"
@@ -455,11 +456,14 @@ class BreakoutQualityExperimentProfile:
     raw_r_huber_delta_r: float | None = None
     model_architecture: str | None = None
     encoder_pretraining_profile: str | None = None
+    sequence_input_normalization: str | None = None
     fit_contract_version: int = 1
     score_calibration: str | None = None
     numerical_execution_policy: str = NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT
     bf16_backward_retry_scales: tuple[float, ...] = ()
     def __post_init__(self) -> None:
+        from core.fitted_sequence_input import validate_sequence_input_policy
+        validate_sequence_input_policy(self.sequence_input_normalization)
         normalized_name = str(self.name).strip().lower()
         if not normalized_name or normalized_name != self.name:
             raise ValueError("experiment profile name 必須是非空白小寫名稱")
@@ -651,6 +655,8 @@ class BreakoutQualityExperimentProfile:
             payload["model_architecture"] = str(self.model_architecture)
         if self.score_calibration is not None:
             payload["score_calibration"] = self.score_calibration
+        if self.sequence_input_normalization is not None:
+            payload["sequence_input_normalization"] = self.sequence_input_normalization
         if self.fit_contract_version != 1:
             payload["fit_contract_version"] = int(self.fit_contract_version)
         if self.numerical_execution_policy != NUMERICAL_EXECUTION_POLICY_ARCHITECTURE_DEFAULT:
@@ -873,6 +879,17 @@ _EXPERIMENT_PROFILES = {
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
+    ),
+    NORMALIZED_MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE: BreakoutQualityExperimentProfile(
+        name=NORMALIZED_MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE, fit_contract_version=1, optimizer_name="adam",
+        training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
+        training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
+        continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
+        loss_name="pairwise_logistic", epoch_selection_metric="mean_daily_spearman",
+        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
+        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
+        model_architecture='inception_time_market_distribution_v1',
+        sequence_input_normalization="unique_benchmark_date_masked_zscore_v1",
     ),
     MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE: BreakoutQualityExperimentProfile(
         name=MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE, fit_contract_version=1, optimizer_name="adam",
@@ -1488,6 +1505,17 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
         pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
         selection_pit_authorized=True,
         current_time_validation_authorized=True,
+    ),
+    NORMALIZED_MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE: ContinuousRankerResearchSpec(
+        profile_name=NORMALIZED_MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE, model_research_id='MR-0029',
+        experiment_name="MR-0029 市場分布通道訓練期標準化淨損益排序", phase='0029',
+        trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
+        target_description="Unchanged same-seed event-derived full-cycle Min/P16 broker NetPnL with natural maturity/NULL.",
+        objective_description="Only normalize the existing 18 numeric market channels using float64 arithmetic mean/population std on unique benchmark dates actually consumed by legal phase training rows. Four masks and first 10 channels unchanged. Inner and final-refit scalers independently frozen; original topology/initialization/Seed42/scalar Delta-NDCG/optimizer/selection/PIT/Selector unchanged. No OOS fitting.",
+        metric_scope="all_stock_days_formal_mintrade_fullcycle_netpnl_per_seed",
+        score_semantic_id="daily_formal_mintrade_fullcycle_netpnl_rank",
+        pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
+        selection_pit_authorized=True, current_time_validation_authorized=True,
     ),
     MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE: ContinuousRankerResearchSpec(
         profile_name=MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE, model_research_id='MR-0028',

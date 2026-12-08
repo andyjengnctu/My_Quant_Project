@@ -185,6 +185,8 @@ def strict_parallel_batched_logits(
     positions before downstream metrics or score conversion are performed.
     """
 
+    from core.fitted_sequence_input import model_sequence_input_view
+    features = model_sequence_input_view(features, model)
     normalized_batch_size = int(batch_size)
     normalized_workers = int(workers)
     if normalized_batch_size < 1:

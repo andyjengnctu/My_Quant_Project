@@ -602,9 +602,15 @@ def build_checkpoint_payload(
     selected_epoch: int,
     fold_contract: dict[str, Any],
 ) -> dict[str, Any]:
+    from core.fitted_sequence_input import fitted_sequence_input_checkpoint
+    input_payload = fitted_sequence_input_checkpoint(model)
+    expected_input = dict(dict(fold_contract.get("source_contract") or {}).get("fitted_sequence_input") or {}).get("final_refit")
+    if input_payload.get("fitted_sequence_input") != expected_input:
+        raise ValueError("checkpoint input normalization differs from canonical FIT contract")
     trainable_parameter_count = count_trainable_parameters(model)
     total_parameter_count = sum(int(parameter.numel()) for parameter in model.parameters())
     return {
+        **input_payload,
         "model_state_dict": {
             key: value.detach().cpu() for key, value in model.state_dict().items()
         },

@@ -39,17 +39,22 @@ def build_model(
     architecture: str | None = None,
     model_spec: Mapping[str, object] | None = None,
     pretrained_encoder_state: Mapping[str, object] | None = None,
+    checkpoint: Mapping[str, object] | None = None,
 ):
     """Build a registered model from its canonical specification."""
 
     spec = resolve_model_spec(architecture=architecture, model_spec=model_spec)
-    return build_active_model(
+    model = build_active_model(
         feature_count,
         context_count,
         architecture=spec.architecture,
         model_spec=spec.as_manifest_payload(),
         pretrained_encoder_state=pretrained_encoder_state,
     )
+    if checkpoint is not None:
+        from core.fitted_sequence_input import restore_fitted_sequence_input
+        restore_fitted_sequence_input(model, checkpoint)
+    return model
 
 
 __all__ = [

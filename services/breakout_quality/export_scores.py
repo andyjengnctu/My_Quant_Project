@@ -528,6 +528,7 @@ def _run_daily_continuous_workflow_export(*, root: Path, args, profile) -> int:
         context_count,
         architecture=str(args.model_architecture),
         model_spec=expected_spec,
+        checkpoint=checkpoint,
     )
     model.load_state_dict(checkpoint["model_state_dict"])
     from filters.breakout_quality.positive_rank_calibration import restore_score_calibration
@@ -807,6 +808,7 @@ def run_export(*, project_root: str | Path = PROJECT_ROOT, argv=None) -> int:
         feature_count,
         context_count,
         model_spec=checkpoint_spec_payload,
+        checkpoint=checkpoint,
     )
     model.load_state_dict(checkpoint["model_state_dict"])
     model.to(execution_plan.device)

@@ -599,6 +599,11 @@ def _fold_contract_payload(args, bundle, fold, ids: dict[str, Any]) -> dict[str,
     fit_samples = mintrade40_fit_sample_sha256(bundle, ids['final_ids'], phase_cutoff=fold["score_start"])
     if fit_samples is not None:
         payload['source_contract']['formal_mintrade40_fit_samples_sha256'] = fit_samples
+    from core.fitted_sequence_input import fitting_sequence_input_contract
+    payload['source_contract'].update(fitting_sequence_input_contract(
+        bundle.feature_bank, getattr(bundle.profile, "sequence_input_normalization", None),
+        inner_train_ids=train_ids, final_ids=final_ids,
+    ))
 
     if args.train_window_months is not None:
         payload["training_settings"]["train_window_months"] = int(args.train_window_months)
@@ -976,6 +981,7 @@ def _rescore_fold_from_compatible_checkpoint(
             expected_shape[1],
             expected_shape[2],
             model_spec=checkpoint["model_spec"],
+            checkpoint=checkpoint,
         )
         model.load_state_dict(checkpoint["model_state_dict"], strict=True)
         from filters.breakout_quality.positive_rank_calibration import restore_score_calibration
