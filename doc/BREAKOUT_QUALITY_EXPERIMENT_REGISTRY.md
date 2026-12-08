@@ -4,6 +4,18 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-08：MR-0028 Market Cross-Sectional Distribution–Conditioned NetPnL Ranking（正式授權）
+
+本輪唯一處置為原 MR-0006／MR-13CO FIT v2 的個股＋0050 300×10，追加固定市場日線橫截面 300×22，總 300×32；同一新 DL 供 Exact／Direct。先凍結完整契約、核對 Registry／唯一 Experiment Log／現行 runtime，並對 1631 份全 refs 治理／宣告 blob 查重，未見完全相同契約；MR-10A candidate-conditioned market set、MR-13BS／BT hypergraph、MR-13BV 價量結構為不同歷史假說。來源、不變性與六折 CO cohort／Target／maturity／phase percentile／pair／cutoff／score eligibility 前檢通過後，首次配置 **MR-0028／PROFILE-market_distribution_conditioned_netpnl_rank_v1／ARCH-inception_time_market_distribution_v1／DL-CONT0028-ROLL／SR-C240 Exact／SR-C241 Direct**，FIT／Replay 各 v1。新 ARCH 僅表示追加輸入表示，InceptionTime backbone／head／初始化規則不變；新增輸入參數與隨機初始化差異包含在處置中。不回收任何歷史 ID，不復活 MR-0025／0026／0027 或其策略。
+
+市場特徵固定為上漲／下跌比例2、日報酬等權均值／母體標準差／linear P10/P25/P50/P75/P90共7、20/60/120前期新高／新低6、嚴格高於前20/60/120日均線3、四母體 availability mask 4。比例保留0～1，報酬為百分點，不作視窗重新置中或完整歷史標準化。以前 h 個正式交易日比較，排除當日；各 h 要求當日與前 h 日完整合法觀測。缺值家族填中性0並mask=0，分母、覆蓋與有效性逐日保存。均線比較的機器精度平手以 binary64 標準 gamma_(h+2) 運算誤差界限處理，不新增可調市場門檻；保留初次浮點邊界失敗證據。
+
+僅讀既有 immutable canonical FinMind 還原行情及原始 quote availability evidence，以 StockInfo＋Delisting 的3136個歷史股票／ETF母體、725個下市來源、152個興櫃轉上市櫃邊界、正式交易日曆重建當時合法觀測；不依現在存續名單。有效收盤須還原close正值且同日raw OHLC有效、raw成交量正，未成交／缺報／停牌無有效quote不能當平盤；日報酬要求緊鄰前一正式session也有效。母體不依未來標籤、Breakout、score或持倉／cash篩選。0050只計一次，市場序列依原0050實際逐列歷史日期對齊，不假定與個股日期同步。不下載、不呼叫API、不切換Research generation或修改PROJECT_SETTINGS。
+
+Target、event-derived full-cycle canonical broker NetPnL、自然成熟／NULL、同Seed historical Min/P16 Teacher、scalar margin、phase-local gain、full-list Delta-NDCG RankNet、whole-date batches、Adam／超參數／24M選模／final refit保持CO；從頭Seed42，不warm start。六折2021-01-01～2026-03-02；C240只對C123、C241只對C124，沿原Selector／P16／掛單續掛／費稅／現金／資金／exit。合法完整Model Gate即使FAIL，仍明確授權兩臂各一次Replay；工程PASS、Model Gate、策略績效獨立。原15模型／36策略依完整身分REUSE，不覆寫原工件；新市場sidecar未來rows不得改變過往FIT identity。
+
+Frozen SHA256=`365ae149e4d0cb56d2a6d073f4038a2445763549df814e61a57bdeeeb6c9d207`；完整契約／原始失敗與修正前檢／來源／hash／後續結果位於 `outputs/research/breakout_quality/experiments/market_distribution_netpnl_rank_20261208/`。初始狀態=`REGISTERED / LEGAL_PREFIT_PASS / NO_NEW_FIT / QUALITY_UNTESTED_NULL / NO_TRADING`。依原七工作／Model Compare／Global及Breakout Standard SOP／Strategy Compare／Summary完成，既有SOP不改版；OOS屬迭代研究證據，相關stock-days／pairs非獨立樣本，final-refit validation不當獨立validation。完成完整中文實測交接回原ChatGPT獨立分析後停止；本輪不代ACK，不啟動四Seed、Oracle、Trading、promotion、消融或下一研究，不自動退役新模型或策略。
+
 ### 2026-12-08：C238／C239／MR-0027 使用者指示正式退役
 
 使用者明確退役 **SR-C238 Exact／SR-C239 Direct 與獨立 MR-0027 DL 的現行執行資格**。現行狀態為 `USER_DIRECTED_RETIRED / NO_ACTIVE_DL_OR_STRATEGY / NO_RESEARCH_EXECUTION / FIT_V1_REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_TRADING`，優先於下方研究完成時保留 research 身分的歷史狀態。永久 MR／PROFILE-daily_netpnl_pretrained_event_netpnl_rank_v1／DL-CONT0027-ROLL／SR IDs、FIT／Replay v1、原始正反結果、六折 final FIT、六個輔助預訓練 checkpoint、PIT scores、frozen contract、來源 hashes 與完整工件保留，不回收編號、不改寫研究結果。

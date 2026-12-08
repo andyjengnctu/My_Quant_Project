@@ -1608,12 +1608,12 @@ def forward_fitted_source_provenance_issues(
                     matches = fitted_source.get(key) == expected
                 if key in fitted_source and not matches:
                     issues.append(f"fitted-model {key} mismatch")
-            for source_key in ("input_price_source", "input_trade_count_source"):
+            for source_key in ("input_price_source", "input_trade_count_source", "input_market_distribution"):
                 if dataset_summary.get(source_key) is not None and (
                     fitted_source.get(source_key) != dataset_summary[source_key]
                 ):
                     issues.append(f"fitted-model {source_key} mismatch")
-    if any(dataset_summary.get(key) is not None for key in ("input_price_source", "input_trade_count_source")) and not sidecar_path.exists():
+    if any(dataset_summary.get(key) is not None for key in ("input_price_source", "input_trade_count_source", "input_market_distribution")) and not sidecar_path.exists():
         issues.append("fitted-model pinned supplemental input sidecar missing")
     return tuple(dict.fromkeys(issues))
 

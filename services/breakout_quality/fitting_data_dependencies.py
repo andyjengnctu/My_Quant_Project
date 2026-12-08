@@ -103,6 +103,10 @@ def mintrade40_fit_sample_sha256(bundle: Any, ordered_group_ids: Any, *, phase_c
         digest.update(b"decision_context_ordered_fit_values_v1\n")
         digest.update(json.dumps(context_contract, sort_keys=True).encode("utf-8"))
         digest.update(context.astype("<f4", copy=False).tobytes())
+    feature_projection = getattr(getattr(bundle, "feature_bank", None), "fitting_input_sha256", None)
+    if feature_projection is not None:
+        digest.update(b"causal_sequence_input_projection_v1\n")
+        digest.update(feature_projection(ids).encode("ascii"))
     return digest.hexdigest()
 
 
@@ -169,6 +173,7 @@ class FitDataDependencies:
             "dataset_policy": summary.get("policy"),
             "training_universe_start_date": summary.get("training_universe_start_date"),
             "source_data_inventory": summary.get("source_data_inventory"),
+            **({"input_market_distribution": summary["input_market_distribution"]} if "input_market_distribution" in summary else {}),
             **({"input_price_source": summary["input_price_source"]} if "input_price_source" in summary else {}),
             **({"input_trade_count_source": summary["input_trade_count_source"]} if "input_trade_count_source" in summary else {}),
             **({"input_decision_context": summary["input_decision_context"]} if "input_decision_context" in summary else {}),
@@ -196,6 +201,7 @@ class FitDataDependencies:
             "dataset_policy": summary.get("policy"),
             "dataset_storage_schema_version": summary.get("dataset_storage_schema_version"),
             "source_data_inventory": summary.get("source_data_inventory"),
+            **({"input_market_distribution": summary["input_market_distribution"]} if "input_market_distribution" in summary else {}),
             **({"input_price_source": summary["input_price_source"]} if "input_price_source" in summary else {}),
             **({"input_trade_count_source": summary["input_trade_count_source"]} if "input_trade_count_source" in summary else {}),
             **({"input_decision_context": summary["input_decision_context"]} if "input_decision_context" in summary else {}),

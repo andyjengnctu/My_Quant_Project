@@ -1366,6 +1366,7 @@ def load_daily_universal_ranker_data(
     target_lineage: dict[str, Any] | None = None,
     feature_price_source: dict[str, Any] | None = None,
     feature_trade_count_source: dict[str, Any] | None = None,
+    feature_market_distribution_source: dict[str, Any] | None = None,
     project_root: str | Path = PROJECT_ROOT,
     progress_callback=None,
 ) -> ContinuousRankerDataBundle:
@@ -1423,6 +1424,9 @@ def load_daily_universal_ranker_data(
     architecture_descriptor = get_architecture_descriptor(model_spec.architecture)
     needs_raw_feature_source = architecture_descriptor.has_capability("raw_unadjusted_price_input")
     needs_trade_count_source = architecture_descriptor.has_capability("lagged_trade_count_input")
+    from filters.breakout_quality.market_distribution_features import MARKET_DISTRIBUTION_CAPABILITY
+    if architecture_descriptor.has_capability(MARKET_DISTRIBUTION_CAPABILITY) != (feature_market_distribution_source is not None):
+        raise ValueError("market distribution feature capability/source mismatch")
     if needs_trade_count_source != (feature_trade_count_source is not None):
         raise ValueError("trade-count feature capability與verified PIT source不一致")
     if needs_raw_feature_source != (feature_price_source is not None):
@@ -2174,6 +2178,12 @@ def load_daily_universal_ranker_data(
         benchmark_positions=benchmark_positions,
         policy=input_policy,
     )
+    if feature_market_distribution_source is not None:
+        from filters.breakout_quality.market_distribution_features import MarketDistributionFeatureBank
+        feature_bank = MarketDistributionFeatureBank(
+            feature_bank, feature_market_distribution_source["daily"], benchmark.index,
+            feature_market_distribution_source["contract"],
+        )
     validate_model_sequence_length(model_spec, int(feature_bank.shape[1]))
     target_contract = (
         {
@@ -2279,6 +2289,13 @@ def load_daily_universal_ranker_data(
         daily_summary["input_price_source"] = dict(feature_price_source["identity"])
     if feature_trade_count_source is not None:
         daily_summary["input_trade_count_source"] = dict(feature_trade_count_source["identity"])
+    if feature_market_distribution_source is not None:
+        daily_summary["input_market_distribution"] = dict(feature_market_distribution_source["contract"])
+        daily_summary["input_market_distribution_provenance"] = {
+            "source_identity": feature_market_distribution_source["manifest"]["identity"],
+            "manifest": feature_market_distribution_source["path"].relative_to(root).as_posix(),
+            "data_sha256": feature_market_distribution_source["manifest"]["data_sha256"],
+        }
     # ``events`` is retained only for the shared bundle interface; one row now equals one
     # stock-day rather than a breakout event.
     return ContinuousRankerDataBundle(

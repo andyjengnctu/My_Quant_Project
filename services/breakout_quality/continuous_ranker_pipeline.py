@@ -168,6 +168,11 @@ def load_continuous_ranker_data(
         model_architecture=str(model_architecture),
         project_root=kwargs.get("project_root", Path(__file__).resolve().parents[2]),
     )
+    from services.breakout_quality.market_distribution_source import resolve_market_distribution_source
+    distribution = resolve_market_distribution_source(
+        model_architecture=str(model_architecture),
+        project_root=kwargs.get("project_root", Path(__file__).resolve().parents[2]),
+    )
     # One capability owner resolves this trade-path recipe and its seed-scoped
     # materializer; the generic FIT loader never selects a model-specific teacher.
     from services.breakout_quality.trade_path_target_source import loader_kwargs_for_trade_path
@@ -183,7 +188,7 @@ def load_continuous_ranker_data(
     eligible_handoff = (
         handoff is not None and kwargs.get("target_materializer") is not None
         and isinstance(kwargs.get("target_lineage"), dict)
-        and alternate is None and activity is None
+        and alternate is None and activity is None and distribution is None
         and not allow_stale_source and not authorized_target_dependency_build
     )
     key = None
@@ -209,12 +214,13 @@ def load_continuous_ranker_data(
                 return held["bundle"]
     bundle = load_profile_continuous_ranker_data(
         **kwargs, feature_price_source=alternate, feature_trade_count_source=activity,
+        feature_market_distribution_source=distribution,
     )
     # Publish only a disposable post-replay diagnostic projection from this
     # canonical model data producer. No FIT, score or Replay may read it.
     if (kwargs.get("target_materializer") is not None
             and isinstance(kwargs.get("target_lineage"), dict)
-            and alternate is None and activity is None
+            and alternate is None and activity is None and distribution is None
             and not allow_stale_source and not authorized_target_dependency_build):
         from services.breakout_quality.real_path_diagnostic_cache import publish_real_path_diagnostic
         publish_real_path_diagnostic(

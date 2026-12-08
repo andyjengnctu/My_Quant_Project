@@ -27,6 +27,11 @@ def load_daily_universal_ranker_data_with_price_source(**kwargs):
     activity = resolve_trade_count_feature_source(
         model_architecture=kwargs["model_architecture"], project_root=root,
     )
+    from services.breakout_quality.market_distribution_source import resolve_market_distribution_source
+    distribution = resolve_market_distribution_source(
+        model_architecture=kwargs["model_architecture"], project_root=root,
+    )
     return load_daily_universal_ranker_data(
         **kwargs, feature_price_source=alternate, feature_trade_count_source=activity,
+        feature_market_distribution_source=distribution,
     )

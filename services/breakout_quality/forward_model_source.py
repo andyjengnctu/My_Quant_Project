@@ -91,6 +91,15 @@ def _forward_source_provenance_issues(
     if input_identity is not None:
         dataset_summary["input_price_source"] = input_identity
         dataset_summary["requires_input_price_source"] = True
+    from services.breakout_quality.market_distribution_source import resolve_market_distribution_source
+    try:
+        market_source = resolve_market_distribution_source(
+            model_architecture=str(model_architecture), project_root=project_root,
+        )
+    except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
+        return (f"current market distribution input unavailable: {type(exc).__name__}: {exc}",)
+    if market_source is not None:
+        dataset_summary["input_market_distribution"] = market_source["contract"]
     return forward_fitted_source_provenance_issues(
         model_dir=Path(model_dir),
         model_manifest=manifest,
