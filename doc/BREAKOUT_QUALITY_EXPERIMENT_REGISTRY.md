@@ -4,6 +4,14 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-09：市場離散度 MAD 研究前置 BLOCKED（未配正式 ID）
+
+本輪使用者只授權先確認原市場 STD `172.7599` 百分點的合法來源，合法後才進入單一 Scaled MAD 處置。實測唯一日期為 `2014-09-10`，主因為 `8454` 富邦媒的興櫃價格被原上市櫃市場母體誤納；官方上市日為 `2014-12-19`。原 snapshot 對該股缺少 emerging 狀態列，現行 guard 因而沒有排除邊界。這是既有歷史市場母體契約的符合性缺陷，不能用 MAD 掩蓋。
+
+狀態=`BLOCKED_BEFORE_ID_ALLOCATION_IMPLEMENTATION_AND_FIT / KNOWN_MARKET_COHORT_CONTRACT_VIOLATION / QUALITY_UNTESTED_NULL / STOP_NO_FOLLOWUP`。原提案的 MR-0030／C244／C245 **未配置、未占號**；沒有新 DL／策略註冊、MAD 實作、FIT／PIT／Replay、來源修正、重下載、promotion 或退役。MR-0028／C240／C241 現役資格及全部原工件不變，MR-0029／C242／C243 仍退役；兩舊研究的「歷史上市櫃市場母體合法性已完整驗證」主張須依唯一 Log 的有效性更正判讀，不得將原結果直接作為合法市場處置的已驗證控制證據。
+
+原價格、sidecar、模型及結果 bytes 保留；只保存本次必要前置與直接影響證據。完整實測=`outputs/research/breakout_quality/experiments/robust_market_dispersion_precheck_20261209/scientific_result.json`，SHA256=`05d290eac50b5e5100cf43f67cf776feac8421d3a7d22c119a06174d145b3e58`；繁中報告及相鄰 OHLCV／cohort／公司行動／官方來源／逐窗依賴在同目錄。原生回傳原 ChatGPT 獨立分析並只提出下一步建議後停止，非使用者 ACK，不授權後續自動派送。
+
 ### 2026-12-09：MR-0029／C242／C243 使用者指示正式退役
 
 使用者釐清後明確指定「只退役 MR-0029／C242／C243」；**MR-0028／C240／C241 保持現役**。MR-0029 現行狀態為 `USER_DIRECTED_RETIRED / NO_ACTIVE_DL_OR_STRATEGY / NO_RESEARCH_EXECUTION / FIT_V1_REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_TRADING`，優先於下方研究完成時保留 research 資格的歷史狀態。永久 MR-0029／PROFILE-normalized_market_distribution_netpnl_rank_v1／DL-CONT0029-ROLL／SR-C242／SR-C243、FIT／Replay v1、全部原始正反與混合結果、六折 checkpoint／PIT scores、frozen contract、scaler stats／來源 identity、scientific_result、報告與完整工件保留，不回收編號、不改寫原結果。

@@ -11,7 +11,21 @@
 - 純工程修補、Test Suite／synthetic、REUSE／RUN 事故、匯入路徑、相容層、選單格式、commit、ZIP／SHA 清單及過時研究待辦，**不得新增至本文件**。若 Bug 改變研究結果的有效性，只在受影響研究旁記一次有效性更正。
 - 後續每個研究只增補一筆短的結果與決策；完整巨大表格若已有正式 `result.md`／signed manifest 可只保留關鍵指標及正式工件定位，不重貼逐輪 Console。
 
+## 2026-12-09 市場離散度 MAD 必要前置：8454 興櫃誤納，未配號即 BLOCKED
+
+**已測量的限定前置。** 原 `return_population_std_pp` 四位小數為 `172.7599` 的日期只有 `2014-09-10`；float32=`172.7598876953125`，由原 float64 panel 重算=`172.75988292770967`。原接受 return 分母1573，8454 富邦媒占當日總平方偏差 `99.9258261587%`，報酬=`+6853.354056541186` 百分點；原市場 mean=`+4.054886055819987` 百分點，其中該股 r/N=`+4.3568684402677595`。前一正式日 `2014-09-09` 原接受分母1572、該股報酬=`-98.576763742353` 百分點、原 STD=`3.178957944170`；再前一正式日為09-05。兩日完整3136檔原 accepted mask、cohort／報酬／平方偏差貢獻已保存。1573只是原接受N，至少含一個已證明不合法成員；其餘未作全市場上市日普查，故合法cohort／N明列 `BLOCKED/NULL`，不將N−1冒稱完整合法分母。
+
+**來源與分類。** 原 raw close `241.00→3.43→238.50`、adjusted close `91.928237→1.308356→90.974625`（09-05／09-09／09-10）；adjusted/raw均約0.3814449，沒有約69倍還原因子跳變的證據。既有公司行動在事件±20日未見相應股利／分割／減資／面額事件，但不冒稱歷史完整。[證交所官方紀錄](https://www.twse.com.tw/rwd/zh/company/applylisting?response=html)確認8454於2014-12-19才上市；[當年公司轉上市公告](https://news.cnyes.com/news/id/1383472)說明同日終止興櫃；[當年MOPS重大訊息轉載](https://www.moneydj.com/kmdj/news/newsviewer.aspx?a=a3702d77-acc3-4049-a06d-f0b73d0a7ade)說明09-09興櫃3.43元成交出於券商報價錯誤。未取得逐筆撤銷／交割證明，不推論FinMind造假或檔案損毀；但即使真實成交，也不符原核准歷史上市櫃股票／ETF母體。
+
+**預期／實際偏差與直接範圍。** 預期排除當時興櫃；實際 immutable StockInfo 對8454僅有twse列、沒有emerging列，`build_historical_market_state_guard`回傳無邊界，source owner因此接受203個上市前close（2014-03-03～12-18）。原203個return日及20／60／120各203個完整窗含上市前價格，後三者末日至2015-01-16／03-24／06-22。單就09-09低價，其current或previous-h依賴分別有21／61／121日，末日2014-10-07／12-03／2015-03-09；它成為其後20／60／120個完整窗的previous minimum。mean／up-down／quantile共享錯誤cohort，新高新低及均線廣度也含不合法歷史。兩日8454均非P10/P25/P50/P75/P90插值端點，但不代表錯誤成員對分母／排名位置或合法性無影響；四mask=1只能證明家族非空。未改資料、任意剔除、補價或重算替代市場序列。
+
+**舊證據有效性更正。** 只讀MR-0029原phase日期與統計，12組inner／refit皆含09-09／10，raw sidecar與MR-0028相同。2021 inner N1527／mean=`2.218464793609339`／std=`4.406411771268445`，該單日占跨日平方偏差 `98.0958353381%`；2026 refit為 `97.3011774555%`。跨日統計的分母與上述當日跨股平方偏差分母不同。MR-0028及歷史MR-0029的原數值仍是實際執行該輸入的歷史測量，完整正、負、混合結果及bytes保留；其「已驗證完整合法歷史上市櫃市場母體」主張不成立，不能當成合法市場表示效果或後續處置可直接合法REUSE的完成證據。此定位不能估計修正後模型／Exact／Direct績效或歸因份額，MR-0006未新增此sidecar，也未重算。MR-0028保持現役，MR-0029仍退役，不以有效性註記自動改動執行資格或工件。
+
+**停止決策。** `BLOCKED_BEFORE_ID_ALLOCATION_IMPLEMENTATION_AND_FIT / QUALITY_UNTESTED_NULL / STOP_NO_FOLLOWUP`。未配置原暫定MR-0030／C244／C245；沒有MAD實作、新FIT／PIT／Replay、Gate／SOP／策略或cash結果，不補零、不寫成Model FAIL。原市場6275份依賴檔SHA逐一符合既有manifest；主診斷實測33.148秒，不包含外部查證／報告／工程驗收。完整結果=`outputs/research/breakout_quality/experiments/robust_market_dispersion_precheck_20261209/scientific_result.json`，SHA256=`05d290eac50b5e5100cf43f67cf776feac8421d3a7d22c119a06174d145b3e58`；完整繁中報告、原始證據、已知8454直接影響與限制均在同目錄。僅核查本次極端與直接依賴，沒有全Downloader稽核、來源修正、其他研究或退役；原生回報原ChatGPT獨立分析並提出單一步驟建議後停止，非使用者ACK。
+
 ## 2026-12-08 MR-0029 市場分布通道訓練期標準化 NetPnL：Exact退步／Direct改善，Model Gate FAIL
+
+**2026-12-09 有效性更正。** 上節必要前置證實共用市場sidecar誤納8454興櫃價格，原合法歷史市場母體完成驗證的主張不成立。以下數值與工件保留為原錯誤輸入的歷史測量，不作合法市場母體處置效果的已驗證證據；未重算或改判原數值。此更正不復活下述已退役模型／策略。
 
 **2026-12-09 使用者退役決策。** 使用者釐清後只退役 MR-0029／C242 Exact／C243 Direct；其現行註冊、訓練／推論／比較與 Summary 接線，以及無其他現役 consumer 的固定 z-score input 實作／provider／專屬測試已移除。MR-0028／C240／C241 及其 raw 市場來源、共享 300×32 架構與測試保持現役，Training Model 回到 MR-0028 FIT v1。永久 IDs、FIT／Replay v1、以下全部正反與混合結果、六折 checkpoint／PIT scores、frozen contract、scaler stats／來源 hashes、完整報告及工件保留；不重算、不改判、不回收編號。本決策優先於下方研究完成時未自行退役的歷史敘述。
 
@@ -67,6 +81,8 @@ Global daily rho／Pair／Top10 Lift下降，Global pooled rho改善；Breakout 
 
 
 ## 2026-12-08 MR-0028 市場橫截面分布條件式 NetPnL：Seed42 六折，Exact改善／Direct退步，Model Gate FAIL
+
+**2026-12-09 有效性更正。** 上節必要前置證實市場sidecar誤納8454興櫃價格，原合法歷史市場母體完成驗證的主張不成立。以下數值與工件保留為原錯誤輸入的歷史測量，不作合法市場母體處置效果或後續可直接合法REUSE的已驗證證據；沒有修改原bytes、重FIT／Replay、promotion或退役，MR-0028／C240／C241註冊保持現役。
 
 **固定研究。** MR-0028 FIT v1、C240 Exact對C123／C241 Direct對C124，控制MR-0006／MR-13CO FIT v2。唯一處置是CO原300×10追加固定300×22市場廣度／報酬分布／前20/60/120新高新低與均線廣度／四availability mask；原event-derived full-cycle canonical Min/P16 broker NetPnL、scalar Delta-NDCG、InceptionTime、同日batch、Teacher、選模、P16／Selector／費稅／cash不變。同一新DL供兩臂，從頭Seed42；新增4224輸入參數及初始化差異包含在處置，不隔離純資訊效果。2021-01-01～2026-03-02為迭代研究OOS，沒有回饋特徵或選模。
 
