@@ -4,6 +4,14 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-09：MR-0029／C242／C243 使用者指示正式退役
+
+使用者釐清後明確指定「只退役 MR-0029／C242／C243」；**MR-0028／C240／C241 保持現役**。MR-0029 現行狀態為 `USER_DIRECTED_RETIRED / NO_ACTIVE_DL_OR_STRATEGY / NO_RESEARCH_EXECUTION / FIT_V1_REPLAY_V1_IDS_RESERVED / HISTORICAL_RESULTS_AND_ARTIFACTS_RETAINED / NO_TRADING`，優先於下方研究完成時保留 research 資格的歷史狀態。永久 MR-0029／PROFILE-normalized_market_distribution_netpnl_rank_v1／DL-CONT0029-ROLL／SR-C242／SR-C243、FIT／Replay v1、全部原始正反與混合結果、六折 checkpoint／PIT scores、frozen contract、scaler stats／來源 identity、scientific_result、報告與完整工件保留，不回收編號、不改寫原結果。
+
+實體移除該獨立 profile 常數、訓練 registration／research spec、CONT0029_ROLL source、C242／C243 runtime、四個相關 contrasts／啟用項及 Summary bindings；Training Model 回到 MR-0028 FIT v1。合法 phase 訓練日期聯集的固定 z-score input owner、只供該 scaler 使用的 observation provider、optional profile／trainer／FIT identity／checkpoint／factory／inference／export 接線及十項專屬測試一併刪除；不保留 inactive stub 或可直接重啟分支。
+
+MR-0028 仍使用原市場 raw feature source／300×22 sidecar、MarketDistributionFeatureBank、ARCH-inception_time_market_distribution_v1 與 300×32 InceptionTime，因此共用市場來源、日期對齊、FIT consumed-window identity、原十通道／四 mask、不變性及八項 raw feature 測試完整保留。其餘現役模型、Teacher／scalar Delta-NDCG、P16／Exact／Direct／Broker-Cash 與七工作流程保持原契約；PROJECT_SETTINGS 不變。本輪只有退役與工程驗收，不重算科學結果，不新增 FIT／PIT／Replay、四 Seed、市場 Oracle、Trading、promotion 或下一研究。
+
 ### 2026-12-08：MR-0029 Normalized Market Distribution NetPnL Ranking（正式授權）
 
 本輪先依序讀專案設定、Registry、唯一 Experiment Log、現行 config/runtime 及 MR-0028 正式工件，核對 main=880ef879；對 1749 份全 refs 治理／宣告 blob 查重後凍結唯一契約。真實來源、六折18個 phase cohort／ordered truth／maturity／pair／cutoff、統計獨立重算與12組 step0 全部共同 state tensors／BN buffers前檢通過，才首次配置 **MR-0029／PROFILE-normalized_market_distribution_netpnl_rank_v1／DL-CONT0029-ROLL／SR-C242 Exact／SR-C243 Direct**，FIT／Replay 各 v1。沿用 ARCH-inception_time_market_distribution_v1、300×32 InceptionTime 與477442參數，不新增 topology／初始化變因，不用已訓練 checkpoint。

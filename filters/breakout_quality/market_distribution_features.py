@@ -155,20 +155,3 @@ class MarketDistributionFeatureBank:
         digest.update(self.market_dates[consumed].astype("<M8[D]").tobytes())
         digest.update(self.market_values[consumed].astype("<f4").tobytes())
         return digest.hexdigest()
-
-    def fitting_input_observations(self, ordered_ids):
-        """Expose only actual training-window dates, once each, to the scaler."""
-        ids = np.asarray(ordered_ids, dtype=np.int64)
-        if (ids.ndim != 1 or len(ids) == 0 or np.any(ids < 0)
-                or np.any(ids >= len(self))):
-            raise ValueError("invalid fitted input training rows")
-        positions = np.unique(self.base._benchmark_positions[ids])
-        width = self.base.shape[1]
-        consumed = np.unique((positions[:, None] + np.arange(-width + 1, 1)).reshape(-1))
-        if np.any(consumed < 0):
-            raise ValueError("fitted input training rows have incomplete benchmark windows")
-        return {"dates": self.market_dates[consumed], "values": self.market_values[consumed],
-            "columns": list(MARKET_DISTRIBUTION_FEATURES), "numeric_indices": list(range(18)),
-            "mask_indices": list(range(18, 22)),
-            "numeric_mask_indices": [18]*9 + [19,19,20,20,21,21,19,20,21],
-            "output_offset": len(self.base.feature_columns), "raw_contract": self.contract}

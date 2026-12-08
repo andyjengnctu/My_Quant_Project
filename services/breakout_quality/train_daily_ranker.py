@@ -1056,7 +1056,6 @@ def run(args) -> int:
         args=args,
         plan=plan,
         forward_selection_ids=split.selection_ids,
-        forward_inner_train_ids=split.inner_train_ids,
         forward_fitting_cutoff=(
             pd.to_datetime(bundle.group_table.iloc[split.selection_ids]['label_eval_end_date']).max()
             if is_formal_min_realized_target_contract(
@@ -1152,14 +1151,8 @@ def run(args) -> int:
         fitted_model_action = "BUILD"
         trainable_parameter_count = count_trainable_parameters(model)
         total_parameter_count = sum(int(parameter.numel()) for parameter in model.parameters())
-        from core.fitted_sequence_input import fitted_sequence_input_checkpoint
-        input_payload = fitted_sequence_input_checkpoint(model)
-        expected_input = dict(expected_fitting_identity["source"].get("fitted_sequence_input") or {}).get("final_refit")
-        if input_payload.get("fitted_sequence_input") != expected_input:
-            raise ValueError("Forward checkpoint input differs from final-refit source")
         torch.save(
             {
-                **input_payload,
                 "model_state_dict": {key: value.detach().cpu() for key, value in model.state_dict().items()},
                 "feature_count": int(bundle.feature_bank.shape[2]),
                 "context_count": int(bundle.group_context.shape[1]),

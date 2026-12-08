@@ -1486,7 +1486,6 @@ def build_daily_forward_fitting_identity(
     plan,
     forward_fitting_cutoff: Any | None = None,
     forward_selection_ids: Any = None,
-    forward_inner_train_ids: Any = None,
 ) -> dict[str, Any]:
 
     phase_cutoff = bundle.outer_policy.get("oos_start_date")
@@ -1494,11 +1493,6 @@ def build_daily_forward_fitting_identity(
     fit_samples = mintrade40_fit_sample_sha256(bundle, forward_selection_ids, phase_cutoff=phase_cutoff)
     if fit_samples is not None:
         source['formal_mintrade40_fit_samples_sha256'] = fit_samples
-    from core.fitted_sequence_input import fitting_sequence_input_contract
-    source.update(fitting_sequence_input_contract(
-        bundle.feature_bank, getattr(bundle.profile, "sequence_input_normalization", None),
-        inner_train_ids=forward_inner_train_ids, final_ids=forward_selection_ids,
-    ))
     return {
         "filter_id": str(filter_id),
         "model_architecture": str(model_architecture),
@@ -2416,10 +2410,6 @@ def load_model_from_fitted_checkpoint(torch, *, contract: FittedModelContract, b
         raise ValueError("fitted checkpoint experiment_settings mismatch")
     if str(checkpoint.get("experiment_profile") or "") != str(bundle.profile.name):
         raise ValueError("fitted checkpoint experiment_profile mismatch")
-    source = dict(contract.fitting_identity.get("source") or {})
-    expected_input = dict(source.get("fitted_sequence_input") or {}).get("final_refit")
-    if checkpoint.get("fitted_sequence_input") != expected_input:
-        raise ValueError("fitted checkpoint input differs from final-refit source")
     expected_shape = (
         int(bundle.feature_bank.shape[1]),
         int(bundle.feature_bank.shape[2]),
@@ -2439,7 +2429,6 @@ def load_model_from_fitted_checkpoint(torch, *, contract: FittedModelContract, b
         context_count=int(bundle.group_context.shape[1]),
         architecture=str(bundle.model_spec.architecture),
         model_spec=checkpoint.get("model_spec"),
-        checkpoint=checkpoint,
     ).to(plan.device)
     model.load_state_dict(dict(checkpoint.get("model_state_dict") or {}), strict=True)
     from filters.breakout_quality.positive_rank_calibration import restore_score_calibration

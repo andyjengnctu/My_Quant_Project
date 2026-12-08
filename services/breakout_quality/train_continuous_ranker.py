@@ -4329,9 +4329,6 @@ def select_epoch(
     fit_cutoff: str,
 ) -> dict[str, Any]:
     profile = get_breakout_quality_experiment_profile(args.experiment_profile)
-    from core.fitted_sequence_input import fit_sequence_input, sequence_input_view
-    fitted_input = fit_sequence_input(feature_bank, profile.sequence_input_normalization, train_ids)
-    feature_bank = sequence_input_view(feature_bank, fitted_input)
     research_spec = get_continuous_ranker_research_spec(str(args.experiment_profile))
     execution_recipe = get_continuous_ranker_execution_recipe(str(args.experiment_profile))
     training_policy = execution_recipe.training_policy
@@ -4378,8 +4375,6 @@ def select_epoch(
         plan=plan,
         stage="inner_train_epoch_selection",
     )
-    if fitted_input is not None:
-        model.fitted_sequence_input = fitted_input
     best_epoch = 0
     best_daily_spearman = -math.inf
     best_primary_mfe_daily_spearman = -math.inf
@@ -4867,8 +4862,6 @@ def select_epoch(
         "completed_epochs": int(len(history)),
         "history": history,
     }
-    if fitted_input is not None:
-        result["fitted_sequence_input"] = fitted_input
     return result
 
 
@@ -4889,9 +4882,6 @@ def fit_final(
     fit_cutoff: str,
 ):
     profile = get_breakout_quality_experiment_profile(args.experiment_profile)
-    from core.fitted_sequence_input import fit_sequence_input, sequence_input_view
-    fitted_input = fit_sequence_input(feature_bank, profile.sequence_input_normalization, final_ids)
-    feature_bank = sequence_input_view(feature_bank, fitted_input)
     research_spec = get_continuous_ranker_research_spec(str(args.experiment_profile))
     execution_recipe = get_continuous_ranker_execution_recipe(str(args.experiment_profile))
     training_policy = execution_recipe.training_policy
@@ -4925,8 +4915,6 @@ def fit_final(
         plan=plan,
         stage="full_selection_final_refit",
     )
-    if fitted_input is not None:
-        model.fitted_sequence_input = fitted_input
     history: list[dict[str, Any]] = []
     compact_console = compact_console_enabled()
     if not compact_console:

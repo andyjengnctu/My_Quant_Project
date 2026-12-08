@@ -13,6 +13,8 @@
 
 ## 2026-12-08 MR-0029 市場分布通道訓練期標準化 NetPnL：Exact退步／Direct改善，Model Gate FAIL
 
+**2026-12-09 使用者退役決策。** 使用者釐清後只退役 MR-0029／C242 Exact／C243 Direct；其現行註冊、訓練／推論／比較與 Summary 接線，以及無其他現役 consumer 的固定 z-score input 實作／provider／專屬測試已移除。MR-0028／C240／C241 及其 raw 市場來源、共享 300×32 架構與測試保持現役，Training Model 回到 MR-0028 FIT v1。永久 IDs、FIT／Replay v1、以下全部正反與混合結果、六折 checkpoint／PIT scores、frozen contract、scaler stats／來源 hashes、完整報告及工件保留；不重算、不改判、不回收編號。本決策優先於下方研究完成時未自行退役的歷史敘述。
+
 
 
 **固定研究。** MR-0029 FIT v1／C242 Exact／C243 Direct；主要控制MR-0028 FIT v1／C240／C241，原始參照MR-0006／MR-13CO FIT v2／C123／C124。2021-01-01～2026-03-02、Seed42 expanding annual六折。唯一處置是18市場數值通道用各phase合法實際訓練視窗的去重0050 benchmark日期作float64 arithmetic mean／population std(ddof=0)固定z-score；4mask與原10通道、raw sidecar／母體／日期／有效性不變。Inner與refit獨立凍結，合法train/val歷史重疊保留；mask0中性0、有效真零納入、sigma精確0用1，空觀測／非有限統計BLOCKED。不裁切、不搜尋、不rolling更新或全期擬合。原300×32／477442參數、初始化、Teacher／event-derived full-cycle broker NetPnL／maturity、scalar Delta-NDCG、whole-date batch、選模／P16／Selector／費稅／cash全不變，無warm start。
