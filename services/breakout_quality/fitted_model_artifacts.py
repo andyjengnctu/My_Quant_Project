@@ -2416,6 +2416,10 @@ def load_model_from_fitted_checkpoint(torch, *, contract: FittedModelContract, b
         raise ValueError("fitted checkpoint experiment_settings mismatch")
     if str(checkpoint.get("experiment_profile") or "") != str(bundle.profile.name):
         raise ValueError("fitted checkpoint experiment_profile mismatch")
+    source = dict(contract.fitting_identity.get("source") or {})
+    expected_input = dict(source.get("fitted_sequence_input") or {}).get("final_refit")
+    if checkpoint.get("fitted_sequence_input") != expected_input:
+        raise ValueError("fitted checkpoint input differs from final-refit source")
     expected_shape = (
         int(bundle.feature_bank.shape[1]),
         int(bundle.feature_bank.shape[2]),

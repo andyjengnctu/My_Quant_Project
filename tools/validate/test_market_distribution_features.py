@@ -237,6 +237,36 @@ class MarketDistributionFeatureCases(unittest.TestCase):
             expected = restored(torch.from_numpy(sequence_input_view(bank,state)[[0,1]]), torch.empty((2,0))).numpy()
         np.testing.assert_array_equal(actual, expected)
 
+    def test_forward_loader_rejects_inner_scaler_in_a_final_refit_checkpoint(self):
+        import tempfile
+        from pathlib import Path
+        from dataclasses import replace
+        import torch
+        from core import breakout_quality_registry as registry
+        from filters.breakout_quality.models.factory import build_model, resolve_model_spec
+        from services.breakout_quality.fitted_model_artifacts import FittedModelContract, load_model_from_fitted_checkpoint
+        bank = self._normalization_bank()
+        inner = fit_sequence_input(bank, UNIQUE_DATE_MASKED_ZSCORE, [0])
+        final = fit_sequence_input(bank, UNIQUE_DATE_MASKED_ZSCORE, [0,1])
+        profile = replace(registry.get_breakout_quality_experiment_profile(registry.MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE),
+            name="normalized_input_phase_fixture", sequence_input_normalization=UNIQUE_DATE_MASKED_ZSCORE)
+        spec = resolve_model_spec(architecture=profile.model_architecture)
+        model = build_model(32,0,model_spec=spec.as_manifest_payload())
+        payload = {"model_state_dict":model.state_dict(),"experiment_settings":profile.as_manifest_payload(),
+            "experiment_profile":profile.name,"model_spec":spec.as_manifest_payload(),"feature_count":32,
+            "context_count":0,"sequence_length":300,"selected_epoch":1,"fitted_sequence_input":final}
+        bundle = SimpleNamespace(profile=profile,model_spec=spec,feature_bank=bank,group_context=np.empty((2,0),np.float32))
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"model.pt";torch.save(payload,path)
+            contract=FittedModelContract(manifest_path=Path(temp)/"manifest.json",model_path=path,
+                manifest={},fitting_identity={"source":{"fitted_sequence_input":{"inner_train":inner,"final_refit":final}}},
+                selected_epoch=1,epoch_selection={},final_refit_history=[],source="fixture")
+            restored=load_model_from_fitted_checkpoint(torch,contract=contract,bundle=bundle,plan=SimpleNamespace(device=torch.device("cpu")))
+            self.assertEqual(restored.fitted_sequence_input,final)
+            payload["fitted_sequence_input"]=inner;torch.save(payload,path)
+            with self.assertRaisesRegex(ValueError,"final-refit"):
+                load_model_from_fitted_checkpoint(torch,contract=contract,bundle=bundle,plan=SimpleNamespace(device=torch.device("cpu")))
+
 
 if __name__ == "__main__":
     unittest.main()

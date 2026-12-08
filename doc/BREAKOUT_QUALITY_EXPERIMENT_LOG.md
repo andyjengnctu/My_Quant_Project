@@ -11,6 +11,59 @@
 - 純工程修補、Test Suite／synthetic、REUSE／RUN 事故、匯入路徑、相容層、選單格式、commit、ZIP／SHA 清單及過時研究待辦，**不得新增至本文件**。若 Bug 改變研究結果的有效性，只在受影響研究旁記一次有效性更正。
 - 後續每個研究只增補一筆短的結果與決策；完整巨大表格若已有正式 `result.md`／signed manifest 可只保留關鍵指標及正式工件定位，不重貼逐輪 Console。
 
+## 2026-12-08 MR-0029 市場分布通道訓練期標準化 NetPnL：Exact退步／Direct改善，Model Gate FAIL
+
+
+
+**固定研究。** MR-0029 FIT v1／C242 Exact／C243 Direct；主要控制MR-0028 FIT v1／C240／C241，原始參照MR-0006／MR-13CO FIT v2／C123／C124。2021-01-01～2026-03-02、Seed42 expanding annual六折。唯一處置是18市場數值通道用各phase合法實際訓練視窗的去重0050 benchmark日期作float64 arithmetic mean／population std(ddof=0)固定z-score；4mask與原10通道、raw sidecar／母體／日期／有效性不變。Inner與refit獨立凍結，合法train/val歷史重疊保留；mask0中性0、有效真零納入、sigma精確0用1，空觀測／非有限統計BLOCKED。不裁切、不搜尋、不rolling更新或全期擬合。原300×32／477442參數、初始化、Teacher／event-derived full-cycle broker NetPnL／maturity、scalar Delta-NDCG、whole-date batch、選模／P16／Selector／費稅／cash全不變，無warm start。
+
+**合法性與分母。** 18個phase來源／truth／samples／pairs／cutoff保全，12組統計獨立重算與來源擾動不變；12組×74個step0 tensors／BN相等，六折真正FIT及checkpoint的scaler對回凍結契約。原始與新3000個實際張量視窗的前10通道／mask位元一致，完整日期統計及抽樣float32尺度只作診斷。630589筆PIT coverage100%，missing／extra／duplicate=0；限原合法eligible keys。原16模型／38策略REUSE，兩新臂各一次RUN；舊研究持續保留。模型仍原617-CSV固定池，3136歷史標的只屬市場特徵母體，不混淆母體或宣稱全市場無存活偏差。
+
+**Proper validation與原生Gate。** selected epochs=`1/1/1/1/1/1`。新validation daily rho相對MR-0028只改善1/6折，相對CO仍5/6折改善；完整六值及MSE見工件。原生完整週期N=72249，MR-0028→新pooled rho=`0.028855→0.026013`、daily rho=`0.063981→0.054024`、正rho年`4/6→3/6`、正spread年`3/6→2/6`；Gate FAIL，正pooled／daily通過，多數年兩條失敗。Final-refit validation已納入訓練，不能替代proper validation。
+
+**共同SOP v10（同一40D成熟cohort）。**
+
+| scope | Model | N | Daily rho | Global rho | Pair | NDCG@10 | Top10 TWD | Lift TWD | Top−Bottom TWD |
+|---|---|---|---|---|---|---|---|---|---|
+| Global | MR-0006 | 68770 | 0.049304 | 0.040935 | 0.509044 | 0.581963 | 2133.758631 | 293.081748 | 145.418339 |
+| Global | MR-0028 | 68770 | 0.066561 | 0.028263 | 0.507704 | 0.586213 | 1919.603431 | 78.926548 | -719.840536 |
+| Global | MR-0029 | 68770 | 0.059494 | 0.036656 | 0.505960 | 0.576684 | 1811.809218 | -28.867665 | 676.994530 |
+| Breakout | MR-0006 | 10202 | 0.027810 | 0.039557 | 0.508831 | 0.622777 | 4044.132493 | 243.476337 | 1036.189608 |
+| Breakout | MR-0028 | 10202 | 0.028612 | 0.013546 | 0.499078 | 0.619112 | 3492.582240 | -308.073916 | -2253.726493 |
+| Breakout | MR-0029 | 10202 | 0.029194 | 0.057920 | 0.508176 | 0.614361 | 3238.272032 | -562.384124 | 1874.665095 |
+
+Global daily rho／Pair／Top10 Lift下降，Global pooled rho改善；Breakout daily／pooled rho與Pair改善，但高分端Top10 Lift更負。完整正反保留，不以單一改善指標改判。Top10為competition-days equal-date Teacher reference sizing，非portfolio PnL；共同40D與原生full-cycle的cohort分開。逐年2021～2025的30個共同SOPcells實測，2026六個40D年度cells無合法成熟資料，BLOCKED／NULL；不以原生Target或其他指標填補。
+
+**同Selector配對策略。**
+
+| 策略 | RoMD | Return% | MDD% | EV(A) R | 勝率% | Payoff | 曝險% | Trades |
+|---|---|---|---|---|---|---|---|---|
+| C123 | 10.579591 | 134.960653 | 12.756598 | 0.690993 | 40.175953 | 3.497848 | 91.415483 | 341 |
+| C240 | 11.335850 | 147.648204 | 13.024790 | 0.881623 | 40.625000 | 3.704852 | 91.522320 | 352 |
+| C242 | 5.527191 | 68.707530 | 12.430723 | 0.564750 | 39.349112 | 2.814484 | 91.194611 | 338 |
+| C124 | 4.129720 | 83.440641 | 20.204813 | 0.478109 | 36.450839 | 3.105570 | 77.286957 | 417 |
+| C241 | 2.278121 | 54.305348 | 23.837684 | 0.419026 | 35.214447 | 2.802454 | 75.823447 | 443 |
+| C243 | 3.233102 | 66.063255 | 20.433299 | 0.493336 | 37.939110 | 2.670889 | 77.438189 | 427 |
+
+主要Exact ΔRoMD=`-5.808659`、ΔReturn=`-78.940674pp`、ΔMDD=`-0.594067pp`、ΔEV(A)=`-0.316873`；主要Direct ΔRoMD=`+0.954981`、ΔReturn=`+11.757907pp`、ΔMDD=`-3.404385pp`、ΔEV(A)=`+0.074310`。Direct仍低於原C124 RoMD，且相對C124之MDD略增、EV(A)略高；Exact相對C123同樣較差RoMD／Return／EV，但MDD稍低。兩Selector不平均、不互相取代。
+
+**年度Return（2026部分年）。**
+
+| 年 | C123 | C240 | C242 | C124 | C241 | C243 |
+|---|---|---|---|---|---|---|
+| 2021 | 14.650256 | 12.987979 | 13.844233 | 16.787443 | 17.774941 | 13.111103 |
+| 2022 | 2.230457 | -2.066806 | -0.298089 | -6.730260 | -7.444007 | -1.503548 |
+| 2023 | 64.599913 | 70.008069 | 20.781710 | 62.040400 | 22.802097 | 35.248137 |
+| 2024 | 5.132666 | 9.807751 | 5.703171 | 1.295398 | 8.109473 | 6.823324 |
+| 2025 | 8.415621 | 10.160354 | 10.792776 | -5.244632 | -2.364499 | -1.185736 |
+| 2026 | 6.851511 | 8.829132 | 5.079819 | 8.278393 | 9.205937 | 4.407261 |
+
+**實際交易與cash。** Exact對C240共同／控制獨有／新獨有=`123/229/215`，共同PnL差／新獨有PnL／控制獨有PnL=`-136552.100/526414.570/1179269.210` TWD，總差=`-789406.740`；Direct對C241=`91/352/336`，三項=`-15147.050/661987.550/529261.430`，總差=`+117579.070` TWD，皆精確對回。六組策略各1248日cash＋receivable與equity−invested按integer-milli最大殘差0；逐筆fees／tax／shares／初始risk及供給／曝險／cash trace完整保留。這是實際政策路徑，不識別same-state ranking、sizing、exit與cash因果份額，也不是外部券商交割證明。
+
+**決策與完整證據。** `SEED42_COMPLETE / MODEL_GATE_FAIL / MIXED_EXACT_DIRECT / NO_PROMOTION / STOP_NO_FOLLOWUP`；保留新舊研究身分，不代ACK、不退役。單Seed、相依stock-days／pairs／視窗、expanding folds、迭代OOS、部分2026、固定617-CSV池、current-vintage與非same-state識別限制保留；MR-0029對MR-0028隔離指定normalization，對CO仍含22新增通道／額外4224參數及原初始化差異。無四Seed新FIT／Replay、市場Oracle、Trading、promotion、消融、FiLM、法人或下一研究。完整結果 `outputs/research/breakout_quality/experiments/normalized_market_distribution_netpnl_rank_20261208/scientific_result.json` SHA256=`f2d68852f7dc6e37441fe6c0a90c3e80dc7ebfe48d79ea319872ea6f45d7da17`；frozen=`ec63f6f356f501cda46eb9982019f7c483f4383c139614c1b65cb7a49d05f03e`；完整繁中報告 `outputs/research/breakout_quality/experiments/normalized_market_distribution_netpnl_rank_20261208/research_report_zh_TW.txt` SHA256=`dc93122a37edbe74b30912a4a4888b31aea9f7b036367e73a087f70921685c83`。每fold/phase mu／sigma／valid unique dates／日期range/hash、原值及標準化train/val/OOS分布、初始化、全部SOP與年度、現金／交易及耗時均保留本機ignored工件，完整內容原生回傳，不宣稱遠端可讀本機outputs。完成交接後停止，原ChatGPT獨立讀回GitHub、分析並只提出具體下一步建議及停止條件。
+
+
+
 ## 2026-12-08 MR-0028 市場橫截面分布條件式 NetPnL：Seed42 六折，Exact改善／Direct退步，Model Gate FAIL
 
 **固定研究。** MR-0028 FIT v1、C240 Exact對C123／C241 Direct對C124，控制MR-0006／MR-13CO FIT v2。唯一處置是CO原300×10追加固定300×22市場廣度／報酬分布／前20/60/120新高新低與均線廣度／四availability mask；原event-derived full-cycle canonical Min/P16 broker NetPnL、scalar Delta-NDCG、InceptionTime、同日batch、Teacher、選模、P16／Selector／費稅／cash不變。同一新DL供兩臂，從頭Seed42；新增4224輸入參數及初始化差異包含在處置，不隔離純資訊效果。2021-01-01～2026-03-02為迭代研究OOS，沒有回饋特徵或選模。
