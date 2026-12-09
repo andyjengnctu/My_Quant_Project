@@ -4,6 +4,18 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-09：歷史市場母體修復／MR-0028 合法基準重建前檢 BLOCKED
+
+使用者於原 ChatGPT 明確授權「與codex進行」，本輪限定修復既有 PIT 歷史上市櫃股票／ETF 母體契約；只有合法區間證據完整且共用影響範圍確定後，才在同一 MR-0028／C240／C241 發行 FIT／Replay v2 並重建 Seed42 六折與兩 Selector 各一次。未授權新 MR／SR、MAD、MR-0029 復活、其他 Seed、Research generation 切換或 Trading 變更。
+
+實際狀態=BLOCKED_BEFORE_CANONICAL_INTERVAL_IMPLEMENTATION_AND_FIT／HISTORICAL_IDENTITY_COVERAGE_UNPROVEN／QUALITY_UNTESTED_NULL／STOP_NO_FOLLOWUP。限定取得官方上市／上櫃身分批次後，3136 原 archive 標的中有2402個取得不晚於 cutoff 的起日候選，734個沒有；其中210個確有原接受 close、共391343列。另834個標的有463387列早於取得之最早市場起日候選，不能區分合法轉市場前史與上市前資料，不能任意刪除或默認合法。完整合法區間覆蓋／合法分母為 UNPROVEN／BLOCKED／NULL，2402個候選不等於已驗證合法覆蓋。保留全部3136 archive、原 snapshot、FinMind raw／adjusted、下市歷史與全部原工件；沒有建立部分覆蓋的替代母體。
+
+共用 guard 的實際 consumers 為市場 sidecar、中立逐日 PIT、Research V2 與 Trading V2；本機中立 PIT manifest／SQLite、Research V2 工件與 active pointer 均不存在，不能宣稱已有這些發布工件受污染。Trading 既有 consumer 引用相同 snapshot，共用 owner 變更會觸及其 membership builder／execution-pool 依賴，但本輪未改 Trading，也未測量或宣稱 current-date 成交／績效受損。Research 有效 generation 仍 V1。MR-0006 六折 FIT v2 的 native source contract／published manifest hash 另行核對：617-CSV來源，無此次市場 sidecar 依賴，不連帶重訓。
+
+**MR-0028／C240／C241 現役註冊保留；其受影響 v1 FIT／PIT／Replay（含其他 Seed 若有）不得當合法基準 READY／REUSE。** 原結果及 bytes 保留為不合法輸入的歷史測量。因合法性前檢阻塞，FIT／Replay v2 **尚未發行或執行**，現行 runtime 版本仍為v1；沒有完成 source/cache 技術性 fail-closed 修復，不得將此註記冒充已修復。修復後22通道／分母／差值、六折 counts／pairs／epochs／proper validation／PIT／Gate、Global／Breakout SOP、C240 Exact及C241 Direct全部新經濟／費稅cash/equity結果均 NULL／BLOCKED，不是 Model FAIL。MR-0029／C242／C243仍退役，MR-0030／C244／C245仍未配號。
+
+完整實測及具名 ticker/date 缺口=outputs/research/breakout_quality/experiments/historical_market_universe_repair_20261209/scientific_result.json，SHA256=462f082376c2a65f42fd1b60d8b900a2e03507268ebf951bf7167aa492636b45；frozen preflight SHA256=08363490e30be04e81eb0b92c215ef6a12a0816030d032fd79b98229a37c4398；完整繁中報告同目錄 research_report_zh_TW.txt，SHA256=482af1410fca457373524304411795f446fcdf3cb519e55de6260ceb3ae6307b。來源URL／內容hash／取得UTC、官方分頁完整性、6275原來源hash、完整22通道原統計及修復後NULL、四家族與12組原phase缺口、actual dependencies及識別限制均保留。完成原生回報後停止；僅建議取得具名缺口的交易所歷史證券身分主檔／有效日期資料包，不自動派送或執行下一工作。
+
 ### 2026-12-09：市場離散度 MAD 研究前置 BLOCKED（未配正式 ID）
 
 本輪使用者只授權先確認原市場 STD `172.7599` 百分點的合法來源，合法後才進入單一 Scaled MAD 處置。實測唯一日期為 `2014-09-10`，主因為 `8454` 富邦媒的興櫃價格被原上市櫃市場母體誤納；官方上市日為 `2014-12-19`。原 snapshot 對該股缺少 emerging 狀態列，現行 guard 因而沒有排除邊界。這是既有歷史市場母體契約的符合性缺陷，不能用 MAD 掩蓋。
