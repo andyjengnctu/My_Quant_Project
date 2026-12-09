@@ -6,6 +6,10 @@
 
 ### 2026-12-09：歷史市場母體修復／MR-0028 合法基準重建前檢 BLOCKED
 
+**逐日證據限定續行結果（優先於下方前輪完整生命史取得方法；未發行 v2）。** 本輪重用前輪來源／consumer inventory，從原 MR-0028 六折 inner、refit、supervised proper validation、獨立40D validation及全部630589個PIT eligible keys，凍結30組實際300日benchmark視窗：3259個消費日（2012-10-17～2026-03-02），加入前120個連續正式session後為3384日（2012-04-27～2026-03-02）。原接受close共6356408鍵；實際必需範圍缺起日181檔／229633鍵、早於最早起日候選518檔／245708鍵，不沿用全archive的210／834作本輪分母。四日全市場pilot及早期ETF／興櫃補證可取得；TPEx分頁rows對回totalCount，TWSE四日股數／筆數對回排除權證摘要，但2026-03-02成交金額仍有380394元殘差，未宣稱所有完整性條件通過。僅按官方明列掛牌日當日點證據及同日ETF分類確認合法789鍵；非法217鍵＝前輪8454的203鍵＋官方3122興櫃歷史月表有正成交的14鍵；未知6355402鍵，不能以總表出現、缺席、現行類型或起日候選外推完整身分。
+
+狀態=`BLOCKED_BEFORE_CANONICAL_IMPLEMENTATION_AND_FIT / SOURCE_ACCESS_SCOPE_UNRESOLVED / QUALITY_UNTESTED_NULL / STOP_NO_FOLLOWUP`。兩交易所下載條款限制未經同意方式之自動擷取，未核得可覆蓋所需歷史的允許批次管道；公開OpenAPI加2012日期仍回傳2026-12-08、政府公布TWSE CSV仍回傳2026-12-09、TPEx CSV回覆查詢失敗。這是有限取得與身分覆蓋阻塞，不是HTTP全不可用、也未證明歷史資料或免費資料包不存在。已停止擴抓，沒有canonical owner／cache／FeatureBank修復、FIT／Replay升版或新FIT／PIT／Replay，未更動Trading／Research generation。逐鍵三態、具名未決session runs、日別分母及完整繁中報告在 `outputs/research/breakout_quality/experiments/daily_market_membership_reconciliation_20261209/`；`scientific_result.json` SHA256=`cc692ecb5d5f09e2d91589cf8f2aa4dc2557d12727f03143ae3df45d091ae6f7`，`frozen_required_scope.json` SHA256=`12f91df8cb56e70d593d364ee2a30b492a580e4491172cc71a922cf3ff7f83ca`。維持下方v1有效性限制、現役／退役及未配號狀態；原生回傳原ChatGPT獨立分析後停止，不自動派送、付費或聯繫資料提供者。
+
 使用者於原 ChatGPT 明確授權「與codex進行」，本輪限定修復既有 PIT 歷史上市櫃股票／ETF 母體契約；只有合法區間證據完整且共用影響範圍確定後，才在同一 MR-0028／C240／C241 發行 FIT／Replay v2 並重建 Seed42 六折與兩 Selector 各一次。未授權新 MR／SR、MAD、MR-0029 復活、其他 Seed、Research generation 切換或 Trading 變更。
 
 實際狀態=BLOCKED_BEFORE_CANONICAL_INTERVAL_IMPLEMENTATION_AND_FIT／HISTORICAL_IDENTITY_COVERAGE_UNPROVEN／QUALITY_UNTESTED_NULL／STOP_NO_FOLLOWUP。限定取得官方上市／上櫃身分批次後，3136 原 archive 標的中有2402個取得不晚於 cutoff 的起日候選，734個沒有；其中210個確有原接受 close、共391343列。另834個標的有463387列早於取得之最早市場起日候選，不能區分合法轉市場前史與上市前資料，不能任意刪除或默認合法。完整合法區間覆蓋／合法分母為 UNPROVEN／BLOCKED／NULL，2402個候選不等於已驗證合法覆蓋。保留全部3136 archive、原 snapshot、FinMind raw／adjusted、下市歷史與全部原工件；沒有建立部分覆蓋的替代母體。
