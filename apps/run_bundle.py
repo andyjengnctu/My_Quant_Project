@@ -182,14 +182,19 @@ def main(argv=None) -> int:
                                             evidence_files=candidate["evidence_files"])
         publish_oracle_build_attestation(REPO_ROOT, attestation, evidence_files=candidate["evidence_files"])
         require_oracle_build_attestation(REPO_ROOT)
-        from services.research.target_dl_overview import load_target_dl_overview
-        load_target_dl_overview(REPO_ROOT, refresh=True)
-        print("[Summary] 完整驗證完成，已更新摘要。")
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, zipfile.BadZipFile) as exc:
         detail = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
         print(f"[Oracle build] IMPLEMENTATION_UNVERIFIED: {detail}; commit and package retained.")
         return 1
     print("[Oracle build] VERIFIED; source ZIP includes the runtime certificate; complete engineering evidence stays in local outputs.")
+    try:
+        from services.research.target_dl_overview import load_target_dl_overview
+        load_target_dl_overview(REPO_ROOT, refresh=True)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, zipfile.BadZipFile) as exc:
+        detail = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
+        print(f"[Summary] 更新失敗，驗收未完成。{detail}")
+        return 1
+    print("[Summary] 完整驗證完成，已更新摘要。")
     return 0
 
 

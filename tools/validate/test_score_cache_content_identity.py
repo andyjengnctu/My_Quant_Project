@@ -20,6 +20,39 @@ from services.breakout_quality import fitted_model_artifacts as fitted
 
 
 class ScoreCacheContentIdentityTests(unittest.TestCase):
+    def test_permission_denial_survives_fallback_only_for_strict_publication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "evidence.json"
+            path.write_bytes(b"ok")
+            def probe():
+                with file_integrity.read_only_file_observation_scope(), \
+                        patch.object(file_integrity, "file_change_signature", side_effect=PermissionError):
+                    with self.assertRaises(PermissionError):
+                        file_integrity.file_content_signature(path)
+
+            with file_integrity.read_only_file_observation_scope():
+                probe()
+            with self.assertRaisesRegex(PermissionError, "evidence.json"):
+                with file_integrity.read_only_file_observation_scope(require_access=True):
+                    probe()
+            with file_integrity.read_only_file_observation_scope(require_access=True):
+                self.assertEqual(file_integrity.file_content_signature(path.with_suffix(".missing")), ("missing",))
+                self.assertTrue(file_integrity.compute_file_sha256(path))
+
+    def test_snapshot_stage_lifetime_and_windows_directory_inheritance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            latest = Path(tmp) / "latest"
+            latest.mkdir()
+            with ExitStack() as stack:
+                if os.name == "nt":
+                    stack.enter_context(patch.object(file_integrity.tempfile, "TemporaryDirectory",
+                                        side_effect=AssertionError("Private ACL would follow published files")))
+                with file_integrity._latest_snapshot_stage(latest) as stage:
+                    self.assertEqual(stage.parent, latest if os.name == "nt" else latest.parent)
+                self.assertFalse(stage.exists())
+                file_integrity.publish_latest_snapshot(latest, (("result.json", b"ok"),))
+                self.assertEqual((latest / "result.json").read_bytes(), b"ok")
+
     def test_parallel_read_only_guard_rehashes_every_file_with_colliding_metadata(self):
         with tempfile.TemporaryDirectory() as tmp:
             paths = [Path(tmp) / f'{index}.bin' for index in range(3)]

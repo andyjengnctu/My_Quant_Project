@@ -186,8 +186,11 @@ for _mode in ("oos", "rolling"):
         "display_alignment_group": "broker_cash_dl_conversion_v1",
         "suite_id": "broker_cash_dl_conversion_v1",
         "output_root": _namespace,
-        # Registered result roots are discovered by the generic identity-gated resolver.
-        # Do not wire cross-profile reuse paths into a specific research stage.
+        # Earlier scoped Rolling runs live outside the standard profile roots.
+        # Discovery only. The same per-arm identity and integrity checks apply.
+        "reuse_output_roots": (
+            "outputs/research/breakout_quality/experiments/price_limit_market_distribution_20261212/replay",
+        ) if _mode == "rolling" else (),
         "arm_param_source_overrides": {
             **_baseline_profile["arm_param_source_overrides"],
         },

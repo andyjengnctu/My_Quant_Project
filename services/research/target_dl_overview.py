@@ -16,11 +16,15 @@ from datetime import datetime, timedelta, timezone
 from statistics import fmean
 from pathlib import Path
 from typing import Any, Mapping
-from core.file_integrity import atomic_write_json, canonical_json_sha256, read_only_file_observation_scope
+from core.file_integrity import (
+    atomic_write_json, canonical_json_sha256, exclusive_file_lock,
+    read_only_file_observation_scope, sibling_publication_lock_path,
+)
+from core.path_utils import project_relative_display_path
 from filters.breakout_quality.source_inventory import source_data_inventory_read_scope
 
-from core.research_summary import (get_research_summary_rows, research_summary_entry_label,
-                                   research_summary_selector_label)
+from core.research_summary import (get_research_summary_rows, get_research_summary_strategy_arm_ids,
+                                   research_summary_entry_label, research_summary_selector_label)
 from core.audit_policy import get_active_audit_module_id
 from core.audit_registry import (resolve_current_oracle_comparisons, oracle_comparison_key,
                                  oracle_parameter_family, oracle_baseline_arm_ids, oracle_baseline_display_name,
@@ -147,6 +151,8 @@ def _json(path: Path) -> dict[str, Any] | None:
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except PermissionError:
+        raise
     except (OSError, UnicodeError, json.JSONDecodeError):
         return None
     return data if isinstance(data, dict) else None
@@ -440,6 +446,8 @@ def _published_model_report(path: Path, markdown: Path, *, project_root: Path, p
         # Match the canonical Model SOP publisher/readiness owner: digest the
         # decoded text, not raw bytes (Windows CRLF must not invalidate it).
         digest = hashlib.sha256(markdown.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
+    except PermissionError:
+        raise
     except (OSError, UnicodeError):
         return None
     if digest != payload.get("markdown_sha256"):
@@ -949,7 +957,7 @@ def sort_target_dl_overview_rows(
     return sorted(by_target, key=sort_value, reverse=column_key != "strategy")
 
 
-@read_only_file_observation_scope()
+@read_only_file_observation_scope(require_access=True)
 @source_data_inventory_read_scope()
 def collect_target_dl_overview(project_root: Path) -> dict[str, Any]:
     root = Path(project_root).resolve()
@@ -1154,6 +1162,56 @@ def collect_target_dl_overview(project_root: Path) -> dict[str, Any]:
             "source": "local_completed_reports_only"}
 
 
+def _verified_snapshot(path: Path, identity: Mapping[str, Any]) -> dict[str, Any] | None:
+    try:
+        snapshot = _json(path)
+    except PermissionError as exc:
+        raise RuntimeError("Summary 無法讀取已發布的摘要，請檢查檔案權限。") from exc
+    if not snapshot:
+        return None
+    digest = snapshot.pop("sha256", None)
+    if (digest != canonical_json_sha256(snapshot)
+            or any(snapshot.get(key) != value for key, value in identity.items())):
+        return None
+    return snapshot
+
+
+def _check_summary_coverage(previous: dict[str, Any] | None, report: dict[str, Any]) -> None:
+    """A prior publication can veto lost coverage, never supply a replacement value."""
+    if not previous or not isinstance(previous.get("report"), dict):
+        return
+    old_rows = previous["report"].get("rows")
+    if not isinstance(old_rows, list) or not all(isinstance(row, dict) for row in old_rows):
+        return
+    columns = table_contract(REPORT_ID, "comparison", "target_dl").columns
+    metrics = [column for column in columns if column.format_kind in {"number", "pct"}]
+
+    def binding(row):
+        return tuple(row.get(key) for key in ("strategy", "model", "positive_model", "exit_model"))
+
+    active = set(get_research_summary_strategy_arm_ids())
+    current = {binding(row): row for row in report["rows"]}
+    present = {row.get("strategy") for row in report["rows"]}
+    lost = []
+    for old in old_rows:
+        arm = old.get("strategy")
+        if arm in active and arm not in present:
+            lost.append(str(arm))
+            continue
+        row = current.get(binding(old))
+        if row is None:  # retired or rebound
+            continue
+        missing = [column.label for column in metrics
+                   if old.get(column.key) is not None and row.get(column.key) is None]
+        if missing:
+            lost.append(f"{arm or old.get('model')} ({', '.join(missing)})")
+    if lost:
+        raise RuntimeError(
+            f"Summary 驗證不完整，{len(lost)} 列缺少原有結果，保留上次摘要。"
+            f"請檢查檔案權限及來源證據。{'、'.join(lost[:5])}"
+        )
+
+
 def load_target_dl_overview(project_root: Path, *, refresh: bool = False) -> dict[str, Any]:
     """Display the last verified snapshot; only explicit verification refreshes it.
 
@@ -1167,17 +1225,17 @@ def load_target_dl_overview(project_root: Path, *, refresh: bool = False) -> dic
                 "report_contract_fingerprint": persistent_report_contract_fingerprint(REPORT_ID)}
     if refresh:
         # The collector's complete content guard must exit before publication.
-        report = collect_target_dl_overview(root)
+        try:
+            report = collect_target_dl_overview(root)
+        except PermissionError as exc:
+            where = project_relative_display_path(exc.filename, project_root=root) if exc.filename else "研究工件"
+            raise RuntimeError(f"Summary 無法讀取 {where}，請檢查權限。未更新摘要。") from exc
         snapshot = {**identity, "verified_at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"),
                     "report": report}
     else:
-        snapshot = _json(path)
+        snapshot = _verified_snapshot(path, identity)
         if not snapshot:
-            raise RuntimeError("Summary 尚無可讀的已驗證摘要；請執行 python apps/run_bundle.py 更新。")
-        digest = snapshot.pop("sha256", None)
-        if (digest != canonical_json_sha256(snapshot)
-                or any(snapshot.get(key) != value for key, value in identity.items())):
-            raise RuntimeError("Summary 摘要損壞或報表契約已變更；請執行 python apps/run_bundle.py 更新。")
+            raise RuntimeError("Summary 摘要缺失、損壞或報表契約已變更；請執行 python apps/run_bundle.py 更新。")
     report = snapshot.get("report")
     if (not isinstance(report, dict) or not isinstance(report.get("rows"), list)
             or not all(isinstance(row, dict) for row in report["rows"])
@@ -1185,7 +1243,9 @@ def load_target_dl_overview(project_root: Path, *, refresh: bool = False) -> dic
             or not isinstance(snapshot.get("verified_at"), str)):
         raise RuntimeError("Summary 已驗證摘要格式不完整；請執行 python apps/run_bundle.py 更新。")
     if refresh:
-        atomic_write_json(path, {**snapshot, "sha256": canonical_json_sha256(snapshot)})
+        with exclusive_file_lock(sibling_publication_lock_path(path)):
+            _check_summary_coverage(_verified_snapshot(path, identity), report)
+            atomic_write_json(path, {**snapshot, "sha256": canonical_json_sha256(snapshot)})
     return {**report, "verified_at": snapshot["verified_at"]}
 
 

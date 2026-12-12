@@ -264,7 +264,11 @@ class RunBundleTests(unittest.TestCase):
 
     def test_summary_refresh_failure_is_not_reported_as_successful_delivery(self):
         self.summary.side_effect = RuntimeError("Summary verification failed")
-        self.assertEqual(self.invoke(), 1)
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(run_bundle.main([]), 1)
+        self.assertIn("[Summary] 更新失敗", output.getvalue())
+        self.assertNotIn("IMPLEMENTATION_UNVERIFIED", output.getvalue())
+        self.assertNotIn("已更新摘要", output.getvalue())
         self.summary.assert_called_once_with(self.root, refresh=True)
 
     def test_source_changed_during_formal_rejects_finalization(self):

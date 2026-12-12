@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import hashlib
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -129,7 +130,22 @@ def compute_file_sha256(path: str | Path, *, chunk_size: int = 1024 * 1024) -> s
     return digest
 
 
+class _ObservedFiles(dict):
+    denied: Path | None = None
+
+
 def _observe_read_only_file(path, observation, *, chunk_size=1024 * 1024):
+    try:
+        return _observe_content(path, observation, chunk_size=chunk_size)
+    except PermissionError:
+        # Some consumers classify I/O errors as unavailable evidence. Keep the
+        # first denial visible to a strict publisher even if a reader recovers.
+        if observation.denied is None:
+            observation.denied = Path(path)
+        raise
+
+
+def _observe_content(path, observation, *, chunk_size):
     """One race hint per access; the outer view rechecks every actual byte."""
     resolved = Path(path).resolve()
     before = file_change_signature(resolved)
@@ -159,7 +175,7 @@ def _read_file_sha256(path: str | Path, *, chunk_size: int) -> str:
 
 
 @contextmanager
-def read_only_file_observation_scope():
+def read_only_file_observation_scope(*, require_access: bool = False):
     """One unpublished read-only view, with fresh byte checks at both boundaries.
 
     Consumers may share a content observation only inside this explicit scope.
@@ -168,15 +184,18 @@ def read_only_file_observation_scope():
     can escape, including same-size writes with colliding metadata. Mutable
     loaders outside this view retain their normal fresh-hash behavior.
     """
-    if _READ_ONLY_CONTENT_OBSERVATION.get() is not None:
-        yield
-        return
-    observed = {}
+    outer = _READ_ONLY_CONTENT_OBSERVATION.get()
+    observed = outer if outer is not None else _ObservedFiles()
     token = _READ_ONLY_CONTENT_OBSERVATION.set(observed)
     try:
         yield
     finally:
         _READ_ONLY_CONTENT_OBSERVATION.reset(token)
+    if require_access and observed.denied is not None:
+        raise PermissionError(errno.EACCES, "Evidence access denied", str(observed.denied))
+    if outer is not None:
+        return
+
     def verify(item):
         path, (revision, digest) = item
         token = _READ_ONLY_CONTENT_OBSERVATION.set(None)
@@ -360,6 +379,22 @@ def reserve_immutable_output_dir(parent: str | Path, timestamp: str) -> Path:
     return candidate
 
 
+@contextmanager
+def _latest_snapshot_stage(root: Path):
+    if os.name != "nt":
+        with tempfile.TemporaryDirectory(prefix=f".{root.name}.stage.", dir=root.parent) as directory:
+            yield Path(directory)
+        return
+    # On Windows, TemporaryDirectory uses a private ACL that survives a
+    # same-volume rename. Inherit the destination's ACL for commits and rollbacks.
+    stage = root / f".stage.{uuid4().hex}"
+    stage.mkdir()
+    try:
+        yield stage
+    finally:
+        shutil.rmtree(stage)
+
+
 def publish_latest_snapshot(
     latest_dir: str | Path, files: tuple[tuple[str, bytes], ...],
     *, conflict_message: str = "Another latest snapshot publication is active",
@@ -383,8 +418,7 @@ def publish_latest_snapshot(
         sibling_publication_lock_path(root), conflict_message=conflict_message,
     ):
         root.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix=f".{root.name}.stage.", dir=str(root.parent)) as tmp_name:
-            stage = Path(tmp_name)
+        with _latest_snapshot_stage(root) as stage:
             # Keep unpublished payloads and rollback backups in disjoint trees.
             # A legal target named e.g. "foo.backup" must never overwrite the
             # backup of "foo" during staging.

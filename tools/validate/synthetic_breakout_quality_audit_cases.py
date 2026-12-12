@@ -927,6 +927,40 @@ def validate_breakout_quality_audit_framework_contract_case(_base_params):
                        and {row["strategy"] for row in updated["rows"] if row["strategy"]}
                            == arms - removed_arms)
 
+    # A successful collection can still be partial. Never transplant old values
+    # into a different binding or promote a partial refresh over a verified one.
+    with TemporaryDirectory(prefix="summary_coverage_") as root_text:
+        root = Path(root_text)
+        path = root / target_dl_overview.SUMMARY_SNAPSHOT_PATH
+        def publish(rows):
+            with patch.object(target_dl_overview, "collect_target_dl_overview",
+                              return_value={"rows": rows, "oracle": {}}):
+                return target_dl_overview.load_target_dl_overview(root, refresh=True)
+
+        first = {"strategy": "A", "model": "rank", "rolling_rho": 0.0,
+                 "rolling_romd": 1.0, "robustness_rho": 0.2, "robustness_romd": 1.5}
+        second = {"strategy": "B", "model": "other", "rolling_romd": 2.0}
+        with patch.object(target_dl_overview, "get_research_summary_strategy_arm_ids", return_value=("A", "B")):
+            publish([first])
+            original = path.read_bytes()
+            for key in ("rolling_rho", "rolling_romd", "robustness_rho", "robustness_romd"):
+                check_true(f"summary_missing_prior_{key}_refuses_update",
+                           raises_expected(RuntimeError, lambda: publish([second, {**first, key: None}]))
+                           and path.read_bytes() == original)
+            check_true("summary_dropped_active_row_refuses_update",
+                       raises_expected(RuntimeError, lambda: publish([second])) and path.read_bytes() == original)
+            with patch.object(target_dl_overview, "collect_target_dl_overview", side_effect=PermissionError):
+                check_true("summary_denied_read_refuses_update",
+                           raises_expected(RuntimeError, lambda: target_dl_overview.load_target_dl_overview(
+                               root, refresh=True)) and path.read_bytes() == original)
+            changed = {**first, "rolling_romd": -1.0}
+            check_true("summary_new_single_seed_and_changed_value_publish",
+                       publish([second, changed])["rows"] == [second, changed])
+        with patch.object(target_dl_overview, "get_research_summary_strategy_arm_ids", return_value=("B",)):
+            rebound = {"strategy": "B", "model": "replacement", "rolling_romd": None}
+            check_true("summary_retired_and_rebound_do_not_inherit_evidence",
+                       publish([rebound])["rows"] == [rebound])
+
     # Existing work types retain their menu keys when a retired entry is removed.
     root_handlers = {
         "1": "_show_research_summary",
