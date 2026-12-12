@@ -1,6 +1,7 @@
 possitive filter 改成爆發力filter，過濾掉不太會動的股票，避免資金被長期佔住
-將positive fileter以0008 pair方式改善
-將netpnl 以0008 pair方式改善
+dynamically select top-10 inflential stocks as inputs
+資料清洗 for current 10 inputs
+
 
 - bug
     - 0050 cannot be selected by any DL
