@@ -4,6 +4,12 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-12　依使用者決策退役 MR-0028／C240／C241
+
+**現行狀態為 `USER_DIRECTED_RETIRED`，優先於下方歷史紀錄。** MR-0028／PROFILE-market_distribution_conditioned_netpnl_rank_v1／DL-CONT0028-ROLL／SR-C240 Exact／SR-C241 Direct 不再具訓練、推論、比較或回放資格。永久保留身分、FIT／Replay v1、歷史結果、有效性更正及工件。舊市場母體不具合法控制資格，修復前檢停於 BLOCKED，未發行 v2。
+
+移除專屬註冊、Summary 綁定、C123–C240 與 C124–C241 比較及依歷史股票池與轉板紀錄取樣的舊市場輸入分支。共用歷史證券資料處理仍供其他流程使用。MR-0030／C244／C245 保留原 PriceLimit 取樣、22 通道特徵、ARCH-inception_time_market_distribution_v1、FIT／Replay v1 及原研究資格。Training Model 仍為 MR-0030，MR-0006／C123／C124 保留，MR-0029 仍退役。
+
 ### 2026-12-12　MR-0030 PriceLimit Market Distribution NetPnL Ranking
 
 查重涵蓋 52 個 Git 參照、2,191 份相異宣告或治理文件。前次 MAD 前檢未占號，現正式配置 **MR-0030／PROFILE-price_limit_market_distribution_netpnl_rank_v1／DL-CONT0030-ROLL／SR-C244 Exact、SR-C245 Direct**，FIT 與 Replay 各 v1。沿用 ARCH-inception_time_market_distribution_v1。狀態為 **Seed42 六折及 C244／C245 各一次回放完成，Model Gate PASS，兩種 Selector 均劣於各自控制，不晉級**。保留 MR-0006。未執行四 Seed、Oracle 研究、Trading 或 promotion。

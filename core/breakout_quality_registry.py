@@ -346,7 +346,6 @@ DAILY_UNIVERSAL_FULL_HORIZON_MAE_GATED_MFE_T40_PAIRWISE_PROFILE = "daily_univers
 DAILY_UNIVERSAL_FORMAL_MINTRADE40_NETR_PAIRWISE_PROFILE = "daily_universal_formal_mintrade40_netr_per_seed_full_list_ndcg_pairwise"
 DAILY_UNIVERSAL_FORMAL_MINTRADE_FULLCYCLE_NETPNL_PAIRWISE_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise"
 FORMAL_MINTRADE_NETPNL_DECISION_CONTEXT_PROFILE = "daily_formal_mintrade_fullcycle_netpnl_decision_context_full_list_ndcg_pairwise"
-MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE = 'market_distribution_conditioned_netpnl_rank_v1'
 PRICE_LIMIT_MARKET_NETPNL_RANK_PROFILE = 'price_limit_market_distribution_netpnl_rank_v1'
 DAILY_UNIVERSAL_NETPNL_POSITIVE_BINARY_PROFILE = "daily_universal_formal_mintrade_fullcycle_netpnl_positive_binary"
 FULLTRADE_NETPNL_POSITIVE_PROFILE = "daily_universal_formal_fulltrade_fullcycle_netpnl_positive_binary"
@@ -875,16 +874,6 @@ _EXPERIMENT_PROFILES = {
         training_label_scope=TRAINING_LABEL_SCOPE_ALL,
         training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
         model_architecture="inception_time_v1",
-    ),
-    MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE: BreakoutQualityExperimentProfile(
-        name=MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE, fit_contract_version=1, optimizer_name="adam",
-        training_sampling_mode=TRAINING_SAMPLING_UNIQUE_TICKER_DATE,
-        training_objective=TRAINING_OBJECTIVE_DAILY_PAIRWISE_RANKING,
-        continuous_target_id="daily_formal_mintrade_fullcycle_netpnl_per_seed_v1",
-        loss_name="pairwise_logistic", epoch_selection_metric="mean_daily_spearman",
-        training_label_scope=TRAINING_LABEL_SCOPE_ALL,
-        training_sample_scope=TRAINING_SAMPLE_SCOPE_DAILY_ELIGIBLE_STOCK_DAYS,
-        model_architecture='inception_time_market_distribution_v1',
     ),
     PRICE_LIMIT_MARKET_NETPNL_RANK_PROFILE: BreakoutQualityExperimentProfile(
         name=PRICE_LIMIT_MARKET_NETPNL_RANK_PROFILE, fit_contract_version=1, optimizer_name="adam",
@@ -1503,22 +1492,6 @@ _CONTINUOUS_RANKER_RESEARCH_SPECS = {
         pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
         selection_pit_authorized=True,
         current_time_validation_authorized=True,
-    ),
-    MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE: ContinuousRankerResearchSpec(
-        profile_name=MARKET_DISTRIBUTION_NETPNL_RANK_PROFILE, model_research_id='MR-0028',
-        experiment_name="MR-0028 市場橫截面分布條件式淨損益排序", phase="0028",
-        trainer_family=CONTINUOUS_RANKER_TRAINER_DAILY_UNIVERSAL,
-        target_description="Unchanged MR-0006 FIT v2 canonical same-seed event-derived full-cycle Min/P16 broker NetPnL; natural maturity and NULL rules.",
-        objective_description=(
-            "Original CO 300x10 plus fixed 22-channel historical market close-distribution sequence, aligned to actual 0050 history dates. "
-            "Canonical historical stocks/ETFs, complete official-session windows and observable traded closes; no forward fill. "
-            "From-scratch Seed42 InceptionTime; original scalar margin, phase-local percentile, full-list Delta-NDCG RankNet, "
-            "whole-date batches, optimizer, validation selection and refit. No Positive gate or OOS-driven fitting."
-        ),
-        metric_scope="all_stock_days_formal_mintrade_fullcycle_netpnl_per_seed",
-        score_semantic_id="daily_formal_mintrade_fullcycle_netpnl_rank",
-        pairwise_reduction=CONTINUOUS_RANKER_PAIRWISE_REDUCTION_FULL_LIST_DELTA_NDCG,
-        selection_pit_authorized=True, current_time_validation_authorized=True,
     ),
     PRICE_LIMIT_MARKET_NETPNL_RANK_PROFILE: ContinuousRankerResearchSpec(
         profile_name=PRICE_LIMIT_MARKET_NETPNL_RANK_PROFILE, model_research_id='MR-0030',

@@ -14,6 +14,7 @@ from filters.breakout_quality.market_distribution_features import (
 from services.breakout_quality.market_price_limit_evidence import (
     price_limit_members, same_day_adjusted_close_present,
 )
+from services.breakout_quality.market_distribution_source import build_market_distribution_source
 
 
 class _BaseBank:
@@ -86,10 +87,16 @@ class MarketDistributionFeatureCases(unittest.TestCase):
         for horizon in (20,60,120):
             self.assertEqual(scaled[f"above_previous_ma_{horizon}"],0.5)
 
+    def _daily_with_warmup(self):
+        history = pd.bdate_range(end=self.dates[0], periods=121)[:-1]
+        prices = np.vstack((self.prices[:120], self.prices))
+        return build_market_distribution_features(prices, history.append(self.dates))
+
     def test_input_preserves_original_and_uses_actual_benchmark_dates(self):
-        daily=build_market_distribution_features(self.prices,self.dates)
+        daily = self._daily_with_warmup()
         base=_BaseBank()
-        bank=MarketDistributionFeatureBank(base,daily,self.dates,market_distribution_contract())
+        contract = market_distribution_contract(MARKET_SAMPLE_POSITIVE_LIMITS)
+        bank = MarketDistributionFeatureBank(base, daily, self.dates, contract)
         self.assertEqual(bank.shape,(2,300,32))
         np.testing.assert_array_equal(bank[:][:,:,:10],base[:])
         expected=daily.loc[self.dates[11:311],list(MARKET_DISTRIBUTION_FEATURES)].to_numpy()
@@ -98,15 +105,29 @@ class MarketDistributionFeatureCases(unittest.TestCase):
         self.assertEqual(bank[[]].shape,(0,300,32))
 
     def test_fit_identity_changes_only_for_consumed_input(self):
-        daily=build_market_distribution_features(self.prices,self.dates)
-        bank=MarketDistributionFeatureBank(_BaseBank(),daily,self.dates,market_distribution_contract())
+        daily = self._daily_with_warmup()
+        contract = market_distribution_contract(MARKET_SAMPLE_POSITIVE_LIMITS)
+        bank = MarketDistributionFeatureBank(_BaseBank(), daily, self.dates, contract)
         old=bank.fitting_input_sha256([0])
-        extended=daily.copy(); extended.iloc[311:,0]=0.123
-        later=MarketDistributionFeatureBank(_BaseBank(),extended,self.dates,market_distribution_contract())
+        extended = daily.copy()
+        extended.loc[self.dates[311:], "up_fraction"] = 0.123
+        later = MarketDistributionFeatureBank(_BaseBank(), extended, self.dates, contract)
         self.assertEqual(old,later.fitting_input_sha256([0]))
-        extended.iloc[10,0]=0.7
-        later=MarketDistributionFeatureBank(_BaseBank(),extended,self.dates,market_distribution_contract())
+        extended.loc[self.dates[10], "up_fraction"] = 0.7
+        later = MarketDistributionFeatureBank(_BaseBank(), extended, self.dates, contract)
         self.assertNotEqual(old,later.fitting_input_sha256([0]))
+
+    def test_market_source_requires_explicit_valid_sampling_evidence(self):
+        daily = self._daily_with_warmup()
+        contract = market_distribution_contract(MARKET_SAMPLE_POSITIVE_LIMITS)
+        missing = dict(contract)
+        del missing["market_sample_policy"]
+        for policy in (None, "unknown"):
+            with self.subTest(policy=policy), self.assertRaisesRegex(ValueError, "sample policy"):
+                build_market_distribution_source(None, sample_policy=policy)
+        for invalid in (missing, dict(contract, universe="unverified"), dict(contract, contract_id="other")):
+            with self.subTest(contract=invalid), self.assertRaises(ValueError):
+                MarketDistributionFeatureBank(_BaseBank(), daily, self.dates, invalid)
 
     def test_price_limit_membership_uses_only_exact_positive_ordered_bounds(self):
         ids = pd.Index(list("ABCDEFGHI"))
@@ -136,7 +157,6 @@ class MarketDistributionFeatureCases(unittest.TestCase):
         dates = pd.bdate_range("2010-01-01", periods=440)
         daily = build_market_distribution_features(np.ones((435, 3)), dates[5:])
         contract = market_distribution_contract(MARKET_SAMPLE_POSITIVE_LIMITS)
-        self.assertNotEqual(contract, market_distribution_contract())
         base = _BaseBank()
         base._benchmark_positions = np.array([423, 424])
         bank = MarketDistributionFeatureBank(base, daily, dates, contract)

@@ -324,7 +324,7 @@ RESEARCH_SUMMARY_ROWS = (
                 'strategy_arm_id': 'C123'},
      'bindings': ({'arm_id': 'C123',
                    'rank_model': ('MR-13CO',
-                                  'daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise')}, {'arm_id': 'C240', 'rank_model': ('MR-0028', 'market_distribution_conditioned_netpnl_rank_v1')},
+                                  'daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise')},
                   {'arm_id': 'C244', 'rank_model': ('MR-0030', 'price_limit_market_distribution_netpnl_rank_v1')},)},
     {'oracle': {'target': 'DailyUniversal_MinTrade_NetPnL_Direct',
                 'description': 'Same full-cycle Min NetPnL perfect daily ranks; canonical No-K/No-R0 selector',
@@ -333,7 +333,7 @@ RESEARCH_SUMMARY_ROWS = (
                 'strategy_arm_id': 'C124'},
      'bindings': ({'arm_id': 'C124',
                    'rank_model': ('MR-13CO',
-                                  'daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise')}, {'arm_id': 'C241', 'rank_model': ('MR-0028', 'market_distribution_conditioned_netpnl_rank_v1')},
+                                  'daily_universal_formal_mintrade_fullcycle_netpnl_per_seed_full_list_ndcg_pairwise')},
                   {'arm_id': 'C245', 'rank_model': ('MR-0030', 'price_limit_market_distribution_netpnl_rank_v1')},)},
     {'oracle': {'target': 'DailyUniversal_MinTrade_NetPnL_Positive',
                 'description': 'Formal perfect dual-output NetPnL rank plus Positive membership under Exact K/R0; '
