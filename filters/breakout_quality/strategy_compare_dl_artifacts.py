@@ -319,6 +319,7 @@ def _collect_selection_pit_source_status(
     pit_contract = None
     pit_ready = False
     pit_status = "MISSING"
+    inaccessible = False
     pit_gate_status: str | None = None
     pit_validation_error: str | None = None
     try:
@@ -356,6 +357,7 @@ def _collect_selection_pit_source_status(
                 str(pit_contract.available_through),
             )
     except (OSError, ValueError, KeyError, TypeError) as exc:
+        inaccessible = isinstance(exc, PermissionError)
         pit_validation_error = str(exc).strip() or type(exc).__name__
         pit_status = f"SELECTION_PIT_INVALID ({type(exc).__name__})"
 
@@ -397,13 +399,29 @@ def _collect_selection_pit_source_status(
     # but never turn a missing PIT bundle into a Strategy Compare BUILD action.
     checkpoint_rebuild_blockers: tuple[str, ...] = tuple()
     file_rows: dict[str, Any] = {}
+    # A denied read invalidates the whole PIT bundle. Never expose partial
+    # fingerprints, authorize a replay, or propose rebuilding protected files.
+    try:
+        digests = {
+            name: compute_file_sha256(path) if path.is_file() else None
+            for name, path in files.items()
+        } if not inaccessible else {}
+    except PermissionError as exc:
+        inaccessible = True
+        pit_validation_error = str(exc).strip() or type(exc).__name__
+        digests = {}
+    if inaccessible:
+        pit_ready = False
+        pit_contract = None
+        pit_status = "SELECTION_PIT_INACCESSIBLE"
+        runtime_periods.pop(dl_id, None)
     for key, path in files.items():
-        sha256 = compute_file_sha256(path) if path.is_file() else None
+        sha256 = digests.get(key)
         artifact_identity = {
             "path": project_relative_display_path(path, project_root=root),
             "sha256": sha256,
         }
-        if key == "forward_scores" and path.is_file():
+        if key == "forward_scores" and sha256 is not None:
             required_projection_columns = required_score_columns_for_dl(
                 settings_payload=settings.as_dict(),
                 arm_payloads=(arm.as_dict() for arm in settings.enabled_arms),
@@ -426,15 +444,17 @@ def _collect_selection_pit_source_status(
                     artifact_identity["score_projection_sha256"] = projections
                     artifact_identity["score_projection_status"] = "READY"
         artifact_identities[f"dl:{dl_id}:{key}"] = artifact_identity
-        any_pit_artifact_exists = any(candidate.exists() for candidate in files.values())
-        action = _resolve_action(
+        any_pit_artifact_exists = not inaccessible and any(candidate.exists() for candidate in files.values())
+        action = "BLOCKED" if inaccessible else _resolve_action(
             settings,
             ready=bool(pit_ready),
             artifact_exists=any_pit_artifact_exists,
             has_builder=True,
             resumable=any_pit_artifact_exists and not pit_ready,
         )
-        if action == "REUSE":
+        if inaccessible:
+            description = "Selection PIT 工件存取被拒，無法驗證完整性，禁止重用或自動重建。"
+        elif action == "REUSE":
             description = "重用既有Selection PIT score／audit工件"
             if pit_gate_status not in (None, "", "PASS"):
                 description += (

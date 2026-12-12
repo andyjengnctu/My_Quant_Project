@@ -681,6 +681,31 @@ def append_strategy_compare_preparation_contract_checks(
         audit_path=Path("outputs/synthetic/selection_point_in_time_audit.json"),
         score_path=Path("models/synthetic/selection_point_in_time_scores.csv"),
     )
+    denied_actions, denied_periods, denied_ids = [], {}, {}
+    with tempfile.TemporaryDirectory() as folder:
+        probe = Path(folder) / "audit.json"
+        probe.write_text("{}", encoding="utf-8")
+        denied_contract = SimpleNamespace(**{**vars(failed_gate_contract), "audit_path": probe})
+        with patch.object(dl_artifacts_module, "load_validated_selection_pit_strategy_compare_contract",
+                          return_value=denied_contract), patch.object(
+            dl_artifacts_module, "compute_file_sha256", side_effect=PermissionError("protected PIT")
+        ):
+            denied_row, denied_ready = dl_artifacts_module._collect_selection_pit_source_status(
+                root=Path(folder), settings=auto_settings, dl_id="CONT13K_ROLL", source=pit_source,
+                source_upstream_dependencies=(), runtime_required_dl_sources={"CONT13K_ROLL"},
+                artifact_identities=denied_ids, actions=denied_actions, runtime_periods=denied_periods,
+            )
+    add_check(
+        results, "synthetic_breakout_quality", case_id,
+        "strategy_compare_unreadable_pit_blocks_reuse_and_automatic_rebuild",
+        True,
+        not denied_ready and not denied_periods
+        and denied_row["status"] == "SELECTION_PIT_INACCESSIBLE"
+        and denied_row["model_validation_gate"] is None
+        and len(denied_actions) == 3
+        and all(a.action == "BLOCKED" and a.builder_type is None for a in denied_actions)
+        and all(row["sha256"] is None for row in denied_row["files"].values()),
+    )
     failed_runtime_periods: dict[str, tuple[str, str]] = {}
     failed_actions = []
     with patch.object(

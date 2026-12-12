@@ -4,6 +4,14 @@
 
 本文件是 `breakout_quality` 的**實驗 identity、命名、版本語意、namespace、目前基準與 ID 佔用狀態**單一真理來源。
 
+### 2026-12-12　MR-0030 PriceLimit Market Distribution NetPnL Ranking
+
+查重涵蓋 52 個 Git 參照、2,191 份相異宣告或治理文件。前次 MAD 前檢未占號，現正式配置 **MR-0030／PROFILE-price_limit_market_distribution_netpnl_rank_v1／DL-CONT0030-ROLL／SR-C244 Exact、SR-C245 Direct**，FIT 與 Replay 各 v1。沿用 ARCH-inception_time_market_distribution_v1。研究狀態為 REGISTERED，僅授權 Seed42 六折與兩個配對回放，不授權四 Seed、Oracle、Trading 或 promotion。
+
+控制組為 MR-0006（MR-13CO FIT v2）／C123、C124。保留個股與 0050 的 300×10、Teacher、完整週期 Min/P16 同 Seed 券商現金 NetPnL、成熟度、同日批次、scalar Delta-NDCG RankNet、驗證選模、InceptionTime、Selector、資金與費稅。額外的 300×22 保留既有公式與順序，使用 0050 實際日期。新市場樣本限同證券同日具有有限正值且上限高於下限的 TaiwanStockPriceLimit、有效原始開高低收與正成交量、有效正值 FinMind 還原收盤價。行情首筆若符合前述資格，另核對新版同日還原價是否存在。以正式連續交易日建構，缺值不補。原始價及上下限僅作取樣證據，不當作模型價格或交易篩選條件。
+
+範圍 2012-04-27 至 2026-03-02，來源為固定行情快照及隔離的逐日 Downloader 封存。此定義不代表完整上市櫃身分，時間驗證不等同歷史發布版本還原。MR-0028 舊工件仍不具合法控制資格，未修補或升版。MR-0029 維持退役。驗證及凍結依據見 `outputs/research/breakout_quality/experiments/price_limit_market_distribution_20261212/`。
+
 ### 2026-12-09：歷史市場母體修復／MR-0028 合法基準重建前檢 BLOCKED
 
 **逐日證據限定續行結果（優先於下方前輪完整生命史取得方法；未發行 v2）。** 本輪重用前輪來源／consumer inventory，從原 MR-0028 六折 inner、refit、supervised proper validation、獨立40D validation及全部630589個PIT eligible keys，凍結30組實際300日benchmark視窗：3259個消費日（2012-10-17～2026-03-02），加入前120個連續正式session後為3384日（2012-04-27～2026-03-02）。原接受close共6356408鍵；實際必需範圍缺起日181檔／229633鍵、早於最早起日候選518檔／245708鍵，不沿用全archive的210／834作本輪分母。四日全市場pilot及早期ETF／興櫃補證可取得；TPEx分頁rows對回totalCount，TWSE四日股數／筆數對回排除權證摘要，但2026-03-02成交金額仍有380394元殘差，未宣稱所有完整性條件通過。僅按官方明列掛牌日當日點證據及同日ETF分類確認合法789鍵；非法217鍵＝前輪8454的203鍵＋官方3122興櫃歷史月表有正成交的14鍵；未知6355402鍵，不能以總表出現、缺席、現行類型或起日候選外推完整身分。

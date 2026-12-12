@@ -170,6 +170,7 @@ def load_continuous_ranker_data(
     )
     from services.breakout_quality.market_distribution_source import resolve_market_distribution_source
     distribution = resolve_market_distribution_source(
+        experiment_profile=experiment_profile,
         model_architecture=str(model_architecture),
         project_root=kwargs.get("project_root", Path(__file__).resolve().parents[2]),
     )

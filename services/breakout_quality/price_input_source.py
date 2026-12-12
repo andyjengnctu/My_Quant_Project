@@ -29,6 +29,7 @@ def load_daily_universal_ranker_data_with_price_source(**kwargs):
     )
     from services.breakout_quality.market_distribution_source import resolve_market_distribution_source
     distribution = resolve_market_distribution_source(
+        experiment_profile=kwargs["experiment_profile"],
         model_architecture=kwargs["model_architecture"], project_root=root,
     )
     return load_daily_universal_ranker_data(

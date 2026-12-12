@@ -94,6 +94,7 @@ def _forward_source_provenance_issues(
     from services.breakout_quality.market_distribution_source import resolve_market_distribution_source
     try:
         market_source = resolve_market_distribution_source(
+            experiment_profile=experiment_profile,
             model_architecture=str(model_architecture), project_root=project_root,
         )
     except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:

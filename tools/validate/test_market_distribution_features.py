@@ -6,9 +6,13 @@ import unittest
 import numpy as np
 import pandas as pd
 
+from core.breakout_quality_runtime import MARKET_SAMPLE_POSITIVE_LIMITS
 from filters.breakout_quality.market_distribution_features import (
     MARKET_DISTRIBUTION_FEATURES, MarketDistributionFeatureBank,
     build_market_distribution_features, market_distribution_contract,
+)
+from services.breakout_quality.market_price_limit_evidence import (
+    price_limit_members, same_day_adjusted_close_present,
 )
 
 
@@ -103,6 +107,48 @@ class MarketDistributionFeatureCases(unittest.TestCase):
         extended.iloc[10,0]=0.7
         later=MarketDistributionFeatureBank(_BaseBank(),extended,self.dates,market_distribution_contract())
         self.assertNotEqual(old,later.fitting_input_sha256([0]))
+
+    def test_price_limit_membership_uses_only_exact_positive_ordered_bounds(self):
+        ids = pd.Index(list("ABCDEFGHI"))
+        frame = pd.DataFrame({
+            "date": "2014-09-10", "stock_id": list("ABCDEFGX"),
+            "limit_up": [101., 0., 12., 9., np.inf, 20., 8., 4.],
+            "limit_down": [99., 0., 0., 10., 9., np.nan, 8., 1.],
+        })
+        actual = price_limit_members(frame.iloc[::-1], "2014-09-10", ids)
+        np.testing.assert_array_equal(actual, ids == "A")
+        with self.assertRaises(ValueError):
+            price_limit_members(frame, "2014-09-11", ids)
+        with self.assertRaises(ValueError):
+            price_limit_members(pd.concat([frame, frame.iloc[:1]]), "2014-09-10", ids)
+
+    def test_initial_adjusted_price_cannot_borrow_another_day(self):
+        frame = pd.DataFrame({"date": ["2014-10-31", "2014-11-03"],
+                              "stock_id": ["X", "X"], "close": [10., 12.]})
+        self.assertTrue(same_day_adjusted_close_present(frame, "X", "2014-10-31"))
+        self.assertFalse(same_day_adjusted_close_present(frame.iloc[1:], "X", "2014-10-31"))
+        frame.loc[0, "close"] = 0.
+        self.assertFalse(same_day_adjusted_close_present(frame, "X", "2014-10-31"))
+        with self.assertRaises(ValueError):
+            same_day_adjusted_close_present(frame, "Y", "2014-10-31")
+
+    def test_bounded_market_input_rejects_uncovered_fit_and_inference(self):
+        dates = pd.bdate_range("2010-01-01", periods=440)
+        daily = build_market_distribution_features(np.ones((435, 3)), dates[5:])
+        contract = market_distribution_contract(MARKET_SAMPLE_POSITIVE_LIMITS)
+        self.assertNotEqual(contract, market_distribution_contract())
+        base = _BaseBank()
+        base._benchmark_positions = np.array([423, 424])
+        bank = MarketDistributionFeatureBank(base, daily, dates, contract)
+        np.testing.assert_array_equal(bank[1][:, :10], base[1])
+        self.assertTrue(np.isfinite(bank[1]).all())
+        self.assertEqual(len(bank.fitting_input_sha256([1])), 64)
+        with self.assertRaises(ValueError):
+            bank[0]
+        with self.assertRaises(ValueError):
+            bank.fitting_input_sha256([0])
+        with self.assertRaises(ValueError):
+            MarketDistributionFeatureBank(base, daily.drop(dates[300]), dates, contract)
 
 
 if __name__ == "__main__":

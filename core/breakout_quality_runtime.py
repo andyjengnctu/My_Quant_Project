@@ -1234,6 +1234,9 @@ SCORE_OUTPUT_POLICY_SAFETY_RAW_MFE_JOINT_MIN = ContinuousRankerScoreOutputPolicy
 )
 
 
+MARKET_SAMPLE_POSITIVE_LIMITS = "positive_daily_price_limits_v1"
+
+
 @dataclass(frozen=True)
 class ContinuousRankerExecutionRecipe:
     """Experiment-agnostic execution contract derived from canonical declarations.
@@ -1261,6 +1264,8 @@ class ContinuousRankerExecutionRecipe:
     output_schema: BreakoutQualityOutputSchema
     historical_pit_authorized: bool
     current_time_validation_authorized: bool
+    market_sample_policy: str | None = None
+
     @property
     def pairwise_reduction(self) -> str | None:
         return self.objective_policy.pairwise_reduction
@@ -1285,6 +1290,8 @@ class ContinuousRankerExecutionRecipe:
                 self.current_time_validation_authorized
             ),
         }
+        if self.market_sample_policy is not None:
+            payload["market_sample_policy"] = self.market_sample_policy
         return payload
 
 @lru_cache(maxsize=1)
@@ -2093,7 +2100,11 @@ def build_continuous_ranker_execution_recipe(
         requires_continuous_target_artifact=bool(requires_continuous_target_artifact),
         context_source=context_policy.source,
     )
+    market_policy = getattr(spec, "market_sample_policy", None)
+    if market_policy not in (None, MARKET_SAMPLE_POSITIVE_LIMITS):
+        raise ValueError(f"Unsupported market sample policy: {market_policy!r}")
     return ContinuousRankerExecutionRecipe(
+        market_sample_policy=market_policy,
         profile_name=str(profile_name),
         trainer_family=spec.trainer_family,
         training_objective=profile.training_objective,

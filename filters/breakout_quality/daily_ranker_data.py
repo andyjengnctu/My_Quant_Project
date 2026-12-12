@@ -1427,6 +1427,9 @@ def load_daily_universal_ranker_data(
     from filters.breakout_quality.market_distribution_features import MARKET_DISTRIBUTION_CAPABILITY
     if architecture_descriptor.has_capability(MARKET_DISTRIBUTION_CAPABILITY) != (feature_market_distribution_source is not None):
         raise ValueError("market distribution feature capability/source mismatch")
+    supplied_policy = (feature_market_distribution_source or {}).get("contract", {}).get("market_sample_policy")
+    if supplied_policy != execution_recipe.market_sample_policy:
+        raise ValueError("Market distribution sample policy and supplied source disagree")
     if needs_trade_count_source != (feature_trade_count_source is not None):
         raise ValueError("trade-count feature capability與verified PIT source不一致")
     if needs_raw_feature_source != (feature_price_source is not None):

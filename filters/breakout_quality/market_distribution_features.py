@@ -7,6 +7,8 @@ import json
 import numpy as np
 import pandas as pd
 
+from core.breakout_quality_runtime import MARKET_SAMPLE_POSITIVE_LIMITS
+
 MARKET_DISTRIBUTION_CAPABILITY = "market_cross_sectional_distribution_input"
 MARKET_DISTRIBUTION_CONTRACT_ID = "market_cross_sectional_close_distribution_22_v1"
 MARKET_DISTRIBUTION_HORIZONS = (20, 60, 120)
@@ -19,8 +21,8 @@ MARKET_DISTRIBUTION_FEATURES = (
 )
 
 
-def market_distribution_contract() -> dict:
-    return {
+def market_distribution_contract(sample_policy=None) -> dict:
+    contract = {
         "contract_id": MARKET_DISTRIBUTION_CONTRACT_ID,
         "features": list(MARKET_DISTRIBUTION_FEATURES),
         "horizons": list(MARKET_DISTRIBUTION_HORIZONS),
@@ -37,6 +39,17 @@ def market_distribution_contract() -> dict:
         "alignment": "original_benchmark_actual_history_dates",
         "fit_identity": "contract_and_only_actual_consumed_benchmark_windows_not_future_sidecar_rows",
     }
+
+    if sample_policy is not None:
+        if sample_policy != MARKET_SAMPLE_POSITIVE_LIMITS:
+            raise ValueError("Unknown distribution sample policy")
+        contract.update(
+            contract_id="market_close_distribution_22_positive_daily_limits_v1",
+            market_sample_policy=sample_policy,
+            universe="same_security_and_date_finite_limit_up_gt_limit_down_gt_zero",
+            valid_close="observed_positive_raw_ohlc_positive_volume_positive_adjusted_close_confirm_first_date",
+        )
+    return contract
 
 
 def build_market_distribution_features(closes: np.ndarray, calendar) -> pd.DataFrame:
@@ -110,11 +123,20 @@ class MarketDistributionFeatureBank:
         dates = pd.DatetimeIndex(benchmark_dates).normalize()
         if daily.index.has_duplicates or not daily.index.is_monotonic_increasing:
             raise ValueError("market sidecar date identity invalid")
-        if not dates.isin(daily.index).all():
+        # The benchmark can begin years before a bounded market archive. Never
+        # shorten a stock window, substitute earlier dates or consume warm-up rows.
+        self._market_start = 0
+        if self.contract.get("market_sample_policy") == MARKET_SAMPLE_POSITIVE_LIMITS:
+            warmup = max(MARKET_DISTRIBUTION_HORIZONS)
+            if len(daily) <= warmup or not daily.index.is_monotonic_increasing:
+                raise ValueError("Market evidence lacks a complete history")
+            self._market_start = int(dates.searchsorted(daily.index[warmup]))
+        required = dates[self._market_start:]
+        if not len(required) or not required.isin(daily.index).all():
             raise ValueError("market sidecar missing original benchmark dates")
         self.market_dates = dates.to_numpy(dtype="datetime64[D]")
-        self.market_values = daily.loc[dates, list(MARKET_DISTRIBUTION_FEATURES)].to_numpy(dtype=np.float32)
-        if not np.isfinite(self.market_values).all():
+        self.market_values = daily.reindex(dates)[list(MARKET_DISTRIBUTION_FEATURES)].to_numpy(dtype=np.float32)
+        if not np.isfinite(self.market_values[self._market_start:]).all():
             raise ValueError("market sidecar contains non-finite feature")
         self.feature_columns = (*base.feature_columns, *MARKET_DISTRIBUTION_FEATURES)
         self.manifest_feature_columns = self.feature_columns
@@ -139,7 +161,7 @@ class MarketDistributionFeatureBank:
         positions = np.atleast_1d(self.base._benchmark_positions[item]).astype(np.int64)
         width = self.base.shape[1]
         indexes = positions[:, None] + np.arange(-width + 1, 1, dtype=np.int64)
-        if np.any(indexes < 0):
+        if np.any(indexes < self._market_start):
             raise ValueError("market sequence lacks original benchmark window")
         appended = self.market_values[indexes]
         result = np.concatenate((original[None] if scalar else original, appended), axis=2)
@@ -149,7 +171,7 @@ class MarketDistributionFeatureBank:
         positions = np.unique(self.base._benchmark_positions[np.asarray(ordered_ids, dtype=np.int64)])
         width = self.base.shape[1]
         consumed = np.unique((positions[:, None] + np.arange(-width + 1, 1)).reshape(-1))
-        if np.any(consumed < 0):
+        if np.any(consumed < self._market_start):
             raise ValueError("market FIT projection contains incomplete benchmark history")
         digest = sha256(json.dumps(self.contract, sort_keys=True, separators=(",", ":")).encode())
         digest.update(self.market_dates[consumed].astype("<M8[D]").tobytes())
